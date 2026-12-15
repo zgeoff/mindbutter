@@ -11,8 +11,8 @@
 
 ## Design
 
-- [First build](./design/first-build.md): the local CLI, MCP server, hook and store, before they are
-  built.
+- [First build](./design/first-build/README.md): the local CLI, MCP server, hook and store, before
+  they are built.
 
 ## Decisions
 

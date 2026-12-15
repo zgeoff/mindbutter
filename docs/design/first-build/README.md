@@ -1,0 +1,141 @@
+# First build
+
+- **Decision records:** [0001](../../decisions/0001-records-hold-only-the-owners-decisions.md),
+  [0002](../../decisions/0002-a-record-keeps-the-why-and-its-source.md),
+  [0003](../../decisions/0003-agents-write-records-in-their-own-words.md),
+  [0004](../../decisions/0004-a-record-counts-when-written.md),
+  [0005](../../decisions/0005-corrections-and-replacements-are-separate.md),
+  [0006](../../decisions/0006-where-a-decision-holds-is-a-fixed-ladder.md),
+  [0007](../../decisions/0007-agents-get-an-index-by-scope.md),
+  [0008](../../decisions/0008-storage-sits-behind-a-port.md)
+
+When the owner makes a decision, the agent in the session records it with mindbutter. Each later
+session, in Claude Code or Codex, starts with an index of the decisions that hold where it runs, and
+gets the index again after each compaction. The first build is one local Bun app: an oRPC contract
+served as a CLI and as a stdio MCP server, a `SessionStart` hook that prints the index, a SQLite
+store behind a port, and search that ranks by keywords and by meaning.
+
+Each decision holds on one rung of the ladder in
+[0006](../../decisions/0006-where-a-decision-holds-is-a-fixed-ladder.md): this session, this branch,
+this repo, or everywhere. Three of the owner's other projects come up in these docs. pepys is the
+owner's data hub and the long-term home of the records. nixie is the owner's assistant, whose memory
+index and search this design copies. boxxy is the owner's workflow engine, which serves its API from
+a local server.
+
+## Shape
+
+```mermaid
+flowchart LR
+  agent -->|"MCP tools"| mcp[mindbutter mcp]
+  agent -->|"Bash"| cli[mindbutter CLI]
+  hook[SessionStart hook] -->|"mindbutter hook session-start"| cli
+  mcp --> decisions[decisions module]
+  cli --> decisions
+  decisions -->|"DecisionStore"| sqlite[store-sqlite]
+  decisions -->|"Workspace"| git[workspace-git]
+  decisions -->|"Encoder"| encoder[encoder-onnx]
+  sqlite --> db[(one database file)]
+```
+
+| Doc                          | What it owns                                                          |
+| ---------------------------- | --------------------------------------------------------------------- |
+| [Contract](./contract.md)    | every procedure's input and result, and the CLI and MCP that serve them |
+| [Store](./store.md)          | versions, state, writes, the `DecisionStore` and `Workspace` ports, the tables |
+| [Index](./index.md)          | the index text, its budget, and the `SessionStart` hook               |
+| [Search](./search.md)        | ranking by keywords and by meaning, and the `Encoder` port            |
+
+Build the parts in that order. The index and search each read what the store writes.
+
+## Decisions
+
+- **Records hold only the owner's decisions,** each with its reason, rejected options, where it
+  holds and its source. [0001](../../decisions/0001-records-hold-only-the-owners-decisions.md),
+  [0002](../../decisions/0002-a-record-keeps-the-why-and-its-source.md)
+- **Agents write records in their own words, and a record counts when written.**
+  [0003](../../decisions/0003-agents-write-records-in-their-own-words.md),
+  [0004](../../decisions/0004-a-record-counts-when-written.md)
+- **A correction is a new version, and a replacement is a new decision with an explicit link.**
+  [0005](../../decisions/0005-corrections-and-replacements-are-separate.md)
+- **Records have no topic.** [0006](../../decisions/0006-where-a-decision-holds-is-a-fixed-ladder.md)
+- **Agents get a code-built index of the decisions in scope, and the 10,000-character limit wins.**
+  [0007](../../decisions/0007-agents-get-an-index-by-scope.md)
+- **Storage sits behind a port, and agents write only through mindbutter.**
+  [0008](../../decisions/0008-storage-sits-behind-a-port.md)
+- **The first build runs locally on SQLite, with one oRPC contract serving the CLI and MCP.** The
+  owner chose a thin local build on the standard stack before any pepys work.
+
+## Designer's calls and assumptions
+
+- **The packages follow the five-folder layout that the architecture skill sets for an app repo:**
+  `apps/cli`, `libs/contract`, `modules/decisions`, `adapters/store-sqlite`,
+  `adapters/workspace-git` and `adapters/encoder-onnx`. The placeholder `packages/cli` moves to
+  `apps/cli`, and the build updates the repo structure in `AGENTS.md`. Each outside system stays in
+  its adapter, where a pepys adapter can later sit beside SQLite.
+- **The index header carries the session ID, and the agent copies it into each write.** An MCP
+  server that Claude Code starts gets no session ID, and the header comes back after every
+  compaction. Writing the ID to a file for the server to read would break with two sessions in one
+  folder.
+- **Assumes `session_id` stays the same across a compaction and a resume.** The session rung and
+  the ID in the header rest on it. The builder compacts and resumes a session and compares the IDs
+  the hook received. When they differ, the PR says so, and the owner decides how the session rung
+  matches before the index part is built.
+- **Assumes Claude Code sets `CLAUDE_CODE_SESSION_ID` in the Bash tool's environment.** Its
+  changelog says so from version 2.1.132. The builder runs `echo $CLAUDE_CODE_SESSION_ID` from a
+  session. When it's empty, the CLI requires `--session-id`.
+- **Assumes Codex's `SessionStart` hook sends `session_id` and `cwd`, and adds stdout to the
+  context.** Its hooks docs say so. The builder runs the hook once in Codex. When the context
+  doesn't show the index, the first build serves Claude Code only, and the PR says why.
+- **Assumes `@zgeoff/orpc-cli` runs on an in-process client.** It takes any
+  `ContractRouterClient`, and its own tests use an HTTP link. The builder passes the client from
+  oRPC's `createRouterClient` and runs one command. When that fails, the PR names the gap and files
+  it in zgeoff/tools.
+
+## Accepted risks
+
+- **An agent records its own choice as the owner's decision.** The owner sees it in the index or a
+  list, or an audit finds it, and an agent retracts it.
+- **An agent copies a wrong session ID.** The record points an auditor at the wrong transcript. The
+  auditor finds the right one from the write's time and repo, and an agent corrects the record.
+
+## Builder decides
+
+- The names of packages, internal functions, files and migrations.
+- The format of the random part of a decision ID.
+- The wording of the index header, the CLI's `--human` text and each error message.
+
+## Out of scope
+
+- Auditing. The owner runs it by hand, outside mindbutter.
+- Sync between machines, and the pepys adapter. Each machine has its own database until pepys holds
+  the records.
+- Search on each turn, as nixie's trigger push does. Agents search when they need to.
+- Detecting questions in an agent's messages, and injecting decisions in the middle of a turn.
+- Publishing to npm. The owner runs mindbutter from the clone, through `bun link`.
+
+## Open questions
+
+- **For the owner: does a record point at the owner's message, as
+  [0002](../../decisions/0002-a-record-keeps-the-why-and-its-source.md) asks?** An MCP call can't
+  learn which message it answers, so this design records the session and the time of the write, and
+  an auditor reads the transcript back from that time. A `PostToolUse` hook on `mindbutter_record`
+  could stamp the transcript entry onto the record, at the cost of a second hook. Lean: add the
+  hook, so the record meets 0002. Until then, the source is the session and the time.
+- **For the owner: does search by meaning ship in the first build?** [Search](./search.md) gives
+  the case. It needs a 23 MB model download and a native runtime. Lean: ship it. Until then, the
+  build includes it, and a store without the model searches by keywords and says so.
+- **For the owner: does mindbutter run with no daemon?** The CLI and the MCP server each call the
+  decisions module in their own process, and SQLite's WAL mode lets them share the database. A
+  local server, as boxxy has, would keep the encoder loaded, at the cost of a process to keep
+  running. Lean: no daemon. Until then, there is none.
+- **For the owner: when the index is too long, which lines go?** About 100 lines fit in 10,000
+  characters, and one long session made 58 decisions. [Index](./index.md) drops the oldest line of
+  the largest rung until the index fits. Dropping the oldest lines overall would empty a small, old
+  rung first. Lean: the largest rung first. Until then, the code does that.
+- **For the owner: are the public names right?** The CLI is `mindbutter`, its commands are
+  `mindbutter decisions <verb>`, the MCP tools are `mindbutter_<verb>`, and the procedures are
+  `decisions.record`, `correct`, `retract`, `get`, `search`, `list` and `index`. Until then, the
+  build uses these.
+- **For the owner: does the first build install through hand-written settings or a Claude Code
+  plugin?** A plugin bundles the hook and the MCP server in one install, but serves only Claude
+  Code. Lean: hand-written settings. Until then, the README gives the lines to add to Claude Code's
+  and Codex's settings.
