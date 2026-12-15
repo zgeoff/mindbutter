@@ -1,0 +1,1 @@
+scripts: [deadcode, format:check, lint:full, typecheck, test]
