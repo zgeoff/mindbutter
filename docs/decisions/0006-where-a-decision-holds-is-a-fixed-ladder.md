@@ -7,8 +7,7 @@
 ## Decision
 
 Each record has a field for where its decision holds: this session, this branch, this repo, or
-everywhere. Records have no field for what a decision is about. mindbutter finds that by searching
-each record's text.
+everywhere. Records have no field for what a decision is about.
 
 ## Why
 
@@ -22,4 +21,4 @@ each record's text.
 | Option                                       | Why not                                                                                               |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | one open-ended scope field or free tags      | no one can list every value, so tags drift                                                            |
-| anchoring a decision to the files it changed | in one studied session, it would have caught none of 16 wrongly reopened decisions (measured 2026-12) |
+| anchoring a decision to the files its PRs changed | in one studied session, it would have caught none of 16 wrongly reopened decisions (measured 2026-12) |

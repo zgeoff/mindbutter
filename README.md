@@ -11,9 +11,9 @@
 </div>
 
 **mindbutter** is an early project to remember the decisions you make and get them to every coding
-agent that needs them. One store holds small decisions made inside a piece of work and broad ones
-that hold everywhere. It keeps decisions only, and leaves out the permissions you grant agents. It
-has a placeholder CLI and no product code yet.
+agent that needs them. Its store will hold small decisions made inside a piece of work and broad
+ones that hold everywhere. It keeps decisions only, and leaves out the permissions you grant agents.
+It has a placeholder CLI and no product code yet.
 
 ## Quick start
 

@@ -11,7 +11,7 @@ Aim every design, build and review decision at these goals:
 - A record keeps what the owner chose, why the owner chose it, and what the owner turned down.
 - The owner can open the store at any time and ask an agent what the store holds and why. Every record leads back to the moment the owner made its decision.
 - Records will sometimes be wrong. Fixing one is cheap and keeps its history. Auditing is routine work that runs outside mindbutter.
-- Leaving a session costs nothing, because a handoff carries the state of the work and mindbutter carries the owner's decisions.
+- An agent can pick up work in a fresh session with nothing lost: a handoff carries the state of the work, and mindbutter carries the owner's decisions.
 
 ## Required reading
 

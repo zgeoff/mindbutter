@@ -13,15 +13,15 @@ schedule, outside mindbutter.
 
 ## Why
 
-- A busy day holds dozens of decisions (58 in one session, measured 2026-12). An approval step would
-  make the owner the bottleneck.
-- No capture rule is perfect, so records need auditing whatever the gate. Correction and audit catch
-  what a gate would, without the wait.
+- One long session held 58 of the owner's decisions (measured 2026-12). An approval step would make
+  the owner the bottleneck.
+- No capture rule is perfect, so records need auditing whatever the gate. Correction and audit let
+  the owner find and fix errors after capture, without the wait.
 
 ## Rejected alternatives
 
-| Option                                  | Why not                                                           |
-| --------------------------------------- | ----------------------------------------------------------------- |
-| a record waits until the owner approves | the owner stops answering, as users of products with gates report |
-| a cap on records per session            | a new project may rightly record a lot                            |
-| records that fade when unused           | a faded record may be the one a later agent needed                |
+| Option                                  | Why not                                                                    |
+| --------------------------------------- | -------------------------------------------------------------------------- |
+| a record waits until the owner approves | one Cursor user reported that they stopped answering its prompts (2026-12) |
+| a cap on records per session            | a new project may rightly record a lot                                     |
+| records that fade when unused           | a faded record may be the one a later agent needed                         |

@@ -11,12 +11,12 @@ decision holds, and a link to the session and message it came from.
 
 ## Why
 
-- When only the outcome survived, a later agent reopened the question and the owner had to rebuild
-  the argument. One such reopen took about 40 minutes (measured 2026-12).
+- In one session, a decision came back with only its outcome kept, and the owner spent about 40
+  minutes rebuilding the argument (measured 2026-12).
 - Agents get a decision only where it holds, as
-  [0006](./0006-where-a-decision-holds-is-a-fixed-ladder.md) sets out.
-- With the link, an auditor reads the agent's framing and the owner's reply together. An owner's
-  reply is often one word, such as "ok", so the reply alone proves little.
+  [0007](./0007-agents-get-an-index-by-scope.md) sets out.
+- With the link, an auditor checks the record against the agent's framing and the owner's reply.
+  When the reply is one word, such as "ok", the reply alone proves little.
 
 ## Rejected alternatives
 

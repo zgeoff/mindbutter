@@ -11,8 +11,8 @@
 
 ## Decisions
 
-Each decision record in [`decisions/`](./decisions/) gives one choice, the alternatives it rejected
-and why.
+Each decision record in [`decisions/`](./decisions/) gives one choice the owner made, the options
+the owner turned down, and why.
 
 - [0001: Records hold only the owner's decisions](./decisions/0001-records-hold-only-the-owners-decisions.md)
 - [0002: A record keeps the reason, the rejected options and its source](./decisions/0002-a-record-keeps-the-why-and-its-source.md)

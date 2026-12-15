@@ -11,15 +11,15 @@ typed words, because the owner's authority comes from having made the decision.
 
 ## Why
 
-- The owner writes fast and loosely. When their reply is "option 1", the decision is the agent's
-  framing plus their pick, and a quote of their words holds almost nothing.
-- A paraphrase can drift. mindbutter's recording tool ships with guidance on how to paraphrase, each
-  record links back to its source as [0002](./0002-a-record-keeps-the-why-and-its-source.md)
-  requires, and auditing catches the rest.
+- When the owner's reply is "option 1", the decision is the agent's framing plus the owner's pick,
+  and a quote of the reply holds almost nothing.
+- A paraphrase can drift. mindbutter's recording guidance tells agents how to paraphrase, and each
+  record links back to its source, as [0002](./0002-a-record-keeps-the-why-and-its-source.md)
+  requires, so an auditor can check the paraphrase.
 
 ## Rejected alternatives
 
 | Option                                         | Why not                                           |
 | ---------------------------------------------- | ------------------------------------------------- |
 | a record must quote the owner's typed words    | the quote of a short reply carries no decision    |
-| a record must be checked against a quote first | it blocks most real decisions for the same reason |
+| a record must be checked against a quote first | a short reply gives the check nothing to match   |

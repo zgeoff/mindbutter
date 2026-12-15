@@ -9,19 +9,21 @@
 When a session starts, and again after each compaction, the agent gets an index with one line per
 decision that holds there, on each rung of
 [the ladder in 0006](./0006-where-a-decision-holds-is-a-fixed-ladder.md): everywhere, this repo,
-this branch and this session. Code builds the index and keeps it under 10,000 characters. When the agent needs a
-full record, it reads one through mindbutter's CLI or MCP server. mindbutter's guidance asks the
-agent to look before it decides or asks.
+this branch and this session. Code builds the index, and keeps it under 10,000 characters. That
+limit wins over one line per decision, and the design settles how the index shortens when the
+decisions in scope don't fit. The agent reads a full record from mindbutter when
+it needs one, and mindbutter's guidance asks the agent to look before it decides or asks.
 
 ## Why
 
 - An agent that has forgotten a decision doesn't know to search for it, so search alone misses the
   decisions that matter most.
-- In an earlier assistant, picking by similarity on every turn injected mostly noise (measured
-  2026-11). Choosing by where a decision holds avoids that.
-- Claude Code moves hook output over 10,000 characters to a file it doesn't ask the model to read
-  (checked 2026-12). A tool that injected whole records hit that limit at 2,649 memories.
-- In one product, a model rewrite wiped the memory index.
+- In nixie, the owner's assistant, injecting past messages by similarity on every turn had a
+  precision of 0.03 (measured 2026-11).
+- Claude Code moves hook output over 10,000 characters to a file, leaves a preview of up to 2,000
+  characters, and doesn't ask the model to read the file (checked 2026-12). A tool that injected
+  whole records sent a 2.2 MB briefing at 2,649 memories, and Claude Code truncated it.
+- In Claude Code, a model rewrite once wiped the memory index.
 
 ## Rejected alternatives
 
