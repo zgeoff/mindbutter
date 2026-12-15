@@ -117,13 +117,14 @@ version_sources
   every decision, retracted ones included. `record` can't close a cycle, because no link points at
   a new ID.
 - Every check and the append run inside one `transact` call, so two sessions can't both pass a
-  check that only one of them may pass. `transact` also holds an in-process lock, because the MCP
-  server can get overlapping calls on one connection.
+  check that only one of them may pass. `transact` also holds an in-process lock, because the daemon
+  gets overlapping calls on one connection.
 - A write whose request hash the store already holds returns the first write's result and writes
   nothing. mindbutter checks the hash before every other check.
 - `attachSource` for a version that already has a source changes nothing.
 - The decisions module takes the clock and the ID source from the composition root.
-- The database runs in WAL mode with a 5-second busy timeout, so several sessions can write at once.
+- The database runs in WAL mode with a 5-second busy timeout. The daemon is its only writer, and
+  the hook's fallback reads it alongside.
 - The database lives at `$MINDBUTTER_DB`, or `mindbutter/mindbutter.db` under `$XDG_DATA_HOME`
   (default `~/.local/share`). mindbutter creates it and runs its migrations on first use.
 - `listBranches` reads only local refs and `origin`'s remote-tracking refs. It never fetches.
@@ -133,7 +134,9 @@ version_sources
   search's `holdsHere` all call it.
 - A version whose `transcript` is null shows that no hook attached a source. `get` returns it that
   way, so an auditor sees which records rest on `ownerWords` and the time alone.
-- `apps/cli` holds the one composition root, `startMindbutter`, which builds every adapter. The
+- `services/server` holds the daemon's composition root, `startServer`, which builds every adapter
+  and returns a handle with `stop()`. The hook's fallback in `apps/cli` builds only store-sqlite and
+  workspace-git, read only. The
   allowed edges between packages are listed in `turbo boundaries`, and only store-sqlite imports
   Kysely and `bun:sqlite`, only workspace-git runs git, and only encoder-onnx imports the model
   runtime, each enforced by an import-zones rule.

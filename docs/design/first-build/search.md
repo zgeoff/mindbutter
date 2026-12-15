@@ -68,9 +68,8 @@ decision_vectors
 - **Vectors live in their own table, one row per chunk.** mindbutter deletes nothing, so a
   stored vector never outlives its text. No process encodes the whole store at start. Search
   compares the query with every stored vector, which is fast at this size.
-- **Assumes a cold CLI search loads the encoder in under 2 seconds.** nixie's figures come from a
-  warm process. The builder times `mindbutter decisions search` from a cold start and gives the
-  time in the PR. The MCP server lives for the whole session, so it loads the encoder once.
+- **The daemon loads the encoder once, at start.** Every search shares it, and the hook never
+  loads it.
 
 ## Builder decides
 
