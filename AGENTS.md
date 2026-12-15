@@ -1,6 +1,6 @@
 # Agent Guidelines
 
-This repo is mindbutter, a tool that remembers the decisions its owner signs off and gets them to the coding agents that need them. Hand back a pull request into `main` with green CI.
+This repo is mindbutter, a tool that remembers the decisions its owner signs off and gets them to the coding agents that need them. Read [the docs index](docs/README.md) to see what is documented. Hand back a pull request into `main` with green CI.
 
 ## Vision
 
@@ -38,6 +38,7 @@ packages/        the @mindbutter/* workspace packages
   cli/           the mindbutter command line
 docs/            the documentation
   decisions/     the numbered decision records
+scripts/         the repo tooling
 ```
 
 ## Packages

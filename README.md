@@ -32,6 +32,7 @@ bun run test
 ## Layout
 
 - `packages/` holds the `@mindbutter/*` workspace packages.
+- `scripts/` holds the repo tooling.
 - `docs/` holds the documentation.
 
 ## Documentation
