@@ -87,13 +87,15 @@ on it: each one can change what gets built.
 - **Assumes Claude Code sets `CLAUDE_CODE_SESSION_ID` in the Bash tool's environment.** Its
   changelog says so from version 2.1.132. The builder runs `echo $CLAUDE_CODE_SESSION_ID` from a
   session. When it's empty, the CLI requires `--session-id`.
-- **Assumes Codex's `SessionStart` hook sends `session_id` and `cwd`, and adds stdout to the
-  context.** Its hooks docs say so. The builder runs the hook once in Codex. When the context
+- **Assumes Codex's `SessionStart` hook sends `session_id` and `cwd`, and adds the hook's
+  `additionalContext` to the context.** Its hooks docs say so. The builder runs the hook once in Codex. When the context
   doesn't show the index, the first build serves Claude Code only, and the PR says why.
 - **Assumes `@zgeoff/orpc-cli` runs on an in-process client.** It takes any
   `ContractRouterClient`, and its own tests use an HTTP link. The builder passes the client from
-  oRPC's `createRouterClient` and runs one command. When that fails, the PR names the gap and files
-  it in zgeoff/tools.
+  oRPC's `createRouterClient` and runs one command. When that fails, the CLI uses an in-process
+  fetch link, as orpc-cli's own tests do, and the PR says so.
+- **The build commits snapshots of the contract and the CLI.** A test fails when either is stale,
+  as the architecture skill requires, so a change to a procedure shows in review.
 
 ## Accepted risks
 
@@ -129,10 +131,6 @@ on it: each one can change what gets built.
   decisions module in their own process, and SQLite's WAL mode lets them share the database. A
   local server, as boxxy has, would keep the encoder loaded, at the cost of a process to keep
   running. Lean: no daemon. Until then, there is none.
-- **For the owner: when the index is too long, which lines go?** About 100 lines fit in 10,000
-  characters, and one long session made 58 decisions. [Index](./index.md) drops the lines of gone
-  branches first, then the oldest line of the largest rung, until the index fits. Dropping the oldest lines overall would empty a small, old
-  rung first. Lean: the largest rung first. Until then, the code does that.
 - **For the owner: are the public names right?** The CLI is `mindbutter`, its commands are
   `mindbutter decisions <verb>`, the MCP tools are `mindbutter_<verb>`, and the procedures are
   `decisions.record`, `correct`, `retract`, `get`, `search`, `list`, `index` and the hidden

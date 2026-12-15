@@ -7,8 +7,8 @@
 
 The decisions module holds every rule about writing and reading decisions. It appends versions and
 never edits one, works out each decision's state from the versions, and reaches SQLite and git
-through two ports. A `PostToolUse` hook adds each MCP write's place in the transcript, so an auditor
-finds the owner's message just before it. Build this part first.
+through two ports. Each write carries the start of the owner's message, and a `PostToolUse` hook adds
+each MCP write's place in the transcript, so an auditor finds the message the decision came from. Build this part first.
 
 ## Shape
 
@@ -28,14 +28,18 @@ The store, a port in the decisions module. The search methods serve [Search](./s
 ```ts
 // decisions module. Adapters: store-sqlite, and an in-memory fake for tests.
 interface DecisionStore {
-  // Runs `work` in one write transaction: BEGIN IMMEDIATE in SQLite, a lock in the fake.
+  // Runs `work` in one write transaction. SQLite takes the write lock with BEGIN IMMEDIATE before
+  // `work` reads anything; the fake holds a lock.
   transact<T>(work: (tx: StoreTransaction) => Promise<T>): Promise<T>;
   readDecision(decisionID: DecisionID): Promise<StoredVersion[]>; // oldest first; empty when unknown
   readLatest(): Promise<LatestVersion[]>; // the highest-numbered version of every decision
   attachSource(decisionID: DecisionID, version: number, transcript: { path: string; toolUseID: string }): Promise<void>;
-  searchKeywords(query: string, limit: number): Promise<{ decisionID: DecisionID; snippet: string }[]>; // best first
-  readVectors(): Promise<{ decisionID: DecisionID; version: number; vector: Int8Array }[]>;
-  writeVector(decisionID: DecisionID, version: number, vector: Int8Array): Promise<void>; // replaces the row
+  // Every match among `decisionIDs`, best first, with no limit: the module filters and cuts.
+  searchKeywords(query: string, decisionIDs: DecisionID[]): Promise<{ decisionID: DecisionID; snippet: string }[]>;
+  readTexts(decisionIDs: DecisionID[]): Promise<{ decisionID: DecisionID; version: number; text: string }[]>; // latest versions
+  readVectors(): Promise<{ decisionID: DecisionID; version: number; vectors: Int8Array[] }[]>; // one per chunk
+  // Replaces the decision's vectors, unless they already come from `version` or a later one.
+  writeVectors(decisionID: DecisionID, version: number, vectors: Int8Array[]): Promise<void>;
 }
 
 interface StoreTransaction {
@@ -45,7 +49,7 @@ interface StoreTransaction {
   appendVersion(version: StoredVersion, requestHash: string): Promise<void>;
 }
 
-type StoredVersion = Omit<DecisionVersion, 'transcript'> & { decisionID: DecisionID; where: Decision['where'] };
+type StoredVersion = Omit<DecisionVersion, 'transcript'> & { decisionID: DecisionID };
 type LatestVersion = Omit<StoredVersion, 'decision' | 'why' | 'rejected'> & { recordedAt: string };
 ```
 
@@ -70,6 +74,7 @@ decision_versions
   title, decision, why, holds  text
   rejected      text      -- JSON array of { option, why }
   replaces      text      -- JSON array of decision IDs
+  owner_words   text      -- the locator for the owner's message
   where_repo, where_branch text null
   where_session_id         text
   agent, cwd, session_id   text      -- the writer
@@ -84,21 +89,28 @@ version_sources
 
 - A row of `decision_versions` is never changed or deleted. `record` writes version 1, and
   `correct` and `retract` each append one version. `version_sources` gains at most one row per
-  version.
-- `record` sets `where` from `cwd` and `sessionID`, whatever `holds` says, and every later version
-  copies it.
+  version. These two tables are the history, so no separate event table repeats them. The search
+  tables are projections that mindbutter can rebuild from the latest versions.
+- `record` sets `where` from `cwd` and `sessionID`, whatever `holds` says. A correction copies the
+  latest `where` unless `changes.where` sets it, so a wrong session ID, repo or branch can be fixed.
+  The writer's own place stays in each version's `writer`.
 - `repo` is the `origin` remote's host, in lower case, and its full path, with any user, port and
   trailing `.git` taken off: `git@github.com:acme/kite.git` and `https://github.com/acme/kite` both
   give `github.com/acme/kite`. With no `origin`, it is the absolute path of the main worktree, so
   every worktree of a clone shares one.
 - `record` refuses `holds` of `repo` or `branch` outside a git repo, and `branch` on a detached HEAD.
-  `correct` refuses the same when `where` has no repo or no branch.
+  `correct` refuses the same when the `where` it would write has no repo or no branch.
 - A correction copies the latest version's fields and applies `changes`. A retraction copies them
   unchanged.
 - State comes from the latest versions, in the decisions module: `retracted` when the latest change
   is a retraction; otherwise `replaced` when the latest version of a decision that isn't retracted
   lists it in `replaces`; otherwise `current`. A decision may replace one that is already replaced
   or retracted.
+- A decision may replace only one that it covers: `everywhere` covers every decision; `repo` covers
+  the same repo's repo, branch and session decisions; `branch` covers the same branch's branch and
+  session decisions; `session` covers the same session's. `record` and `correct` refuse a link
+  outside that as `REPLACES_WIDER`, so a replacement on one branch can't retire a decision that
+  still holds on others.
 - `record` and `correct` refuse an unknown ID in `replaces`. `correct` refuses a link that would
   make a decision replace itself, directly or through others, checked over the latest links of
   every decision, retracted ones included. `record` can't close a cycle, because no link points at
@@ -115,19 +127,35 @@ version_sources
   (default `~/.local/share`). mindbutter creates it and runs its migrations on first use.
 - `listBranches` reads only local refs and `origin`'s remote-tracking refs. It never fetches.
 - One contract suite runs against the in-memory fake and store-sqlite.
+- One function in the decisions module, `holdsAt`, says whether a decision holds at a place. The
+  index, `list` and search's `holdsHere` all call it.
+- A version whose `transcript` is null shows that no hook attached a source. `get` returns it that
+  way, so an auditor sees which records rest on `ownerWords` and the time alone.
+- `apps/cli` holds the one composition root, `startMindbutter`, which builds every adapter. The
+  allowed edges between packages are listed in `turbo boundaries`, and only store-sqlite imports
+  Kysely and `bun:sqlite`, only workspace-git runs git, and only encoder-onnx imports the model
+  runtime, each enforced by an import-zones rule.
+- Row types are generated from the migrations, and a test fails when they are stale.
 
 ## Designer's calls and assumptions
 
-- **A `PostToolUse` hook points each MCP write at its place in the transcript.**
+- **Each write carries `ownerWords`, and a `PostToolUse` hook adds the tool call's place.**
   [0002](../../decisions/0002-a-record-keeps-the-why-and-its-source.md) asks for the message a
-  decision came from, and an MCP call can't learn it. The hook, `mindbutter hook post-tool-use`,
-  matches mindbutter's write tools and calls `attachSource` with the transcript path and the tool
-  use ID, and the auditor reads back from that tool call to the owner's message. A write through
-  the CLI, or from a tool with no such hook, keeps the session and the time.
+  decision came from, and no tool call can learn it. `ownerWords` is the start of the owner's
+  message, copied as written, so an auditor finds the message in the session's transcript even when
+  the agent records it turns later. It locates the message and proves nothing, so it doesn't break
+  [0003](../../decisions/0003-agents-write-records-in-their-own-words.md). The hook,
+  `mindbutter hook post-tool-use`, matches mindbutter's MCP write tools and calls `attachSource`
+  with the transcript path and the tool use ID. A write through the CLI, or from a tool with no such
+  hook, has `ownerWords`, the session and the time.
+- **The store takes the write lock before it reads.** `@zgeoff/kysely-bun-sqlite` starts a
+  deferred transaction, in which two processes can both read before one fails to write. The adapter
+  runs `BEGIN IMMEDIATE` on the connection it holds for the transaction, and runs the migrations
+  under the same lock, so two first uses don't both migrate.
 - **Assumes Claude Code's `PostToolUse` input carries `transcript_path`, `tool_use_id` and the MCP
   tool's result.** Its hooks docs list the first two for every hook. The builder records one
   decision and checks that the hook finds the decision ID and version in the result. When it can't,
-  the hook is left out, and the PR says so.
+  the hook is left out, records rest on `ownerWords`, and the PR says so.
 - **`retract` is its own procedure.** A record of an agent's own choice breaks
   [0001](../../decisions/0001-records-hold-only-the-owners-decisions.md), and fixing it keeps its
   history. Deleting the row would lose that history.

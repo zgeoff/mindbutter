@@ -29,6 +29,7 @@ await client.decisions.record({
   rejected: [{ option: 'generate notes from commit subjects', why: 'subjects are written for maintainers' }],
   holds: 'repo',
   replaces: [],
+  ownerWords: 'go with the second option for release notes',
   ...writer,
 });
 // → { kind: 'recorded', decisionID: 'dec_7Hq2', version: 1 }
@@ -70,6 +71,8 @@ interface Place {
   cwd: string; // absolute; mindbutter reads the repo and the branch here
   sessionID: string; // the agent's own session ID
 }
+// The schemas mark cwd and sessionID optional. A middleware fills each one missing from the
+// request's context, which only the CLI sets, and refuses BAD_REQUEST when it is still missing.
 
 interface Writer extends Place {
   agent: string; // the agent tool, such as 'claude-code' or 'codex'
@@ -82,6 +85,8 @@ interface DecisionFields {
   rejected: { option: string; why: string }[]; // empty when the owner weighed no other option
   holds: Holds;
   replaces: DecisionID[]; // each decision this one replaces; no ID twice
+  ownerWords: string; // the start of the owner's message that made the decision, as written; 1 to 200 characters
+  where?: Partial<Decision['where']>; // only in `changes`, to fix where the decision holds
 }
 
 type RecordInput = DecisionFields & Writer;
@@ -102,6 +107,7 @@ type Written = { kind: 'recorded' | 'corrected' | 'retracted'; decisionID: Decis
 //   ALREADY_RETRACTED  { decisionID }        retract
 //   NO_REPO, NO_BRANCH { cwd }               record, correct
 //   REPLACES_CYCLE     { decisionIDs }       correct; the cycle's IDs in link order
+//   REPLACES_WIDER     { decisionID }        record, correct; a link to a decision this one doesn't cover
 
 interface DecisionVersion extends DecisionFields {
   version: number; // 1, 2, 3…
@@ -110,12 +116,13 @@ interface DecisionVersion extends DecisionFields {
     | { kind: 'corrected'; reason: string }
     | { kind: 'retracted'; reason: string };
   writer: Writer & { writtenAt: string }; // who wrote this version, and when (ISO 8601, UTC)
-  transcript: { path: string; toolUseID: string } | null; // set by the PostToolUse hook
+  where: Decision['where'];
+  transcript: { path: string; toolUseID: string } | null; // set by the PostToolUse hook; null shows none did
 }
 
 interface Decision {
   decisionID: DecisionID;
-  where: { repo: string | null; branch: string | null; sessionID: string }; // from version 1
+  where: { repo: string | null; branch: string | null; sessionID: string }; // the latest version's
   state: State;
   replacedBy: DecisionID[];
   versions: DecisionVersion[]; // oldest first
@@ -143,7 +150,11 @@ type SearchInput = Place & {
   states?: State[]; // default ['current']
 };
 type SearchHit = DecisionSummary & { holdsHere: boolean; snippet: string };
-type SearchResult = { searchMode: 'hybrid' | 'keyword' | 'keyword-fallback'; hits: SearchHit[] };
+type SearchResult = {
+  searchMode: 'hybrid' | 'keyword' | 'keyword-fallback';
+  unencoded: number; // decisions ranked by keywords only, because their vectors weren't ready
+  hits: SearchHit[];
+};
 
 type IndexInput = Place;
 type IndexResult = { text: string; shown: number; dropped: number }; // decision lines only
@@ -166,14 +177,17 @@ mindbutter mcp                  # serves every procedure with tool metadata over
   edge maps it to the typed error above.
 - When several refusals apply, the write returns the first in this order: `NOT_FOUND` for the
   decision, `ALREADY_RETRACTED`, `RETRACTED`, `STALE_VERSION`, `NOT_FOUND` for an ID in `replaces`,
-  `REPLACES_CYCLE`, `NO_REPO`, `NO_BRANCH`.
+  `REPLACES_WIDER`, `REPLACES_CYCLE`, `NO_REPO`, `NO_BRANCH`.
 - `NO_REPO` and `NO_BRANCH` carry the `cwd` mindbutter read: the caller's on `record`, version 1's
   writer's on `correct`.
 - Input that breaks a field's rule fails schema validation, and oRPC returns `BAD_REQUEST` naming
   the field. `correct` checks the same rules on the version it would write.
-- The CLI fills `sessionID` from `CLAUDE_CODE_SESSION_ID` and `cwd` from its working directory when
-  the caller leaves them out. With no `CLAUDE_CODE_SESSION_ID`, as in Codex, the agent passes
-  `--session-id` from the index header. Over MCP, the agent passes every field.
+- The CLI puts its working directory and `CLAUDE_CODE_SESSION_ID` in the request's context, and the
+  middleware fills `cwd` and `sessionID` from it, for flags and `--input` JSON alike. With no
+  `CLAUDE_CODE_SESSION_ID`, as in Codex, the agent passes `--session-id` from the index header. The
+  MCP server sets no context, so over MCP the agent passes every field.
+- The MCP server registers only the procedures with tool metadata, through the registrar's filter,
+  so `attachSource` never becomes a tool.
 - The MCP tools and the CLI commands come from the contract. Only the three commands above are
   written by hand.
 - The CLI prints JSON by default, and readable text with `--human`.
