@@ -10,10 +10,8 @@
   </p>
 </div>
 
-**mindbutter** remembers the decisions you sign off and gets them to every coding agent that needs
-them.
-
-mindbutter is early. It has a placeholder CLI and no product code yet.
+**mindbutter** is an early project to remember the decisions you sign off and get them to every
+coding agent that needs them. It has a placeholder CLI and no product code yet.
 
 ## Quick start
 
