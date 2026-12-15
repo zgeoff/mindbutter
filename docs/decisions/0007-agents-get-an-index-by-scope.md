@@ -20,8 +20,8 @@ it needs one, and mindbutter's guidance asks the agent to look before it decides
   decisions that matter most.
 - In nixie, the owner's assistant, injecting past messages by similarity on every turn had a
   precision of 0.03 (measured 2026-11).
-- Claude Code moves hook output over 10,000 characters to a file, leaves a preview of up to 2,000
-  characters, and doesn't ask the model to read the file (checked 2026-12). A tool that injected
+- Claude Code moves `SessionStart` hook output over 10,000 characters to a file, leaves a preview of
+  up to 2,000 characters, and doesn't ask the model to read the file (checked 2026-12). A tool that injected
   whole records sent a 2.2 MB briefing at 2,649 memories, and Claude Code truncated it.
 - In Claude Code, a model rewrite once wiped the memory index.
 

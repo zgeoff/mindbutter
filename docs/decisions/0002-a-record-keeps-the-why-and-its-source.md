@@ -20,7 +20,7 @@ decision holds, and a link to the session and message it came from.
 
 ## Rejected alternatives
 
-| Option                      | Why not                                                  |
-| --------------------------- | -------------------------------------------------------- |
-| the outcome only            | a later agent can't tell why, so it reopens the question |
-| no link back to the session | an auditor can't check a record against what happened    |
+| Option                      | Why not                                                     |
+| --------------------------- | ----------------------------------------------------------- |
+| the outcome only            | a later agent can't tell why, so it may reopen the question |
+| no link back to the session | an auditor has no direct path from a record to its source   |

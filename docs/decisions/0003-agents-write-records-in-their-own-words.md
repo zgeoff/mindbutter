@@ -19,7 +19,7 @@ typed words, because the owner's authority comes from having made the decision.
 
 ## Rejected alternatives
 
-| Option                                         | Why not                                           |
-| ---------------------------------------------- | ------------------------------------------------- |
-| a record must quote the owner's typed words    | the quote of a short reply carries no decision    |
-| a record must be checked against a quote first | a short reply gives the check nothing to match   |
+| Option                                         | Why not                                                    |
+| ---------------------------------------------- | ---------------------------------------------------------- |
+| a record must quote the owner's typed words    | the quote of a short reply carries no decision             |
+| a record must be checked against a quote first | a reply like "option 1" means nothing without the question |

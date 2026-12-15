@@ -15,13 +15,13 @@ version stay readable. A replacement is never inferred afterwards, by a search o
 
 - Corrections measure how well agents capture the owner's decisions. Replacements are the owner
   changing course. Mixed together, they can't be counted separately.
-- Memory systems that infer replacements retire true facts. In a hand check of Graphiti, 3 of 4
+- Memory systems that infer replacements can retire true facts. In a hand check of Graphiti, 3 of 4
   retired facts were retired wrongly. Mem0's open-source library stopped letting its model choose
   updates and deletes, because overwrites erased information (surveyed 2026-12).
 
 ## Rejected alternatives
 
-| Option                                      | Why not                                         |
-| ------------------------------------------- | ----------------------------------------------- |
-| overwrite a record without keeping versions | loses the history of what the owner decided     |
-| a model infers what a new record replaces   | it retires true decisions without anyone seeing |
+| Option                                      | Why not                                            |
+| ------------------------------------------- | -------------------------------------------------- |
+| overwrite a record without keeping versions | loses the history of what the owner decided        |
+| a model infers what a new record replaces   | it can retire true decisions without anyone seeing |
