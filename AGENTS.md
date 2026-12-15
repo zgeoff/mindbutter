@@ -1,12 +1,17 @@
 # Agent Guidelines
 
-This repo is mindbutter, a tool that remembers the decisions its owner signs off and gets them to the coding agents that need them. Read [the docs index](docs/README.md) to see what is documented. Hand back a pull request into `main` with green CI.
+This repo is mindbutter, a tool that remembers the decisions its owner makes and gets them to the coding agents that need them. Read [the docs index](docs/README.md) to see what is documented. Hand back a pull request into `main` with green CI.
 
 ## Vision
 
 Aim every design, build and review decision at these goals:
 
-- <goal>
+- An agent never asks the owner about a decision the owner has already made, and never acts against one without saying so.
+- The owner's decisions reach every agent that needs them, in any session, repo or tool, without the agent having to know to look.
+- A record keeps what the owner chose, why the owner chose it, and what the owner turned down.
+- The owner can open the store at any time and ask an agent what the store holds and why. Every record leads back to the moment the owner made its decision.
+- Records will sometimes be wrong. Fixing one is cheap and keeps its history. Auditing is routine work that runs outside mindbutter.
+- An agent can pick up work in a fresh session with nothing lost, because a handoff carries the state of the work, and mindbutter carries the owner's decisions.
 
 ## Required reading
 
