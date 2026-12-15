@@ -11,7 +11,7 @@
 
 ## Decisions
 
-Each decision record in [`decisions/`](./decisions/) gives one choice the owner made, the options
+Each decision record in [`decisions/`](./decisions/) holds one choice the owner made, the options
 the owner turned down, and why.
 
 - [0001: Records hold only the owner's decisions](./decisions/0001-records-hold-only-the-owners-decisions.md)

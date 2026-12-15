@@ -13,9 +13,9 @@ typed words, because the owner's authority comes from having made the decision.
 
 - When the owner's reply is "option 1", the decision is the agent's framing plus the owner's pick,
   and a quote of the reply holds almost nothing.
-- A paraphrase can drift. mindbutter's recording guidance tells agents how to paraphrase, and each
-  record links back to its source, as [0002](./0002-a-record-keeps-the-why-and-its-source.md)
-  requires, so an auditor can check the paraphrase.
+- A paraphrase can drift. mindbutter gives agents guidance on how to paraphrase. Each record links
+  back to its source, as the owner decided in
+  [0002](./0002-a-record-keeps-the-why-and-its-source.md), so an auditor can check the paraphrase.
 
 ## Rejected alternatives
 

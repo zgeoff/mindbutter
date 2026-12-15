@@ -18,8 +18,8 @@ the owner approved. Permissions the owner grants are not records either.
   read them back as agreed. In an audit of one session's notes, 15 of 30 rows stretched what the
   owner said, and 3 said the opposite (measured 2026-12).
 - Permissions live in the agent's own settings, and an agent that asks for one again costs the owner
-  one answer. In one long session, 21 of the owner's 58 decisions came back, 16 of them wrongly
-  (measured 2026-12).
+  one answer. In one long session, agents reopened 21 of the owner's 58 decisions, 16 of them
+  wrongly (measured 2026-12).
 
 ## Rejected alternatives
 

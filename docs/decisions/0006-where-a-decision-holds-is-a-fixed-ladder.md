@@ -6,8 +6,8 @@
 
 ## Decision
 
-Each record names where its decision holds: this session, this branch, this repo, or
-everywhere. Records name nothing about what a decision is about.
+Each record carries where its decision holds: this session, this branch, this repo, or everywhere.
+Records carry no topic for a decision.
 
 ## Why
 
