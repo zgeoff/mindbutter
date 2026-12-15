@@ -15,59 +15,52 @@ flowchart LR
 
 ## Contracts
 
-Record a decision. The agent passes its own session ID, which the index header prints, because an
-MCP server can't learn it:
+Each write names its writer. The agent copies its session ID from the index header, because an MCP
+server can't learn it:
 
 ```ts
-const result = await client.decisions.record({
+const writer = { cwd: '/home/ada/src/kite', sessionID: '6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40', agent: 'claude-code' };
+
+await client.decisions.record({
   title: 'Release notes name each change a user can see',
   decision: 'Every release note lists each change a user can see, in plain words, and leaves out refactors.',
   why: 'Users read the notes to decide whether to upgrade, and refactors told them nothing.',
   rejected: [{ option: 'generate notes from commit subjects', why: 'subjects are written for maintainers' }],
   holds: 'repo',
   replaces: [],
-  cwd: '/home/ada/src/kite',
-  sessionID: '6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40',
-  agent: 'claude-code',
-  requestID: 'b2f0c6d1-8e3a-4f57-9c12-7a4e5d6b0f98',
+  ...writer,
 });
 // → { kind: 'recorded', decisionID: 'dec_7Hq2', version: 1 }
-//   or { kind: 'no-repo', cwd: '/home/ada/src/kite' }
+//   or throws ORPCError NO_REPO, data { cwd: '/home/ada/src/kite' }
 ```
 
 Correct it, retract it, read it, list, search and build the index:
 
 ```ts
-await client.decisions.correct({
-  decisionID: 'dec_7Hq2',
-  version: 1,
-  changes: { holds: 'everywhere' },
-  reason: 'The owner said this holds in every repo.',
-  cwd, sessionID, agent, requestID,
-});
+await client.decisions.correct({ decisionID: 'dec_7Hq2', version: 1, changes: { holds: 'everywhere' }, reason: 'The owner said this holds in every repo.', ...writer });
 // → { kind: 'corrected', decisionID: 'dec_7Hq2', version: 2 }
-//   or { kind: 'stale-version', decisionID: 'dec_7Hq2', current: 2 }
+//   or throws ORPCError STALE_VERSION, data { decisionID: 'dec_7Hq2', current: 2 }
 
-await client.decisions.retract({ decisionID: 'dec_7Hq2', version: 2, reason: 'An agent chose this; the owner never did.', cwd, sessionID, agent, requestID });
+await client.decisions.retract({ decisionID: 'dec_7Hq2', version: 2, reason: 'An agent chose this; the owner never did.', ...writer });
 // → { kind: 'retracted', decisionID: 'dec_7Hq2', version: 3 }
 
 await client.decisions.get({ decisionID: 'dec_7Hq2' });
-// → { kind: 'found', decision: Decision } or { kind: 'not-found', decisionID: 'dec_7Hq2' }
+// → Decision, or throws ORPCError NOT_FOUND, data { decisionID: 'dec_7Hq2' }
 
-await client.decisions.list({ cwd, sessionID, holds: 'repo' });
+await client.decisions.list({ cwd: writer.cwd, sessionID: writer.sessionID, holds: 'repo' });
 // → { decisions: DecisionSummary[] }
 
-await client.decisions.search({ query: 'what goes in release notes', cwd, sessionID });
+await client.decisions.search({ query: 'what goes in release notes', cwd: writer.cwd, sessionID: writer.sessionID });
 // → { searchMode: 'hybrid', hits: SearchHit[] }
 
-await client.decisions.index({ cwd, sessionID });
+await client.decisions.index({ cwd: writer.cwd, sessionID: writer.sessionID });
 // → { text: 'mindbutter: the owner\'s decisions that hold here…', shown: 41, dropped: 0 }
 ```
 
 The types, as zod schemas in the contract lib:
 
 ```ts
-// contract lib. Every procedure carries MCP tool metadata.
+// contract lib. Every procedure but attachSource carries MCP tool metadata.
 type DecisionID = string; // 'dec_' and a random suffix
 type Holds = 'session' | 'branch' | 'repo' | 'everywhere';
 type State = 'current' | 'replaced' | 'retracted';
@@ -79,7 +72,6 @@ interface Place {
 
 interface Writer extends Place {
   agent: string; // the agent tool, such as 'claude-code' or 'codex'
-  requestID: string; // a fresh UUID for each write
 }
 
 interface DecisionFields {
@@ -88,29 +80,27 @@ interface DecisionFields {
   why: string; // the owner's reason; not empty
   rejected: { option: string; why: string }[]; // empty when the owner weighed no other option
   holds: Holds;
-  replaces: DecisionID[]; // each decision this one replaces
+  replaces: DecisionID[]; // each decision this one replaces; no ID twice
 }
 
 type RecordInput = DecisionFields & Writer;
 type CorrectInput = Writer & {
   decisionID: DecisionID;
   version: number; // the latest version the agent read
-  changes: Partial<DecisionFields>; // at least one field
+  changes: Partial<DecisionFields>; // at least one field; `replaces` replaces the whole list
   reason: string; // not empty
+  restore?: true; // required to correct a retracted decision, which makes it current again
 };
 type RetractInput = Writer & { decisionID: DecisionID; version: number; reason: string };
+type Written = { kind: 'recorded' | 'corrected' | 'retracted'; decisionID: DecisionID; version: number };
 
-type Written =
-  | { kind: 'recorded' | 'corrected' | 'retracted'; decisionID: DecisionID; version: number };
-
-type WriteRefusal =
-  | { kind: 'not-found'; decisionID: DecisionID } // the decision, or an ID in `replaces`
-  | { kind: 'stale-version'; decisionID: DecisionID; current: number }
-  | { kind: 'already-retracted'; decisionID: DecisionID }
-  | { kind: 'no-repo'; cwd: string }
-  | { kind: 'no-branch'; cwd: string }
-  | { kind: 'replaces-cycle'; decisionIDs: DecisionID[] }
-  | { kind: 'request-id-reused'; requestID: string };
+// Typed errors, each declared on the procedures that return it, with its data:
+//   NOT_FOUND          { decisionID }        get, correct, retract; record and correct for an ID in `replaces`
+//   STALE_VERSION      { decisionID, current } correct, retract
+//   RETRACTED          { decisionID }        correct without `restore`
+//   ALREADY_RETRACTED  { decisionID }        retract
+//   NO_REPO, NO_BRANCH { cwd }               record, correct
+//   REPLACES_CYCLE     { decisionIDs }       correct; the cycle's IDs in link order
 
 interface DecisionVersion extends DecisionFields {
   version: number; // 1, 2, 3…
@@ -119,6 +109,7 @@ interface DecisionVersion extends DecisionFields {
     | { kind: 'corrected'; reason: string }
     | { kind: 'retracted'; reason: string };
   writer: Writer & { writtenAt: string }; // who wrote this version, and when (ISO 8601, UTC)
+  transcript: { path: string; toolUseID: string } | null; // set by the PostToolUse hook
 }
 
 interface Decision {
@@ -155,34 +146,43 @@ type SearchResult = { searchMode: 'hybrid' | 'keyword' | 'keyword-fallback'; hit
 
 type IndexInput = Place;
 type IndexResult = { text: string; shown: number; dropped: number }; // decision lines only
+
+// Hidden from MCP and from the CLI's help; only the PostToolUse hook calls it.
+type AttachSourceInput = { decisionID: DecisionID; version: number; transcriptPath: string; toolUseID: string };
 ```
 
 The CLI's commands outside the contract:
 
 ```sh
 mindbutter hook session-start   # reads the hook's JSON on stdin and prints the index
-mindbutter mcp                  # serves every procedure as an MCP tool over stdio
+mindbutter hook post-tool-use   # reads the hook's JSON on stdin and calls decisions.attachSource
+mindbutter mcp                  # serves every procedure with tool metadata over stdio
 ```
 
 ## Constraints
 
-- `record`, `correct` and `retract` return `Written` or one `WriteRefusal`. `get` returns
-  `not-found` for an unknown ID. Every other procedure has no refusal.
-- Input that breaks a field's rule above fails schema validation, and oRPC returns `BAD_REQUEST`
-  naming the field. `correct` checks the same rules on the version it would write.
-- The CLI fills `sessionID` from `CLAUDE_CODE_SESSION_ID`, `cwd` from its working directory, and
-  `requestID` with a fresh UUID when the caller leaves them out. Over MCP, the agent passes every
-  field.
-- The MCP tools and the CLI commands come from the contract, with nothing written by hand except
-  `hook session-start` and `mcp`.
+- The decisions module returns each refusal as a `kind`-tagged value, and one function at the API
+  edge maps it to the typed error above.
+- When several refusals apply, the write returns the first in this order: `NOT_FOUND` for the
+  decision, `ALREADY_RETRACTED`, `RETRACTED`, `STALE_VERSION`, `NOT_FOUND` for an ID in `replaces`,
+  `REPLACES_CYCLE`, `NO_REPO`, `NO_BRANCH`.
+- `NO_REPO` and `NO_BRANCH` carry the `cwd` mindbutter read: the caller's on `record`, version 1's
+  writer's on `correct`.
+- Input that breaks a field's rule fails schema validation, and oRPC returns `BAD_REQUEST` naming
+  the field. `correct` checks the same rules on the version it would write.
+- The CLI fills `sessionID` from `CLAUDE_CODE_SESSION_ID` and `cwd` from its working directory when
+  the caller leaves them out. With no `CLAUDE_CODE_SESSION_ID`, as in Codex, the agent passes
+  `--session-id` from the index header. Over MCP, the agent passes every field.
+- The MCP tools and the CLI commands come from the contract. Only the three commands above are
+  written by hand.
 - The CLI prints JSON by default, and readable text with `--human`.
 
 ## Designer's calls and assumptions
 
-- **`list` takes a rung and a place.** The index's cut line names a `list` command that shows the
+- **`list` takes a rung and a place.** The index's count line names a `list` command that shows the
   decisions it left out, and the owner uses `list` to see what the store holds.
-- **A write refusal is a value, and bad input is a schema error.** An agent can act on a refusal,
-  such as reading again after `stale-version`. A bad field is fixed by sending better input.
+- **A correction of a retracted decision needs `restore`.** An agent fixing a typo on a retracted
+  record would otherwise bring it back by accident.
 
 ## Builder decides
 

@@ -44,7 +44,10 @@ flowchart LR
 | [Index](./index.md)          | the index text, its budget, and the `SessionStart` hook               |
 | [Search](./search.md)        | ranking by keywords and by meaning, and the `Encoder` port            |
 
-Build the parts in that order. The index and search each read what the store writes.
+Build the parts in that order. The contract part makes the contract lib, moves `packages/cli` to
+`apps/cli`, and wires each procedure to the decisions module. The store part builds that module and
+its adapters, and the index and search parts read what the store writes. Before the build starts,
+run the checks in the four assumptions under Designer's calls: each one can change what gets built.
 
 ## Decisions
 
@@ -114,12 +117,6 @@ Build the parts in that order. The index and search each read what the store wri
 
 ## Open questions
 
-- **For the owner: does a record point at the owner's message, as
-  [0002](../../decisions/0002-a-record-keeps-the-why-and-its-source.md) asks?** An MCP call can't
-  learn which message it answers, so this design records the session and the time of the write, and
-  an auditor reads the transcript back from that time. A `PostToolUse` hook on `mindbutter_record`
-  could stamp the transcript entry onto the record, at the cost of a second hook. Lean: add the
-  hook, so the record meets 0002. Until then, the source is the session and the time.
 - **For the owner: does search by meaning ship in the first build?** [Search](./search.md) gives
   the case. It needs a 23 MB model download and a native runtime. Lean: ship it. Until then, the
   build includes it, and a store without the model searches by keywords and says so.
@@ -133,7 +130,8 @@ Build the parts in that order. The index and search each read what the store wri
   rung first. Lean: the largest rung first. Until then, the code does that.
 - **For the owner: are the public names right?** The CLI is `mindbutter`, its commands are
   `mindbutter decisions <verb>`, the MCP tools are `mindbutter_<verb>`, and the procedures are
-  `decisions.record`, `correct`, `retract`, `get`, `search`, `list` and `index`. Until then, the
+  `decisions.record`, `correct`, `retract`, `get`, `search`, `list`, `index` and the hidden
+  `attachSource`. Until then, the
   build uses these.
 - **For the owner: does the first build install through hand-written settings or a Claude Code
   plugin?** A plugin bundles the hook and the MCP server in one install, but serves only Claude

@@ -28,21 +28,11 @@ interface Encoder {
 }
 ```
 
-What the store adds for search:
-
-```ts
-// decisions module, on DecisionStore beside the methods in the store doc.
-interface DecisionStore {
-  // …existing methods
-  searchKeywords(query: string, limit: number): Promise<{ decisionID: DecisionID; snippet: string }[]>; // best first
-  readVectors(): Promise<{ decisionID: DecisionID; version: number; vector: Int8Array }[]>;
-  writeVector(decisionID: DecisionID, version: number, vector: Int8Array): Promise<void>; // replaces the row
-}
-```
+The store's search methods are in the `DecisionStore` port in [Store](./store.md). Their tables:
 
 ```text
 decision_search            -- FTS5, porter stemming, over the latest version's title, decision,
-                           -- why and rejected options; appendVersion keeps it current
+                           -- why and rejected options; each append rewrites the decision's row
 decision_vectors
   decision_id   text      -- the primary key; one row per decision
   version       integer   -- the version whose text was encoded

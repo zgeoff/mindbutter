@@ -48,6 +48,7 @@ This session
   repo rung, with its branch name and "gone", until an agent corrects or retracts it. A squash
   merge that deletes the branch would otherwise drop the decision from every index. When
   `listBranches` returns `null`, every branch counts as present.
+- A line for a gone branch's decision drops before any other line when the index is too long.
 - Outside a git repo, the index leaves out the repo and branch rungs. On a detached HEAD, it leaves
   out the branch rung.
 - The rungs come in the order everywhere, this repo, this branch, this session. Each rung lists its
