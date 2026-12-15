@@ -97,10 +97,11 @@ on it: each one can change what gets built.
   `ContractRouterClient`, and its own tests use an HTTP link. The builder passes the client from
   oRPC's `createRouterClient` and runs one command. When that fails, the CLI uses an in-process
   fetch link, as orpc-cli's own tests do, and the builder says so in the PR.
-- **The build uses the shared packages from zgeoff/tools wherever one fits.** `@zgeoff/orpc-cli`
-  builds the CLI, `@zgeoff/kysely-bun-sqlite` is the database driver, `@zgeoff/std` gives the
-  `Clock` port and `systemClock`, and `@zgeoff/testing` drives `mindbutter mcp` and both hooks as
-  real processes in the system tests. `@zgeoff/oxlint-config` holds the import-zones rules.
+- **The builder uses the shared packages from zgeoff/tools wherever one fits.** The CLI is built on
+  `@zgeoff/orpc-cli`, the database driver is `@zgeoff/kysely-bun-sqlite`, the `Clock` port and
+  `systemClock` come from `@zgeoff/std`, and the system tests run `mindbutter mcp` and both hooks as
+  real processes through `@zgeoff/testing`. The import-zones rules come from
+  `@zgeoff/oxlint-config`.
 - **The build commits snapshots of the contract and the CLI.** A test fails when either is stale,
   as the architecture skill requires, so a change to a procedure shows in review.
 
