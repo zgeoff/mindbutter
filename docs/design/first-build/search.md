@@ -67,7 +67,7 @@ decision_vectors
 ## Designer's calls and assumptions
 
 - **Vectors live in their own table, one row per chunk.** mindbutter deletes nothing, so a
-  stored vector never outlives its text, and no process encodes the whole store at start. Search
+  stored vector never outlives its text. No process encodes the whole store at start. Search
   compares the query with every stored vector, which is fast at this size.
 - **Assumes a cold CLI search loads the encoder in under 2 seconds.** nixie's figures come from a
   warm process. The builder times `mindbutter decisions search` from a cold start and gives the

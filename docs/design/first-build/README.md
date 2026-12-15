@@ -45,9 +45,9 @@ flowchart LR
 | [Search](./search.md)        | ranking by keywords and by meaning, and the `Encoder` port            |
 
 The owner reads this README to check the approach and settle the open questions. The builder of
-each part reads its doc. Build the parts in the table's order. The store part builds the decisions
-module and its adapters. The contract part makes the contract lib, moves `packages/cli` to
-`apps/cli`, and wires each procedure to the module. The index and search parts read what the store
+each part reads its doc. Build the parts in the table's order. In the store part, build the decisions
+module and its adapters. In the contract part, make the contract lib, move `packages/cli` to
+`apps/cli`, and wire each procedure to the module. The index and search parts read what the store
 writes. Run each check under Designer's calls as soon as its part is built, before anything builds
 on it: each one can change what gets built.
 
@@ -82,18 +82,18 @@ on it: each one can change what gets built.
   folder.
 - **Assumes `session_id` stays the same across a compaction and a resume.** The session rung and
   the ID in the header rest on it. The builder compacts and resumes a session and compares the IDs
-  the hook received. When they differ, the PR says so, and the owner decides how the session rung
+  the hook received. When they differ, the builder says so in the PR, and the owner decides how the session rung
   matches before the index part is built.
 - **Assumes Claude Code sets `CLAUDE_CODE_SESSION_ID` in the Bash tool's environment.** Its
   changelog says so from version 2.1.132. The builder runs `echo $CLAUDE_CODE_SESSION_ID` from a
   session. When it's empty, the CLI requires `--session-id`.
 - **Assumes Codex's `SessionStart` hook sends `session_id` and `cwd`, and adds the hook's
   `additionalContext` to the context.** Its hooks docs say so. The builder runs the hook once in Codex. When the context
-  doesn't show the index, the first build serves Claude Code only, and the PR says why.
+  doesn't show the index, the first build serves Claude Code only, and the builder says why in the PR.
 - **Assumes `@zgeoff/orpc-cli` runs on an in-process client.** It takes any
   `ContractRouterClient`, and its own tests use an HTTP link. The builder passes the client from
   oRPC's `createRouterClient` and runs one command. When that fails, the CLI uses an in-process
-  fetch link, as orpc-cli's own tests do, and the PR says so.
+  fetch link, as orpc-cli's own tests do, and the builder says so in the PR.
 - **The build commits snapshots of the contract and the CLI.** A test fails when either is stale,
   as the architecture skill requires, so a change to a procedure shows in review.
 
@@ -123,7 +123,7 @@ on it: each one can change what gets built.
 
 ## Open questions
 
-The owner settles these before the build starts. Each says what the design does until then.
+The owner settles these before the build starts. Each ends with what the design does until then.
 
 - **For the owner: does search by meaning ship in the first build?** An agent searches in its own
   words, which rarely match the record's. On nixie's test questions, keyword search found the right

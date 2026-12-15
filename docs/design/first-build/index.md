@@ -46,7 +46,7 @@ This session
   `everywhere`; `repo` when its repo is the caller's; `branch` when its repo and branch are the
   caller's; `session` when its session ID is the caller's.
 - When a branch decision's branch is in neither local refs nor `origin`'s, the index lists it on the
-  repo rung, with its branch name and "gone", until an agent corrects or retracts it. This is an open question in the [README](./README.md). A squash
+  repo rung, with its branch name and "gone", until an agent corrects or retracts it. Whether it moves is an open question in the [README](./README.md). A squash
   merge that deletes the branch would otherwise drop the decision from every index. When
   `listBranches` returns `null`, every branch counts as present.
 - A line for a gone branch's decision drops before any other line when the index is too long.

@@ -16,7 +16,7 @@ flowchart LR
 
 ## Contracts
 
-Each write names its writer. The agent copies its session ID from the index header, because an MCP
+Each write carries its writer. The agent copies its session ID from the index header, because an MCP
 server can't learn it:
 
 ```ts
@@ -195,16 +195,16 @@ mindbutter mcp                  # serves every procedure with tool metadata over
 
 ## Designer's calls and assumptions
 
-- **`list` takes a rung and a place.** The index's count line names a `list` command that shows the
+- **`list` takes a rung and a place.** The index's count line holds a `list` command that shows the
   decisions it left out, and the owner uses `list` to see what the store holds.
 - **A correction of a retracted decision needs `restore`.** An agent fixing a typo on a retracted
   record would otherwise bring it back by accident.
 
 ## Builder decides
 
-- Each MCP tool's description, by the tool description rules in the code-style skill. The
-  description of `mindbutter_record` says to record only a decision the owner made, with the
-  owner's reason and the options they turned down, and never the agent's own choice. The
-  description of `mindbutter_search` says to search before asking the owner something they may have
-  decided.
+- Each MCP tool's description, by the tool description rules in the code-style skill. In the
+  description of `mindbutter_record`, tell the agent to record only a decision the owner made, with
+  the owner's reason and the options they turned down, and never the agent's own choice. In the
+  description of `mindbutter_search`, tell the agent to search before asking the owner something
+  they may have decided.
 - The CLI's positionals, short flags and `--human` text.

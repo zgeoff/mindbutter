@@ -120,7 +120,7 @@ version_sources
   check that only one of them may pass. `transact` also holds an in-process lock, because the MCP
   server can get overlapping calls on one connection.
 - A write whose request hash the store already holds returns the first write's result and writes
-  nothing. The check runs before every other check.
+  nothing. mindbutter checks the hash before every other check.
 - `attachSource` for a version that already has a source changes nothing.
 - The decisions module takes the clock and the ID source from the composition root.
 - The database runs in WAL mode with a 5-second busy timeout, so several sessions can write at once.
@@ -159,7 +159,7 @@ version_sources
 - **Assumes Claude Code's `PostToolUse` input carries `transcript_path`, `tool_use_id` and the MCP
   tool's result.** Its hooks docs list the first two for every hook. The builder records one
   decision and checks that the hook finds the decision ID and version in the result. When it can't,
-  the hook is left out, records rest on `ownerWords`, and the PR says so.
+  the builder leaves the hook out, records rest on `ownerWords`, and the builder says so in the PR.
 - **`retract` is its own procedure.** A record of an agent's own choice breaks
   [0001](../../decisions/0001-records-hold-only-the-owners-decisions.md), and fixing it keeps its
   history. Deleting the row would lose that history.
