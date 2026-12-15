@@ -30,7 +30,7 @@ Record each decision the owner makes with mindbutter_record.
 
 Everywhere
 - dec_9Kx1 Pin every dependency to an exact version
-- 14 more: mindbutter decisions list --holds everywhere --session-id 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40
+- 14 more: mindbutter decisions list --holds everywhere --cwd /home/ada/src/kite --session-id 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40
 This repo (github.com/acme/kite)
 - dec_7Hq2 Release notes name each change a user can see
 - dec_5Rt4 Queue jobs never block a request (branch payment-retries, gone)
@@ -42,11 +42,11 @@ This session
 
 ## Constraints
 
-- The index lists each current decision for which `holdsAt` says it holds at the caller's place:
+- The index lists each current decision that `rungAt` places at the caller's place:
   `everywhere`; `repo` when its repo is the caller's; `branch` when its repo and branch are the
   caller's; `session` when its session ID is the caller's.
 - When a branch decision's branch is in neither local refs nor `origin`'s, the index lists it on the
-  repo rung, with its branch name and "gone", until an agent corrects or retracts it. A squash
+  repo rung, with its branch name and "gone", until an agent corrects or retracts it. This is an open question in the [README](./README.md). A squash
   merge that deletes the branch would otherwise drop the decision from every index. When
   `listBranches` returns `null`, every branch counts as present.
 - A line for a gone branch's decision drops before any other line when the index is too long.
@@ -59,7 +59,7 @@ This session
   `length` counts them. When it doesn't fit, mindbutter drops the oldest line of the rung with the
   most decision lines, the earlier rung on a tie, and repeats until it fits.
 - A rung that lost lines ends with one count line, naming how many and the `list` command that
-  shows them, with the rung and the session ID, run from the session's folder. A rung that lost every line prints only its count line. An empty rung prints
+  shows them, with the rung, the session's folder and its session ID. A rung that lost every line prints only its count line. An empty rung prints
   `(none)`.
 - `shown` and `dropped` count decision lines, wherever they sit.
 - The index reads the store and git, and never loads the encoder.
@@ -78,10 +78,6 @@ This session
   [0007](../../decisions/0007-agents-get-an-index-by-scope.md) leaves this to the design. Every
   rung keeps some lines, and the newest decisions in each stay visible. Dropping the oldest lines
   overall would empty a small, old rung first.
-- **A branch decision whose branch is gone moves to the repo rung, marked "gone".** A squash merge
-  deletes the branch, and the decision would otherwise leave every index without anyone noticing.
-  Keeping it on its rung until an agent widens it would lose it in that case. A clone that never
-  fetched the branch also shows it as gone, which the mark makes plain.
 - **The hook prints `additionalContext` JSON.** Both tools read it, and only that form takes
   Codex's `additionalContextLimit`.
 - **Assumes a 10,000-character index fits Codex's limit of 4,000 tokens.** English prose runs about

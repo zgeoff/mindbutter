@@ -38,7 +38,7 @@ interface DecisionStore {
   searchKeywords(query: string, decisionIDs: DecisionID[]): Promise<{ decisionID: DecisionID; snippet: string }[]>;
   readTexts(decisionIDs: DecisionID[]): Promise<{ decisionID: DecisionID; version: number; text: string }[]>; // latest versions
   readVectors(): Promise<{ decisionID: DecisionID; version: number; vectors: Int8Array[] }[]>; // one per chunk
-  // Replaces the decision's vectors, unless they already come from `version` or a later one.
+  // Replaces the decision's vectors when `version` is its latest version; otherwise changes nothing.
   writeVectors(decisionID: DecisionID, version: number, vectors: Int8Array[]): Promise<void>;
 }
 
@@ -110,7 +110,8 @@ version_sources
   the same repo's repo, branch and session decisions; `branch` covers the same branch's branch and
   session decisions; `session` covers the same session's. `record` and `correct` refuse a link
   outside that as `REPLACES_WIDER`, so a replacement on one branch can't retire a decision that
-  still holds on others.
+  still holds on others. `correct` also refuses, the same way, to widen a decision that a decision
+  which isn't retracted replaces, when the replacer doesn't cover the wider rung.
 - `record` and `correct` refuse an unknown ID in `replaces`. `correct` refuses a link that would
   make a decision replace itself, directly or through others, checked over the latest links of
   every decision, retracted ones included. `record` can't close a cycle, because no link points at
@@ -127,8 +128,9 @@ version_sources
   (default `~/.local/share`). mindbutter creates it and runs its migrations on first use.
 - `listBranches` reads only local refs and `origin`'s remote-tracking refs. It never fetches.
 - One contract suite runs against the in-memory fake and store-sqlite.
-- One function in the decisions module, `holdsAt`, says whether a decision holds at a place. The
-  index, `list` and search's `holdsHere` all call it.
+- One function in the decisions module, `rungAt`, gives the rung a decision shows on at a place, or
+  none when it doesn't hold there, gone branches included. The index, `list` with a place, and
+  search's `holdsHere` all call it.
 - A version whose `transcript` is null shows that no hook attached a source. `get` returns it that
   way, so an auditor sees which records rest on `ownerWords` and the time alone.
 - `apps/cli` holds the one composition root, `startMindbutter`, which builds every adapter. The
@@ -136,6 +138,8 @@ version_sources
   Kysely and `bun:sqlite`, only workspace-git runs git, and only encoder-onnx imports the model
   runtime, each enforced by an import-zones rule.
 - Row types are generated from the migrations, and a test fails when they are stale.
+- Triggers refuse every `UPDATE` and `DELETE` on `decision_versions` and `version_sources`, so no
+  later code can rewrite the history.
 
 ## Designer's calls and assumptions
 

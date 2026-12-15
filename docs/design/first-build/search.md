@@ -48,15 +48,15 @@ decision_vectors
   the caller's place.
 - Search ranks by FTS5 BM25 and by vector similarity over the decisions in the asked states, and
   merges the two rankings by reciprocal rank fusion with k = 60. It cuts to `limit` after the merge.
-- The keyword query joins the query's words with `OR`, each word quoted, so no word reads as FTS5
-  syntax. A query with no letters or digits returns no keyword matches.
+- The keyword query joins the query's words with `OR`, each word in double quotes with any double
+  quote inside it doubled, so no word reads as FTS5 syntax. A query with no letters or digits returns no keyword matches.
 - A decision's text is its title, decision, why and rejected options. When `splitText` splits it,
   each chunk gets a vector, and the decision scores by its best chunk.
 - Search drops a vector match below a similarity of 0.3, and keeps every keyword match.
 - When no encoder is wired, `searchMode` is `keyword`. When the encoder fails on a query, search
   ranks by keywords alone, and `searchMode` is `keyword-fallback`.
 - `record` and `correct` encode the new version's text after the write commits, and write its
-  vector. A write still succeeds when encoding fails.
+  vector. A write still succeeds when encoding fails, and search encodes that decision later.
 - Before it ranks, search encodes up to 50 decisions whose vectors are missing or older than their
   latest version, within 2 seconds. Those it doesn't reach rank by keywords only, and `unencoded`
   counts them.

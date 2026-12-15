@@ -101,6 +101,8 @@ on it: each one can change what gets built.
 
 - **An agent records its own choice as the owner's decision.** The owner sees it in the index or a
   list, or an audit finds it, and an agent retracts it.
+- **The owner starts two messages with the same words, and a record made through the CLI points at
+  both.** An auditor reads both and the write time, and finds which one made the decision.
 - **An agent copies a wrong session ID.** The record points an auditor at the wrong transcript. The
   auditor finds the right one from the write's time and repo, and an agent corrects the record.
 
@@ -121,6 +123,8 @@ on it: each one can change what gets built.
 
 ## Open questions
 
+The owner settles these before the build starts. Each says what the design does until then.
+
 - **For the owner: does search by meaning ship in the first build?** An agent searches in its own
   words, which rarely match the record's. On nixie's test questions, keyword search found the right
   item in the top 5 for 0.46 of the paraphrased questions, and merging it with search by meaning
@@ -131,6 +135,10 @@ on it: each one can change what gets built.
   decisions module in their own process, and SQLite's WAL mode lets them share the database. A
   local server, as boxxy has, would keep the encoder loaded, at the cost of a process to keep
   running. Lean: no daemon. Until then, there is none.
+- **For the owner: does a branch decision whose branch is gone move to the repo rung?** A squash
+  merge deletes the branch, and the decision would otherwise leave every index unseen. An abandoned
+  branch, or one a clone never fetched, looks the same, and its decision then shows on other
+  branches, marked "gone". Lean: move it, as [Index](./index.md) does. Until then, it moves.
 - **For the owner: are the public names right?** The CLI is `mindbutter`, its commands are
   `mindbutter decisions <verb>`, the MCP tools are `mindbutter_<verb>`, and the procedures are
   `decisions.record`, `correct`, `retract`, `get`, `search`, `list`, `index` and the hidden

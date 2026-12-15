@@ -71,8 +71,9 @@ interface Place {
   cwd: string; // absolute; mindbutter reads the repo and the branch here
   sessionID: string; // the agent's own session ID
 }
-// The schemas mark cwd and sessionID optional. A middleware fills each one missing from the
-// request's context, which only the CLI sets, and refuses BAD_REQUEST when it is still missing.
+// On record, correct, retract, search and index, the schemas mark cwd and sessionID optional. A
+// middleware fills each one missing from the request's context, which only the CLI sets, and
+// refuses BAD_REQUEST when it is still missing. list takes them only from its input.
 
 interface Writer extends Place {
   agent: string; // the agent tool, such as 'claude-code' or 'codex'
@@ -86,14 +87,14 @@ interface DecisionFields {
   holds: Holds;
   replaces: DecisionID[]; // each decision this one replaces; no ID twice
   ownerWords: string; // the start of the owner's message that made the decision, as written; 1 to 200 characters
-  where?: Partial<Decision['where']>; // only in `changes`, to fix where the decision holds
 }
 
 type RecordInput = DecisionFields & Writer;
 type CorrectInput = Writer & {
   decisionID: DecisionID;
   version: number; // the latest version the agent read
-  changes: Partial<DecisionFields>; // at least one field; `replaces` replaces the whole list
+  // At least one field; `replaces` replaces the whole list; `where` fixes where the decision holds.
+  changes: Partial<DecisionFields & { where: Decision['where'] }>;
   reason: string; // not empty
   restore?: true; // required to correct a retracted decision, which makes it current again
 };
@@ -139,7 +140,7 @@ interface DecisionSummary {
 }
 
 type ListInput = Partial<Place> & {
-  holds?: Holds; // only decisions on this rung
+  holds?: Holds; // with a place, the rung the index shows a decision on; without, its stored rung
   states?: State[]; // default ['current']
   since?: string; // recorded at or after
 }; // with cwd and sessionID, only decisions that hold there
