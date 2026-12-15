@@ -60,7 +60,6 @@ The repo reader, a port in the decisions module:
 interface Workspace {
   // 'no-repo' when git says cwd is not in a repo; throws when git itself fails.
   read(cwd: string): Promise<{ kind: 'repo'; repo: string; branch: string | null } | { kind: 'no-repo' }>;
-  listBranches(cwd: string): Promise<string[] | null>; // null when git fails
 }
 ```
 
@@ -127,10 +126,9 @@ version_sources
   the hook's fallback reads it alongside.
 - The database lives at `$MINDBUTTER_DB`, or `mindbutter/mindbutter.db` under `$XDG_DATA_HOME`
   (default `~/.local/share`). mindbutter creates it and runs its migrations on first use.
-- `listBranches` reads only local refs and `origin`'s remote-tracking refs. It never fetches.
 - One contract suite runs against the in-memory fake and store-sqlite.
 - One function in the decisions module, `rungAt`, gives the rung a decision shows on at a place, or
-  none when it doesn't hold there, gone branches included. The index, `list` with a place, and
+  none when it doesn't hold there. The index, `list` with a place, and
   search's `holdsHere` all call it.
 - A version whose `transcript` is null shows that no hook attached a source. `get` returns it that
   way, so an auditor sees which records rest on `ownerWords` and the time alone.

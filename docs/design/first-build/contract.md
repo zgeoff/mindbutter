@@ -210,7 +210,8 @@ mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127
 
 - Each MCP tool's description, by the tool description rules in the code-style skill. In the
   description of `mindbutter_record`, tell the agent to record only a decision the owner made, with
-  the owner's reason and the options they turned down, and never the agent's own choice. In the
+  the owner's reason and the options they turned down, and never the agent's own choice. Tell it to pick `branch` only for a decision about that
+  branch's own work, and `repo` for one that should outlive the branch. In the
   description of `mindbutter_search`, tell the agent to search before asking the owner something
   they may have decided.
 - The CLI's positionals, short flags and `--human` text.

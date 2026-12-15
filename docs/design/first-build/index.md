@@ -33,7 +33,6 @@ Everywhere
 - 14 more: mindbutter decisions list --holds everywhere --cwd /home/ada/src/kite --session-id 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40
 This repo (github.com/acme/kite)
 - dec_7Hq2 Release notes name each change a user can see
-- dec_5Rt4 Queue jobs never block a request (branch payment-retries, gone)
 This branch (retry-queue)
 - dec_3Pm8 Retries back off from 1 second to 5 minutes
 This session
@@ -45,11 +44,8 @@ This session
 - The index lists each current decision that `rungAt` places at the caller's place:
   `everywhere`; `repo` when its repo is the caller's; `branch` when its repo and branch are the
   caller's; `session` when its session ID is the caller's.
-- When a branch decision's branch is in neither local refs nor `origin`'s, the index lists it on the
-  repo rung, with its branch name and "gone", until an agent corrects or retracts it. Whether it moves is an open question in the [README](./README.md). A squash
-  merge that deletes the branch would otherwise drop the decision from every index. When
-  `listBranches` returns `null`, every branch counts as present.
-- A line for a gone branch's decision drops before any other line when the index is too long.
+- A branch decision shows only on its own branch. When the branch is merged or deleted, it leaves
+  every index, and `list` and search still find it.
 - Outside a git repo, the index leaves out the repo and branch rungs. On a detached HEAD, it leaves
   out the branch rung.
 - The rungs come in the order everywhere, this repo, this branch, this session. Each rung lists its
@@ -74,10 +70,14 @@ This session
 
 ## Designer's calls and assumptions
 
-- **The index drops gone-branch lines first, then from the largest rung.**
+- **The index drops from the largest rung first.**
   [0007](../../decisions/0007-agents-get-an-index-by-scope.md) leaves this to the design. Every
   rung keeps some lines, and the newest decisions in each stay visible. Dropping the oldest lines
   overall would empty a small, old rung first.
+- **The index ignores whether a branch was merged.** A decision that should outlive its branch holds
+  on `repo`, and the recording guidance tells agents to pick `branch` only for decisions about that
+  branch's own work. Tracking merges would put an abandoned branch's decisions on every other
+  branch.
 - **The hook prints `additionalContext` JSON.** Both tools read it, and only that form takes
   Codex's `additionalContextLimit`.
 - **Assumes a 10,000-character index fits Codex's limit of 4,000 tokens.** English prose runs about

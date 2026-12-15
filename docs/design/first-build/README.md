@@ -135,10 +135,6 @@ built.
 
 The owner settles these before the build starts. Each ends with what the design does until then.
 
-- **For the owner: does a branch decision whose branch is gone move to the repo rung?** A squash
-  merge deletes the branch, and the decision would otherwise leave every index unseen. An abandoned
-  branch, or one a clone never fetched, looks the same, and its decision then shows on other
-  branches, marked "gone". Lean: move it, as [Index](./index.md) does. Until then, it moves.
 - **For the owner: are the public names right?** The CLI is `mindbutter`, its commands are
   `mindbutter decisions <verb>`, the MCP tools are `mindbutter_<verb>`, and the procedures are
   `decisions.record`, `correct`, `retract`, `get`, `search`, `list`, `index` and the hidden
