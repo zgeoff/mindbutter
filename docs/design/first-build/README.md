@@ -62,7 +62,8 @@ built.
   [0004](../../decisions/0004-a-record-counts-when-written.md)
 - **A correction is a new version, and a replacement is a new decision with an explicit link.**
   [0005](../../decisions/0005-corrections-and-replacements-are-separate.md)
-- **Records have no topic.** [0006](../../decisions/0006-where-a-decision-holds-is-a-fixed-ladder.md)
+- **Records have no topic.**
+  [0006](../../decisions/0006-where-a-decision-holds-is-a-fixed-ladder.md)
 - **Agents get a code-built index of the decisions in scope, and the 10,000-character limit wins.**
   [0007](../../decisions/0007-agents-get-an-index-by-scope.md)
 - **Storage sits behind a port, and agents write only through mindbutter.**
@@ -86,20 +87,21 @@ built.
   server gets no session ID, and the header comes back after every
   compaction. Writing the ID to a file for the server to read would break with two sessions in one
   folder.
-- **Assumes `session_id` stays the same across a compaction and a resume.** The session rung and
-  the ID in the header rest on it. The builder compacts and resumes a session and compares the IDs
-  the hook received. When they differ, the builder says so in the PR, and the owner decides how the session rung
-  matches before the index part is built.
+- **Assumes `session_id` stays the same across a compaction and a resume.** The session rung and the
+  ID in the header rest on it. The builder compacts and resumes a session and compares the IDs the
+  hook received. When they differ, the builder says so in the PR, and the owner decides how the
+  session rung matches before the index part is built.
 - **Assumes Claude Code sets `CLAUDE_CODE_SESSION_ID` in the Bash tool's environment.** Its
   changelog says so from version 2.1.132. The builder runs `echo $CLAUDE_CODE_SESSION_ID` from a
   session. When it's empty, the CLI requires `--session-id`.
 - **Assumes Codex's `SessionStart` hook sends `session_id` and `cwd`, and adds the hook's
-  `additionalContext` to the context.** Its hooks docs say so. The builder runs the hook once in Codex. When the context
-  doesn't show the index, the first build serves Claude Code only, and the builder says why in the PR.
+  `additionalContext` to the context.** Its hooks docs say so. The builder runs the hook once in
+  Codex. When the context doesn't show the index, the first build serves Claude Code only, and the
+  builder says why in the PR.
 - **The builder uses the shared packages from zgeoff/tools wherever one fits.** The CLI is built on
   `@zgeoff/orpc-cli`, the database driver is `@zgeoff/kysely-bun-sqlite`, the `Clock` port and
-  `systemClock` come from `@zgeoff/std`, and the system tests run `mindbutter serve` and both hooks as
-  real processes through `@zgeoff/testing`. The import-zones rules come from
+  `systemClock` come from `@zgeoff/std`, and the system tests run `mindbutter serve` and both hooks
+  as real processes through `@zgeoff/testing`. The import-zones rules come from
   `@zgeoff/oxlint-config`.
 - **The build commits snapshots of the contract and the CLI.** A test fails when either is stale,
   as the architecture skill requires, so a change to a procedure shows in review.

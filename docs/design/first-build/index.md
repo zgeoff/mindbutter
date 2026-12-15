@@ -44,8 +44,8 @@ This session
 - The index lists each current decision that `rungAt` places at the caller's place:
   `everywhere`; `repo` when its repo is the caller's; `branch` when its repo and branch are the
   caller's; `session` when its session ID is the caller's.
-- A branch decision shows only on its own branch. When the branch is merged or deleted, it leaves
-  every index, and `list` and search still find it.
+- A branch decision shows only on its own branch. When the branch is merged or deleted, the decision
+  leaves every index, and `list` and search still find it.
 - Outside a git repo, the index leaves out the repo and branch rungs. On a detached HEAD, it leaves
   out the branch rung.
 - The rungs come in the order everywhere, this repo, this branch, this session. Each rung lists its
@@ -54,9 +54,9 @@ This session
 - The whole index, header and count lines included, is at most 10,000 characters, as JavaScript's
   `length` counts them. When it doesn't fit, mindbutter drops the oldest line of the rung with the
   most decision lines, the earlier rung on a tie, and repeats until it fits.
-- A rung that lost lines ends with one count line, naming how many and the `list` command that
-  shows them, with the rung, the session's folder and its session ID. A rung that lost every line prints only its count line. An empty rung prints
-  `(none)`.
+- A rung that lost lines ends with one count line, naming how many and the `list` command that shows
+  them, with the rung, the session's folder and its session ID. A rung that lost every line prints
+  only its count line. An empty rung prints `(none)`.
 - `shown` and `dropped` count decision lines, wherever they sit.
 - The index reads the store and git, and never loads the encoder.
 - `index` returns within 500 ms with 10,000 decisions in the store.
@@ -75,9 +75,9 @@ This session
   rung keeps some lines, and the newest decisions in each stay visible. Dropping the oldest lines
   overall would empty a small, old rung first.
 - **The index ignores whether a branch was merged.** A decision that should outlive its branch holds
-  on `repo`, and the recording guidance tells agents to pick `branch` only for decisions about that
-  branch's own work. Tracking merges would put an abandoned branch's decisions on every other
-  branch.
+  on `repo`, and the description of `mindbutter_record` tells agents to pick `branch` only for a
+  decision about that branch's own work. Tracking merges would put an abandoned branch's decisions
+  on every other branch.
 - **The hook prints `additionalContext` JSON.** Both tools read it, and only that form takes
   Codex's `additionalContextLimit`.
 - **Assumes a 10,000-character index fits Codex's limit of 4,000 tokens.** English prose runs about

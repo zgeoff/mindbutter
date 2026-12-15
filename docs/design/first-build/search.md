@@ -43,12 +43,13 @@ decision_vectors
 
 ## Constraints
 
-- Search covers every decision in the store, whatever its rung, in the states the caller asks for. Each hit says whether it holds at
-  the caller's place.
+- Search covers every decision in the store, whatever its rung, in the states the caller asks for.
+  Each hit says whether it holds at the caller's place.
 - Search ranks by FTS5 BM25 and by vector similarity over the decisions in the asked states, and
   merges the two rankings by reciprocal rank fusion with k = 60. It cuts to `limit` after the merge.
 - The keyword query joins the query's words with `OR`, each word in double quotes with any double
-  quote inside it doubled, so no word reads as FTS5 syntax. A query with no letters or digits returns no keyword matches.
+  quote inside it doubled, so no word reads as FTS5 syntax. A query with no letters or digits
+  returns no keyword matches.
 - A decision's text is its title, decision, why and rejected options. When `splitText` splits it,
   each chunk gets a vector, and the decision scores by its best chunk.
 - Search drops a vector match below a similarity of 0.3, and keeps every keyword match.

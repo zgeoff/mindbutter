@@ -7,8 +7,9 @@
 
 The decisions module holds every rule about writing and reading decisions. It appends versions and
 never edits one, works out each decision's state from the versions, and reaches SQLite and git
-through two ports. Each write carries the start of the owner's message, and a `PostToolUse` hook adds
-each MCP write's place in the transcript, so an auditor finds the message the decision came from. Build this part first.
+through two ports. Each write carries the start of the owner's message, and a `PostToolUse` hook
+adds each MCP write's place in the transcript, so an auditor finds the message the decision came
+from. Build this part first.
 
 ## Shape
 
@@ -97,8 +98,8 @@ version_sources
   trailing `.git` taken off: `git@github.com:acme/kite.git` and `https://github.com/acme/kite` both
   give `github.com/acme/kite`. With no `origin`, it is the absolute path of the main worktree, so
   every worktree of a clone shares one.
-- `record` refuses `holds` of `repo` or `branch` outside a git repo, and `branch` on a detached HEAD.
-  `correct` refuses the same when the `where` it would write has no repo or no branch.
+- `record` refuses `holds` of `repo` or `branch` outside a git repo, and `branch` on a detached
+  HEAD. `correct` refuses the same when the `where` it would write has no repo or no branch.
 - A correction copies the latest version's fields and applies `changes`. A retraction copies them
   unchanged.
 - State comes from the latest versions, in the decisions module: `retracted` when the latest change
