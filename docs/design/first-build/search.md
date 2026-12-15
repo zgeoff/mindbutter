@@ -4,8 +4,7 @@
 
 Records have no topic, so an agent finds what a decision is about by searching its text. Search
 ranks each decision's latest version by keywords and by meaning, and merges the two rankings, as
-nixie's memory search does. Build this part last. It ships unless the owner's answer to the open
-question in the [README](./README.md) says otherwise.
+nixie's memory search does. Build this part last.
 
 ## Shape
 

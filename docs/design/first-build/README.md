@@ -68,6 +68,9 @@ on it: each one can change what gets built.
   [0008](../../decisions/0008-storage-sits-behind-a-port.md)
 - **The first build runs locally on SQLite, with one oRPC contract serving the CLI and MCP.** The
   owner chose a thin local build on the standard stack before any pepys work.
+- **Search ranks by meaning as well as by keywords.** An agent searches in its own words, which
+  rarely match the record's. On nixie's test questions, keyword search found the right item in the
+  top 5 for 0.46 of the paraphrased questions, and merging it with search by meaning found more.
 
 ## Designer's calls and assumptions
 
@@ -94,6 +97,10 @@ on it: each one can change what gets built.
   `ContractRouterClient`, and its own tests use an HTTP link. The builder passes the client from
   oRPC's `createRouterClient` and runs one command. When that fails, the CLI uses an in-process
   fetch link, as orpc-cli's own tests do, and the builder says so in the PR.
+- **The build uses the shared packages from zgeoff/tools wherever one fits.** `@zgeoff/orpc-cli`
+  builds the CLI, `@zgeoff/kysely-bun-sqlite` is the database driver, `@zgeoff/std` gives the
+  `Clock` port and `systemClock`, and `@zgeoff/testing` drives `mindbutter mcp` and both hooks as
+  real processes in the system tests. `@zgeoff/oxlint-config` holds the import-zones rules.
 - **The build commits snapshots of the contract and the CLI.** A test fails when either is stale,
   as the architecture skill requires, so a change to a procedure shows in review.
 
@@ -125,12 +132,6 @@ on it: each one can change what gets built.
 
 The owner settles these before the build starts. Each ends with what the design does until then.
 
-- **For the owner: does search by meaning ship in the first build?** An agent searches in its own
-  words, which rarely match the record's. On nixie's test questions, keyword search found the right
-  item in the top 5 for 0.46 of the paraphrased questions, and merging it with search by meaning
-  found more. The encoder adapter and the merge copy nixie's, but they need a 23 MB model download
-  and a native runtime. Lean: ship it. Until then, the
-  build includes it, and a store without the model searches by keywords and says so.
 - **For the owner: does mindbutter run with no daemon?** The CLI and the MCP server each call the
   decisions module in their own process, and SQLite's WAL mode lets them share the database. A
   local server, as boxxy has, would keep the encoder loaded, at the cost of a process to keep
