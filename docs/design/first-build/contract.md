@@ -180,19 +180,19 @@ mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127
   writer's on `correct`.
 - Input that breaks a field's rule fails schema validation, and oRPC returns `BAD_REQUEST` naming
   the field. `correct` checks the same rules on the version it would write.
-- The daemon listens only on 127.0.0.1, on `$MINDBUTTER_PORT` (default 4917), with Elysia. It serves
-  the contract over oRPC's RPC handler at `/rpc` and over MCP's streamable HTTP at `/mcp`. The CLI
-  is an RPC client of it.
+- The daemon runs on Elysia and listens only on 127.0.0.1, on `$MINDBUTTER_PORT` (default 4917). It
+  serves the contract over oRPC's RPC handler at `/rpc` and over MCP's streamable HTTP at `/mcp`.
+  The CLI calls the daemon over RPC.
 - An interceptor on the CLI's RPC link adds the CLI's working directory as `cwd` and
   `CLAUDE_CODE_SESSION_ID` as `sessionID` when the input leaves them out, for flags and `--input`
-  JSON alike, except on `list`, which the owner runs unscoped. With no
+  JSON alike. It skips `list`, which the owner runs unscoped. With no
   `CLAUDE_CODE_SESSION_ID`, as in Codex, the agent passes `--session-id` from the index header. Over
   MCP, the agent passes every field.
 - The MCP server registers only the procedures with tool metadata, through the registrar's filter,
   so `attachSource` never becomes a tool.
-- When the daemon is down, `mindbutter hook session-start` builds the index in its own process from
-  the database file, which needs no model, and every other command fails with a message that says
-  to start `mindbutter serve`.
+- When the daemon is down, `mindbutter hook session-start` builds the index from the database file
+  in its own process, because the index needs no model. Every other command fails with a message
+  that says to start `mindbutter serve`.
 - `mindbutter serve` stops cleanly on SIGTERM: it refuses new calls, finishes those in flight, and
   closes the database.
 - The MCP tools and the CLI commands come from the contract. Only the three commands above are

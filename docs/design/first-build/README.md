@@ -12,8 +12,8 @@
 When the owner makes a decision, the agent in the session records it with mindbutter. Each later
 session, in Claude Code or Codex, starts with an index of the decisions that hold where it runs, and
 gets the index again after each compaction. The first build is one local daemon that serves an oRPC
-contract over RPC and MCP, a CLI that calls it, a `SessionStart` hook that prints the index, a
-SQLite store behind a port, and search that ranks by keywords and by meaning.
+contract over RPC and MCP, a CLI that calls the daemon, a `SessionStart` hook that prints the index,
+a SQLite store behind a port, and search that ranks by keywords and by meaning.
 
 Each decision holds on one rung of the ladder in
 [0006](../../decisions/0006-where-a-decision-holds-is-a-fixed-ladder.md): this session, this branch,
@@ -44,13 +44,13 @@ flowchart LR
 | [Index](./index.md)          | the index text, its budget, and the `SessionStart` hook               |
 | [Search](./search.md)        | ranking by keywords and by meaning, and the `Encoder` port            |
 
-The owner reads this README to check the approach and settle the open questions. The builder of
-each part reads its doc. Build the parts in the table's order. In the store part, build the decisions
-module and its adapters. In the contract part, make the contract lib, the daemon in
-`services/server` that wires each procedure to the module, and the CLI, moved from `packages/cli`
-to `apps/cli`. The index and search parts read what the store
-writes. Run each check under Designer's calls as soon as its part is built, before anything builds
-on it: each one can change what gets built.
+The owner reads this README to check the approach and settle the open questions. The builder of each
+part reads its doc. Build the parts in the table's order. In the store part, build the decisions
+module and its adapters. In the contract part, make the contract lib and the daemon in
+`services/server`, which wires each procedure to the module, and move the CLI from `packages/cli` to
+`apps/cli`. The index and search parts read what the store writes. Run each check under Designer's
+calls as soon as its part is built, before anything builds on it: each one can change what gets
+built.
 
 ## Decisions
 
@@ -69,9 +69,8 @@ on it: each one can change what gets built.
   [0008](../../decisions/0008-storage-sits-behind-a-port.md)
 - **The first build runs locally on SQLite, with one oRPC contract serving the CLI and MCP.** The
   owner chose a thin local build on the standard stack before any pepys work.
-- **One local daemon serves every agent.** Ten agents each starting their own MCP server, with the
-  model loaded in each, would swamp the owner's machine. One process loads the model once and
-  serves them all.
+- **One local daemon serves every agent.** Ten agents, each starting its own MCP server and loading
+  the model, would swamp the owner's machine. The daemon loads the model once and serves them all.
 - **Search ranks by meaning as well as by keywords.** An agent searches in its own words, which
   rarely match the record's. On nixie's test questions, keyword search found the right item in the
   top 5 for 0.46 of the paraphrased questions, and merging it with search by meaning found more.
