@@ -19,7 +19,7 @@ mindbutter is early. It has a placeholder CLI and no product code yet.
 
 ```sh
 bun install
-bun run test
+bun packages/cli/src/cli.ts --help
 ```
 
 ## Checks
