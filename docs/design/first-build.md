@@ -71,7 +71,7 @@ await client.decisions.get({ decisionID: 'dec_7Hq2' });
 // → { kind: 'found', decision: Decision } or { kind: 'not-found' }
 
 await client.decisions.search({ query: 'release notes', cwd, sessionID });
-// → { searchMode: 'hybrid', hits: [{ decisionID: 'dec_7Hq2', title: '…', holds: 'repo', state: 'current', snippet: '…' }] }
+// → { searchMode: 'hybrid', hits: [{ decisionID: 'dec_7Hq2', title: '…', holds: 'repo', holdsHere: true, state: 'current', snippet: '…' }] }
 //   searchMode is 'keyword' when no encoder is wired, 'keyword-fallback' when it failed on this query
 
 await client.decisions.list({ since: '2026-12-01T00:00:00Z' });
@@ -132,6 +132,16 @@ interface Decision {
   versions: DecisionVersion[]; // oldest first
 }
 
+interface DecisionSummary {
+  decisionID: DecisionID;
+  title: string; // from the latest version
+  holds: Holds;
+  where: DecisionVersion['where'];
+  state: State;
+  version: number; // the latest
+  writtenAt: string; // of the latest version
+}
+
 interface DecisionVersion extends DecisionFields {
   version: number; // 1, 2, 3…
   change:
@@ -177,7 +187,8 @@ The repo reader, a port in the decisions module:
 ```ts
 // decisions module. Adapters: workspace-git, which runs git, and a fake for tests.
 interface Workspace {
-  read(cwd: string): Promise<{ repo: string; branch: string | null } | { kind: 'no-repo' }>;
+  read(cwd: string): Promise<{ kind: 'repo'; repo: string; branch: string | null } | { kind: 'no-repo' }>;
+  listBranches(cwd: string): Promise<string[]>; // local branches and those on `origin`
 }
 // repo: the `origin` remote as host/owner/name, such as 'github.com/acme/kite'; with no `origin`,
 // the absolute path of the main worktree, so every worktree of one clone shares a repo.
@@ -224,7 +235,9 @@ decision_versions
   source_cwd, source_session_id, source_agent text
   written_at    integer   -- epoch milliseconds
   request_id    text      -- unique
-  vector        blob null -- 256 int8 numbers, from the latest version's text
+decision_vectors
+  decision_id, version     -- the version whose text was encoded; one row per decision
+  vector        blob      -- 256 int8 numbers
 decision_search            -- FTS5 over the latest version's title, decision, why and rejected options
 ```
 
@@ -233,11 +246,16 @@ decision_search            -- FTS5 over the latest version's title, decision, wh
 - A version is never changed or deleted. `correct` and `retract` each append one version.
 - `where` is set from the caller's `cwd` and `sessionID` on version 1, and every later version
   copies it.
+- A correction that sets `holds` to `repo` or `branch` is refused as `no-repo` or `no-branch` when
+  version 1's `where` has no repo or no branch.
 - A decision's state is `retracted` when its latest change is `retracted`, `replaced` when a current
   decision lists it in `replaces`, and `current` otherwise.
 - The index lists each current decision that holds here, and nothing else: `everywhere`; `repo`
   when its repo is the caller's; `branch` when its repo and branch are the caller's; `session` when
   its session ID is the caller's.
+- When a branch decision's branch exists neither locally nor on `origin`, the index lists it on the
+  repo rung with its branch name, until an agent corrects or retracts it. A squash merge that deletes
+  the branch would otherwise drop the decision from every index.
 - The index puts the rungs in the order everywhere, this repo, this branch, this session, with each
   rung's decisions newest first.
 - The whole index, header included, is at most 10,000 characters, as JavaScript's `length` counts
@@ -256,6 +274,8 @@ decision_search            -- FTS5 over the latest version's title, decision, wh
   the caller leaves them out. Over MCP both are required.
 - Each write runs in one SQLite transaction. The database runs in WAL mode with a 5-second busy
   timeout, so several sessions can write at once.
+- Search covers every decision in the store, whatever its scope. Each hit says whether it holds at
+  the caller's `cwd` and `sessionID`.
 - Search returns at most 50 hits, 10 by default, current decisions only unless the caller asks for
   all states.
 - Search ranks by FTS5 BM25 and by vector similarity, and merges the two rankings by reciprocal rank
@@ -263,7 +283,7 @@ decision_search            -- FTS5 over the latest version's title, decision, wh
 - Search drops a vector match below a similarity of 0.3. It keeps every keyword match.
 - When the encoder fails on a query, search ranks by keywords alone and says so in `searchMode`.
 - A write that can't encode its text still records, with no vector. The next search encodes each
-  latest version that has none before it ranks.
+  decision whose latest version has no vector before it ranks.
 - `index` and `mindbutter hook session-start` never load the encoder.
 - A write whose `requestID` the store already holds returns the first write's result and writes
   nothing.
@@ -291,22 +311,15 @@ decision_search            -- FTS5 over the latest version's title, decision, wh
 
 ## Designer's calls and assumptions
 
-- **One process per call, with no daemon.** The CLI and the MCP server each call the router in
-  their own process, and SQLite's WAL mode lets several processes share the database. A local HTTP
-  server, as in boxxy, would add a process to keep running for no gain on one machine.
-- **The packages follow the architecture skill's layout:** `apps/cli`, `libs/contract`,
+- **The packages follow the five-folder layout that the architecture skill sets for an app repo:** `apps/cli`, `libs/contract`,
   `modules/decisions`, `adapters/store-sqlite`, `adapters/encoder-onnx` and
-  `adapters/workspace-git`. The placeholder
-  `packages/cli` moves to `apps/cli`. One package per folder keeps the SQLite and git code in the
+  `adapters/workspace-git`. The placeholder `packages/cli` moves to
+  `apps/cli`, and the build updates the repo structure in `AGENTS.md`. One package per folder keeps the SQLite and git code in the
   adapters, where a pepys adapter can later sit beside them.
 - **The index header carries the session ID.** An MCP server that Claude Code starts gets no session
   ID, so the agent copies it from the header into each write. The header comes back after every
   compaction. Writing the ID to a file for the server to read would break with two sessions in one
   folder.
-- **A record's source is the session and the time it was written.** An MCP call can't learn which
-  message it answers, so an auditor opens the session's transcript and reads back from `writtenAt`.
-  A hook that stamps the transcript entry onto each record would point at the message, at the cost
-  of a second hook.
 - **`retract` is its own procedure.** A record of an agent's own choice breaks
   [0001](../decisions/0001-records-hold-only-the-owners-decisions.md), and fixing it should keep its
   history. A correction can't say "this was never a decision", and deleting the row would lose the
@@ -315,20 +328,24 @@ decision_search            -- FTS5 over the latest version's title, decision, wh
   at once can't overwrite each other: the second gets `stale-version` and reads again.
 - **A replacement link can be added by a correction.** An agent may forget the link, and the owner
   catches it later. The cycle check keeps the links a forest.
-- **The index drops from the largest rung first.** Every rung keeps some lines, and the newest
-  decisions in each stay visible.
-- **Search ranks by keywords and by meaning, as nixie's memory search does.** An agent searches in
-  its own words, which rarely match the record's. On nixie's test questions, keyword search alone
-  found the right item in the top 5 for 0.46 of the paraphrased questions, and the two rankings
-  merged found more. The encoder adapter and the ranking merge copy nixie's, so they cost little to
-  build. Keyword search alone would need no model download.
-- **Vectors live in the database, one per decision.** mindbutter keeps every version and deletes
+- **Vectors live in their own table, one per decision.** mindbutter keeps every version and deletes
   nothing, so a stored vector never outlives its text, and no process re-encodes the store at start.
   Search compares the query against every stored vector, which is fast at this size.
 - **Every write carries a request ID.** An agent that retries a write after a timeout records the
   decision once. The ID also becomes the key of the fact a pepys adapter writes later.
 - **The hook prints plain text on stdout.** Claude Code and Codex both add a `SessionStart` hook's
   stdout to the model's context, so one command serves both.
+- **Assumes `session_id` stays the same across a compaction and a resume.** The session rung and
+  the ID in the header rest on it. The builder compacts and resumes a session and compares the IDs
+  the hook received. When they differ, the session rung matches on the first ID the transcript
+  holds, and the PR says so.
+- **Assumes the 10,000-character limit applies to each hook's output, not to all hooks together.**
+  The repo's agent hooks also print at `SessionStart`. The builder runs both and checks that the
+  index arrives whole. When the limit is shared, mindbutter's budget drops to 8,000 characters.
+- **Assumes `@zgeoff/orpc-cli` runs on an in-process client.** It takes any
+  `ContractRouterClient`, and its own tests use an HTTP link. The builder passes the client from
+  oRPC's `createRouterClient` and runs one command. When that fails, the PR names the gap and files
+  it in zgeoff/tools.
 - **Assumes a cold CLI search loads the encoder in under 2 seconds.** nixie's figures come from a
   warm process. The builder times `mindbutter decisions search` from a cold start. When it's slower,
   the MCP server, which lives for the whole session, keeps the encoder loaded, and the PR gives the
@@ -348,8 +365,6 @@ decision_search            -- FTS5 over the latest version's title, decision, wh
   auditor finds the right one from `writtenAt` and the repo, and an agent corrects the record.
 - **The index drops old lines from a crowded rung.** The agent sees the count and the command that
   lists them, and search still finds them.
-- **A decision recorded on a branch stays on that branch after it merges.** An agent corrects it to
-  `repo` when the owner wants it to hold on `main`.
 
 ## Builder decides
 
@@ -371,10 +386,34 @@ decision_search            -- FTS5 over the latest version's title, decision, wh
 
 ## Open questions
 
-- **For the owner: does search by meaning ship in the first build?** It needs a 23 MB model download
-  and a native runtime, and finds paraphrased matches that keyword search misses. Until then, the
-  build includes it, and a store without the model searches by keywords and says so.
-
+- **For the owner: does a record point at the owner's message, as
+  [0002](../decisions/0002-a-record-keeps-the-why-and-its-source.md) asks?** An MCP call can't learn
+  which message it answers, so this design records the session and the time of the write, and an
+  auditor reads the transcript back from that time. A `PostToolUse` hook on `mindbutter_record`
+  could stamp the transcript entry onto the record, at the cost of a second hook. Lean: add the
+  hook, so the record meets 0002. Until then, the source is the session and the time.
+- **For the owner: does search by meaning ship in the first build?** An agent searches in its own
+  words, which rarely match the record's. On nixie's test questions, keyword search found the right
+  item in the top 5 for 0.46 of the paraphrased questions, and merging it with search by meaning
+  found more. The encoder and the ranking merge copy nixie's, but they need a 23 MB model download
+  and a native runtime. Lean: ship it. Until then, the build includes it, and a store without the
+  model searches by keywords and says so.
+- **For the owner: does mindbutter run with no daemon?** The CLI and the MCP server each call the
+  router in their own process, and SQLite's WAL mode lets them share the database. A local server,
+  as in boxxy, would keep the encoder loaded, at the cost of a process to keep running. Lean: no
+  daemon. Until then, there is none.
+- **For the owner: when the index is too long, which lines go?** About 100 lines fit in 10,000
+  characters, and one long session made 58 decisions. This design drops the oldest line of the
+  largest rung until the index fits, and ends each cut rung with a count and a command. Dropping
+  the oldest lines overall would keep a small, old `everywhere` rung whole. Lean: the largest rung
+  first. Until then, the code does that.
+- **For the owner: are the public names right?** The CLI is `mindbutter`, its commands are
+  `mindbutter decisions <verb>`, the MCP tools are `mindbutter_<verb>`, and the procedures are
+  `decisions.record`, `correct`, `retract`, `get`, `search`, `list` and `index`. Until then, the
+  build uses these.
+- **For the owner: when a branch's decisions outlive the branch, do they move to the repo rung?**
+  Lean: yes, as Constraints says, until an agent corrects them.
 - **For the owner: does the first build install through hand-written settings or a Claude Code
   plugin?** A plugin bundles the hook and the MCP server in one install, but serves only Claude
-  Code. Until then, the README gives the lines to add to Claude Code's and Codex's settings.
+  Code. Lean: hand-written settings. Until then, the README gives the lines to add to Claude Code's
+  and Codex's settings.
