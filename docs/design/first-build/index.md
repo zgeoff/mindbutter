@@ -3,9 +3,10 @@
 - **Decision records:** [0006](../../decisions/0006-where-a-decision-holds-is-a-fixed-ladder.md),
   [0007](../../decisions/0007-agents-get-an-index-by-scope.md)
 
-When a session starts, and after each compaction, the `SessionStart` hook prints one line for each
-current decision that holds where the session runs. Code builds the text from the store, and it
-always fits in the 10,000 characters that Claude Code adds to the context.
+When a session starts, and after each compaction, the `SessionStart` hook prints a line for each
+current decision that holds where the session runs, as many as fit in the 10,000 characters that
+Claude Code adds to the context. Code builds the text from the store. Build this part after the
+store and the contract.
 
 ## Shape
 
@@ -41,7 +42,7 @@ This session
 
 ## Constraints
 
-- The index lists each current decision that holds here, and nothing else: `everywhere`; `repo`
+- The index lists each current decision that holds here: `everywhere`; `repo`
   when its repo is the caller's; `branch` when its repo and branch are the caller's; `session` when
   its session ID is the caller's.
 - When a branch decision's branch is in neither local refs nor `origin`'s, the index lists it on the
@@ -70,8 +71,6 @@ This session
 
 ## Designer's calls and assumptions
 
-- **The index drops from the largest rung first.** Every rung keeps some lines, and the newest
-  decisions in each stay visible. It is an open question in the [README](./README.md).
 - **The hook prints plain text.** Claude Code and Codex both add a `SessionStart` hook's stdout to
   the model's context, so one command serves both.
 - **Assumes the 10,000-character limit applies to each hook's output, not to all hooks together.**

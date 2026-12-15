@@ -39,15 +39,17 @@ flowchart LR
 
 | Doc                          | What it owns                                                          |
 | ---------------------------- | --------------------------------------------------------------------- |
-| [Contract](./contract.md)    | every procedure's input and result, and the CLI and MCP that serve them |
 | [Store](./store.md)          | versions, state, writes, the `DecisionStore` and `Workspace` ports, the tables |
+| [Contract](./contract.md)    | every procedure's input and result, and the CLI and MCP that serve them |
 | [Index](./index.md)          | the index text, its budget, and the `SessionStart` hook               |
 | [Search](./search.md)        | ranking by keywords and by meaning, and the `Encoder` port            |
 
-Build the parts in that order. The contract part makes the contract lib, moves `packages/cli` to
-`apps/cli`, and wires each procedure to the decisions module. The store part builds that module and
-its adapters, and the index and search parts read what the store writes. Before the build starts,
-run the checks in the four assumptions under Designer's calls: each one can change what gets built.
+The owner reads this README to check the approach and settle the open questions. The builder of
+each part reads its doc. Build the parts in the table's order. The store part builds the decisions
+module and its adapters. The contract part makes the contract lib, moves `packages/cli` to
+`apps/cli`, and wires each procedure to the module. The index and search parts read what the store
+writes. Run each check under Designer's calls as soon as its part is built, before anything builds
+on it: each one can change what gets built.
 
 ## Decisions
 
@@ -117,16 +119,19 @@ run the checks in the four assumptions under Designer's calls: each one can chan
 
 ## Open questions
 
-- **For the owner: does search by meaning ship in the first build?** [Search](./search.md) gives
-  the case. It needs a 23 MB model download and a native runtime. Lean: ship it. Until then, the
+- **For the owner: does search by meaning ship in the first build?** An agent searches in its own
+  words, which rarely match the record's. On nixie's test questions, keyword search found the right
+  item in the top 5 for 0.46 of the paraphrased questions, and merging it with search by meaning
+  found more. The encoder adapter and the merge copy nixie's, but they need a 23 MB model download
+  and a native runtime. Lean: ship it. Until then, the
   build includes it, and a store without the model searches by keywords and says so.
 - **For the owner: does mindbutter run with no daemon?** The CLI and the MCP server each call the
   decisions module in their own process, and SQLite's WAL mode lets them share the database. A
   local server, as boxxy has, would keep the encoder loaded, at the cost of a process to keep
   running. Lean: no daemon. Until then, there is none.
 - **For the owner: when the index is too long, which lines go?** About 100 lines fit in 10,000
-  characters, and one long session made 58 decisions. [Index](./index.md) drops the oldest line of
-  the largest rung until the index fits. Dropping the oldest lines overall would empty a small, old
+  characters, and one long session made 58 decisions. [Index](./index.md) drops the lines of gone
+  branches first, then the oldest line of the largest rung, until the index fits. Dropping the oldest lines overall would empty a small, old
   rung first. Lean: the largest rung first. Until then, the code does that.
 - **For the owner: are the public names right?** The CLI is `mindbutter`, its commands are
   `mindbutter decisions <verb>`, the MCP tools are `mindbutter_<verb>`, and the procedures are

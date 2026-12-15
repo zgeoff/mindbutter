@@ -1,7 +1,8 @@
 # Contract
 
-One oRPC contract defines every procedure. The CLI and the MCP server serve all of it, so an agent
-reaches the same procedures through Bash or through MCP tools.
+One oRPC contract defines every procedure. The CLI and the MCP server serve every procedure but
+`attachSource`, which only mindbutter's own hook calls, so an agent reaches the same procedures
+through Bash or through MCP tools. Build this part after the store.
 
 ## Shape
 

@@ -4,7 +4,8 @@
 
 Records have no topic, so an agent finds what a decision is about by searching its text. Search
 ranks each decision's latest version by keywords and by meaning, and merges the two rankings, as
-nixie's memory search does.
+nixie's memory search does. Build this part last. It ships unless the owner's answer to the open
+question in the [README](./README.md) says otherwise.
 
 ## Shape
 
@@ -41,7 +42,7 @@ decision_vectors
 
 ## Constraints
 
-- Search covers every decision in the store, whatever its rung. Each hit says whether it holds at
+- Search covers every decision in the store, whatever its rung, in the states the caller asks for. Each hit says whether it holds at
   the caller's place.
 - Search ranks by FTS5 BM25 and by vector similarity, and merges the two rankings by reciprocal
   rank fusion with k = 60. It quotes each query word, so no word reads as FTS5 syntax.
@@ -57,10 +58,6 @@ decision_vectors
 
 ## Designer's calls and assumptions
 
-- **Search ranks by keywords and by meaning.** An agent searches in its own words, which rarely
-  match the record's. On nixie's test questions, keyword search found the right item in the top 5
-  for 0.46 of the paraphrased questions, and merging it with search by meaning found more. The
-  encoder adapter and the merge copy nixie's. It is an open question in the [README](./README.md).
 - **Vectors live in their own table, one row per decision.** mindbutter deletes nothing, so a
   stored vector never outlives its text, and no process encodes the whole store at start. Search
   compares the query with every stored vector, which is fast at this size.

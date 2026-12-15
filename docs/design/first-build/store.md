@@ -8,7 +8,7 @@
 The decisions module holds every rule about writing and reading decisions. It appends versions and
 never edits one, works out each decision's state from the versions, and reaches SQLite and git
 through two ports. A `PostToolUse` hook adds each MCP write's place in the transcript, so an auditor
-finds the owner's message just before it.
+finds the owner's message just before it. Build this part first.
 
 ## Shape
 
