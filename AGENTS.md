@@ -38,6 +38,7 @@ packages/        the @mindbutter/* workspace packages
   cli/           the mindbutter command line
 docs/            the documentation
   decisions/     the numbered decision records
+scripts/         the repo tooling
 ```
 
 ## Packages
