@@ -165,7 +165,7 @@ test.each([['user-prompt-submit'], ['post-tool-use']])(
 
     const log = await Bun.file(join(ctx.stateHome, 'mindbutter', 'hook.log')).text();
 
-    expect([hook.exitCode, hook.elapsedMs < 1100, hook.stdout, log]).toStrictEqual([
+    expect([hook.exitCode, hook.elapsedMs < 1000, hook.stdout, log]).toStrictEqual([
       0,
       true,
       '{}\n',

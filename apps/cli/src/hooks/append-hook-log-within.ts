@@ -1,9 +1,9 @@
 import { startTimer } from '../start-timer.ts';
 import type { HookDeps } from './types.ts';
 
-// The hook log gets this long after the hook's own limit, which leaves the rest of the second to the
-// process's exit.
-export const LOG_LIMIT_MS = 150;
+// The hook log gets this long after the hook's own limit, which ends it before the process exits at
+// 900 ms.
+export const LOG_LIMIT_MS = 80;
 
 // Appends one line to the hook log, and gives up on the line when the file does not answer in time:
 // a slow disk must not hold a hook past its second. A failed append is dropped too, as the log is

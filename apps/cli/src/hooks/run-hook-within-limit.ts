@@ -3,7 +3,7 @@ import { LOG_LIMIT_MS, appendHookLogWithin } from './append-hook-log-within.ts';
 import type { HookAnswer, HookDeps } from './types.ts';
 
 // Every hook answers within a second, counted from the start of the process. Its work gets this
-// long, which leaves the rest for the calls that follow its output.
+// long, which leaves the hook log its time before the process exits at 900 ms.
 const ANSWER_LIMIT_MS = 800;
 
 // Runs a hook's work against the limit. A hook that fails, or gives no answer in time, pushes

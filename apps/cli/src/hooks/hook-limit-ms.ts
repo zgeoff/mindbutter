@@ -1,2 +1,3 @@
-// A hook answers, and finishes the calls that follow its output, within a second of its start.
-export const HOOK_LIMIT_MS = 1000;
+// The calls that follow a hook's output finish this long after the process's start, which leaves
+// the hook log its time before the process exits at 900 ms.
+export const HOOK_LIMIT_MS = 800;

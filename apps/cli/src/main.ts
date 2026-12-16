@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { configureSync, defaultTextFormatter } from '@logtape/logtape';
 import { runMindbutter } from './run-mindbutter.ts';
+import { startHookExit } from './start-hook-exit.ts';
 import { startHookLog } from './start-hook-log.ts';
 import { startLocalIndex } from './start-local-index.ts';
 import { startTimer } from './start-timer.ts';
@@ -30,24 +31,19 @@ configureSync({
 });
 
 const argv = process.argv.slice(2);
-
-// Every hook prints its answer and exits within a second of the process's start, whatever stalls,
-// such as a daemon call after the output or a hook log on a slow disk. This leaves the rest of the
-// second to Bun's exit. A hook that printed nothing by then prints `{}`.
-const HOOK_EXIT_MS = 900;
 let wroteStdout = false;
 
 if (argv[0] === 'hook') {
-  setTimeout(
-    () => {
-      if (!wroteStdout) {
-        process.stdout.write('{}\n');
-      }
-
-      process.exit(0);
+  startHookExit({
+    startTimer: (deadlineMs) => startTimer(Math.max(0, deadlineMs - performance.now())),
+    hasWrittenStdout: () => wroteStdout,
+    writeStdout: (text) => {
+      process.stdout.write(text);
     },
-    Math.max(0, HOOK_EXIT_MS - performance.now()),
-  ).unref();
+    exit: (code) => {
+      process.exit(code);
+    },
+  });
 }
 
 const exitCode = await runMindbutter({
