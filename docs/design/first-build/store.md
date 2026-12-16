@@ -74,6 +74,7 @@ decision_versions
   title, decision, why, holds  text
   rejected      text      -- JSON array of { option, why }
   replaces      text      -- JSON array of decision IDs
+  triggers      text      -- JSON array of phrases
   owner_words   text      -- the locator for the owner's message
   where_repo, where_branch text null
   where_session_id         text

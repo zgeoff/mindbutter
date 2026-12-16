@@ -83,6 +83,7 @@ interface DecisionFields {
   rejected: { option: string; why: string }[]; // empty when the owner weighed no other option
   holds: Holds;
   replaces: DecisionID[]; // each decision this one replaces; no ID twice
+  triggers: string[]; // 0 to 5 phrases, each one line of 1 to 60 characters; see Push
   ownerWords: string; // the start of the owner's message that made the decision, as written; 1 to 200 characters
 }
 
@@ -165,7 +166,8 @@ The CLI's commands outside the contract:
 
 ```sh
 mindbutter hook session-start   # reads the hook's JSON on stdin and prints the index
-mindbutter hook post-tool-use   # reads the hook's JSON on stdin and calls decisions.attachSource
+mindbutter hook post-tool-use   # reads the hook's JSON on stdin, calls attachSource and push.check
+mindbutter hook user-prompt-submit  # reads the hook's JSON on stdin and calls push.check
 mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127.0.0.1
 ```
 
@@ -195,7 +197,7 @@ mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127
   that says to start `mindbutter serve`.
 - `mindbutter serve` stops cleanly on SIGTERM: it refuses new calls, finishes those in flight, and
   closes the database.
-- The MCP tools and the CLI commands come from the contract. Only the three commands above are
+- The MCP tools and the CLI commands come from the contract. Only the four commands above are
   written by hand.
 - The CLI prints JSON by default, and readable text with `--human`.
 
@@ -211,7 +213,9 @@ mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127
 - Each MCP tool's description, by the tool description rules in the code-style skill. In the
   description of `mindbutter_record`, tell the agent to record only a decision the owner made, with
   the owner's reason and the options they turned down, and never the agent's own choice. Tell it to
-  pick `branch` only for a decision about that branch's own work, and `repo` for one that should
-  outlive the branch. In the description of `mindbutter_search`, tell the agent to search before
-  asking the owner something they may have decided.
+  write trigger phrases that the owner or an agent would say or type when the decision comes up,
+  such as a package name or a phrase like "changelog entry", and never a broad word that matches
+  most work. Tell it to pick `branch` only for a decision about that branch's own work, and `repo`
+  for one that should outlive the branch. In the description of `mindbutter_search`, tell the agent
+  to search before asking the owner something they may have decided.
 - The CLI's positionals, short flags and `--human` text.

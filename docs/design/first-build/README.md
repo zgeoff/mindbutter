@@ -43,6 +43,7 @@ flowchart LR
 | [Contract](./contract.md)    | every procedure's input and result, and the CLI and MCP that serve them |
 | [Index](./index.md)          | the index text, its budget, and the `SessionStart` hook               |
 | [Search](./search.md)        | ranking by keywords and by meaning, and the `Encoder` port            |
+| [Push](./push.md)            | matching trigger phrases as the owner speaks and the agent acts, and the push log |
 
 The owner reads this README to check the approach and settle the open questions. The builder of each
 part reads its doc. Build the parts in the table's order. In the store part, build the decisions
@@ -72,6 +73,10 @@ built.
   owner chose a thin local build on the standard stack before any pepys work.
 - **One local daemon serves every agent.** Ten agents, each starting its own MCP server and loading
   the model, would swamp the owner's machine. The daemon loads the model once and serves them all.
+- **Decisions reach the agent mid-task through trigger phrases.** When the owner speaks and each
+  time the agent acts, mindbutter matches the text against each decision's phrases and pushes what
+  matches. No `Stop` hook blocks a turn. Every check is logged, so the owner can see what was
+  pushed, when and why, and tune the phrases.
 - **Search ranks by meaning as well as by keywords.** An agent searches in its own words, which
   rarely match the record's. On nixie's test questions, keyword search found the right item in the
   top 5 for 0.46 of the paraphrased questions, and merging it with search by meaning found more.
@@ -129,8 +134,8 @@ built.
 - Auditing. The owner runs it by hand, outside mindbutter.
 - Sync between machines, and the pepys adapter. Each machine has its own database until pepys holds
   the records.
-- Search on each turn, as nixie's trigger push does. Agents search when they need to.
-- Detecting questions in an agent's messages, and injecting decisions in the middle of a turn.
+- A `Stop` hook that blocks a turn when the agent's question matches a decision. A false match
+  would cost a round for little gain.
 - Publishing to npm. The owner runs mindbutter from the clone, through `bun link`.
 
 ## Open questions
@@ -139,7 +144,8 @@ The owner settles these before the build starts. Each ends with what the design 
 
 - **For the owner: are the public names right?** The CLI is `mindbutter`, its commands are
   `mindbutter decisions <verb>`, the MCP tools are `mindbutter_<verb>`, and the procedures are
-  `decisions.record`, `correct`, `retract`, `get`, `search`, `list`, `index` and the hidden
+  `decisions.record`, `correct`, `retract`, `get`, `search`, `list`, `index`, `push.check`,
+  `push.list` and the hidden
   `attachSource`. Until then, the
   build uses these.
 - **For the owner: does the first build install through hand-written settings or a Claude Code
