@@ -195,8 +195,8 @@ mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127
 - The MCP server registers only the procedures with tool metadata, through the registrar's filter,
   so `attachSource` and the push procedures the hooks call never become tools.
 - When the daemon is down, `mindbutter hook session-start` builds the index from the database file
-  in its own process, because the index needs no model. Every other command except `serve` fails with a message
-  that says to start `mindbutter serve`.
+  in its own process, because the index needs no model. Every other command except `serve` fails
+  with a message that says to start `mindbutter serve`.
 - `mindbutter serve` stops cleanly on SIGTERM: it refuses new calls, finishes those in flight, and
   closes the database.
 - The MCP tools and the CLI commands come from the contract. Only the four commands above are
@@ -215,8 +215,8 @@ mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127
   alternative was to hide both commands and write them by hand, which adds two commands that drift
   from the contract.
 - **The CLI names a flag by kebab-casing its field.** `sessionID` becomes `--session-i-d`, and
-  `decisionID` becomes the positional `<decision-i-d>`. Any text that tells an agent a flag, such as
-  the index's count line, spells it that way.
+  `decisionID` becomes the positional `<decision-i-d>`. When text tells an agent a flag, such as the
+  index's count line, spell the flag that way.
 
 ## Builder decides
 
