@@ -6,14 +6,15 @@ The index holds only what fits, and an agent mid-task rarely thinks to search. S
 speaks, and each time the agent acts, mindbutter matches the new text against each decision's
 trigger phrases and puts a matching decision in front of the agent. Every check goes in a log, so
 the owner can see what was pushed, when and why, and tune the phrases. Build this part after the
-index.
+index, on the store, contract and index parts as built.
 
 ## Shape
 
 ```mermaid
 flowchart LR
-  prompt[UserPromptSubmit hook] -->|"the owner's message, the agent's last message"| server[mindbutter serve]
-  tool[PostToolUse hook] -->|"tool input, the agent's text since the last check"| server
+  prompt[UserPromptSubmit hook] -->|"the owner's message"| server[mindbutter serve]
+  tool[PostToolUse hook] -->|"tool name"| server
+  server -->|"reads from the cursor"| transcript[(transcript)]
   server -->|"phrase match"| triggers[(trigger phrases)]
   server --> log[(push log)]
   server -->|"additionalContext"| agent
@@ -21,7 +22,8 @@ flowchart LR
 
 ## Contracts
 
-Each record gains its trigger phrases, as a field of `DecisionFields` in the contract:
+Each record gains its trigger phrases, as a field of `DecisionFields` in the contract. `record`
+takes `[]` when the input leaves it out:
 
 ```ts
 // contract lib, on DecisionFields
@@ -29,20 +31,25 @@ triggers: string[]; // 0 to 5 phrases, each one line of 1 to 60 characters
 ```
 
 ```ts
-await client.decisions.record({ ...fields, triggers: ['release notes', 'changelog entry', 'what changed for users'], ...writer });
+await client.decisions.record({ ...fields, triggers: ['release notes', 'changelog entry'], ...writer });
 ```
 
-A check, which both hooks call:
+A check, which both hooks call. The daemon reads the transcript itself, from the cursor it keeps for
+the session and transcript:
 
 ```ts
 await client.push.check({
   sessionID: '6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40',
   cwd: '/home/ada/src/kite',
+  transcriptPath: '/home/ada/.claude/projects/kite/6c1e0b9a.jsonl',
   moment: 'tool', // or 'prompt'
-  texts: ['bun add conventional-changelog', 'I will generate the changelog from the commits.'],
+  prompt: null, // the owner's message, on 'prompt'
 });
-// → { context: 'mindbutter: a decision of the owner\'s bears on this…', pushed: ['dec_7Hq2'] }
-//   or { context: null, pushed: [] }
+// The agent wrote "I'll add a changelog entry for the retry change." since the last check.
+// → { checkID: 'chk_2Fq8', context: 'mindbutter: a decision of the owner\'s bears on…', pushed: ['dec_7Hq2'] }
+//   or { checkID: 'chk_2Fq9', context: null, pushed: [] }
+
+await client.push.delivered({ checkID: 'chk_2Fq8' }); // after the hook prints the context
 ```
 
 The text a push adds:
@@ -57,24 +64,58 @@ mindbutter: a decision of the owner's bears on what you are doing. Follow it, or
 Reading the log:
 
 ```ts
-await client.push.list({ sessionID: '6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40' });
+await client.push.list({ sessionID: '6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40', limit: 50 });
 // → { checks: PushCheck[] }, newest first
 ```
 
 ```ts
 // contract lib
+interface PushListInput {
+  sessionID?: string;
+  decisionID?: DecisionID;
+  since?: string; // ISO 8601
+  matchedOnly?: boolean; // leave out checks with no match
+  limit?: number; // 1 to 500, default 50
+}
+
 interface PushCheck {
+  checkID: string;
   at: string; // ISO 8601, UTC
   sessionID: string;
+  cwd: string;
   moment: 'prompt' | 'tool';
+  source: { transcriptPath: string; from: number; to: number }; // byte range of the text checked
   matches: {
     decisionID: DecisionID;
     version: number;
     phrase: string; // the trigger phrase that matched
-    excerpt: string; // up to 200 characters of the text around the match
-    outcome: 'pushed' | 'already-pushed' | 'over-cap';
+    excerpt: string | null; // up to 200 characters around the match, read from the transcript now
+    outcome: 'prepared' | 'pushed' | 'already-pushed' | 'over-cap';
   }[]; // empty when nothing matched
 }
+```
+
+The push module declares its own port, which store-sqlite implements on the same database file:
+
+```ts
+// push module
+interface PushStore {
+  // current decisions placed at the place by rungAt, each with the phrases that match the text
+  matchTriggers(texts: string[], place: Place): Promise<TriggerMatch[]>;
+  readCursor(sessionID: string, transcriptPath: string): Promise<number>;
+  // writes the check, its matches and the new cursor in one transaction;
+  // { kind: 'cursor-moved' } when the cursor is no longer `from`, and writes nothing
+  commitCheck(check: NewPushCheck, from: number, to: number): Promise<CommitResult>;
+  markDelivered(checkID: string): Promise<void>;
+  markSessionStart(sessionID: string, at: number): Promise<void>;
+  readChecks(input: PushListInput): Promise<StoredPushCheck[]>;
+}
+
+interface Transcript {
+  // the agent's text and each tool's input written between two byte offsets
+  readAgentText(path: string, from: number): Promise<{ texts: string[]; to: number }>;
+}
+// adapters: transcript-file reads Claude Code's and Codex's transcript formats
 ```
 
 The tables:
@@ -82,38 +123,58 @@ The tables:
 ```text
 push_checks
   id            text      -- the primary key
-  session_id, cwd, moment  text
+  session_id, cwd, moment, transcript_path  text
+  from_offset, to_offset  integer
   at            integer   -- epoch milliseconds
 push_matches
   check_id      text      -- with decision_id, the primary key
   decision_id   text
   version       integer
-  phrase, excerpt, outcome text
+  phrase, outcome text
 push_cursors
-  session_id    text      -- the primary key
-  transcript_offset integer -- how far the PostToolUse hook has read the transcript
+  session_id, transcript_path  text  -- the primary key
+  offset        integer
+push_session_starts
+  session_id    text
+  at            integer
 ```
 
 ## Constraints
 
 - A phrase matches when its words appear in the text in the same order and next to each other,
-  after both are lower-cased and stemmed with FTS5's porter tokenizer. Similarity by meaning never
-  pushes anything.
-- A check considers only current decisions that `rungAt` places at the check's place.
-- A check pushes at most 3 decisions, those whose matched phrase is longest first, then the newest.
-  The rest are logged as `over-cap`.
-- A check skips a decision already pushed in the session since its last `SessionStart`, logged as
-  `already-pushed`. A compaction starts the count again.
-- The `UserPromptSubmit` hook checks the owner's message and the agent's last message before it,
-  read from the transcript, so a question the agent ended its turn on is matched when the owner
-  replies.
-- The `PostToolUse` hook checks the tool's input and the agent's text written since its last check,
-  read from the transcript from the session's stored offset.
-- A push adds at most 2,000 characters, through `hookSpecificOutput.additionalContext`.
-- Every check writes one row to `push_checks`, and one row to `push_matches` for each match, pushed
-  or not.
-- A hook that gets no answer from the daemon within 1 second pushes nothing and exits 0.
-- `push.check` returns within 200 ms with 10,000 decisions in the store.
+  after both are lower-cased and stemmed with FTS5's porter tokenizer. Each text is matched on its
+  own. Similarity by meaning never pushes anything.
+- A check considers only current decisions that `rungAt` places at the check's place, including one
+  the index already shows: the index shows only the title.
+- A check pushes at most 3 decisions, those whose matched phrase has the most words first, then the
+  newest. The rest are logged as `over-cap`.
+- A push shows at most 600 characters of each decision's text and reason, and ends a cut one with
+  `… read it in full with decisions.get`. A push adds at most 2,000 characters.
+- A check skips a decision whose current version was delivered in the session since its last
+  `SessionStart`, logged as `already-pushed`. A correction pushes again.
+- The `SessionStart` hook calls the hidden `push.sessionStarted` after it prints the index, so a
+  compaction or a resume starts the count again.
+- The prompt moment checks the owner's message and the agent's text since the cursor, so a question
+  the agent ended its turn on is matched when the owner replies. The tool moment checks the agent's
+  text and the tool inputs since the cursor.
+- Both moments share one cursor per session and transcript, so a subagent's transcript has its own.
+  A check whose cursor moved under it reads again from the new cursor.
+- A match is logged `prepared` when the check commits, and `pushed` when the hook calls
+  `push.delivered` after printing. Only `pushed` counts toward `already-pushed`, so a push the agent
+  never saw goes out again.
+- The log keeps no copy of the text checked. It keeps the transcript path and byte range, and
+  `push.list` reads each excerpt from the transcript, or returns `null` when the file is gone. The
+  owner's message is in the transcript by the time anyone reads the log.
+- A hook that gets no answer from the daemon within 1 second pushes nothing, appends one line to
+  `$XDG_STATE_HOME/mindbutter/hook.log`, and exits 0.
+- `push.check` returns within 200 ms with 10,000 decisions in the store, reading at most 64 KiB of
+  transcript. A longer stretch checks its last 64 KiB and moves the cursor to the end.
+- The `PostToolUse` hook skips mindbutter's own tools. In Claude Code, `PostToolUseFailure` runs the
+  same check.
+- `push.check`, `push.delivered` and `push.sessionStarted` carry no tool metadata, so they are
+  neither MCP tools nor in the CLI's help. `push.list` is the tool `mindbutter_push_list` and the
+  command `mindbutter push list`, and the CLI's interceptor leaves its `sessionID` out.
+- `decision_search` indexes each decision's trigger phrases too.
 
 ## Designer's calls and assumptions
 
@@ -122,22 +183,31 @@ push_cursors
   phrase matching and careful guidance on writing the phrases.
 - **The push carries the decision and its why, not just the gist.** An agent mid-task needs enough
   to act on without another call.
+- **The daemon reads the transcript, not the hook.** The cursor and the read sit in one place, and
+  the hook stays one call.
+- **Push is its own module with its own port.** Its tables share the database file, and the store
+  adapter implements both ports. The fake `PushStore` matches lower-cased words without stemming,
+  and the stemming cases run only against store-sqlite.
 - **Assumes Claude Code's `PostToolUse` and `UserPromptSubmit` hooks add `additionalContext` to the
   context without stopping the agent.** Its hooks docs say so. The builder checks both in a session.
 - **Assumes Codex's `PostToolUse` and `UserPromptSubmit` hooks take `additionalContext`.** Its hooks
   docs describe `additionalContext` for command hooks. The builder checks both in Codex. When
   either fails, the push serves Claude Code only there, and the builder says so in the PR.
-- **Assumes reading the transcript from a stored offset stays under 50 ms a check.** The builder
-  times it on a long session's transcript.
+- **Assumes reading 64 KiB of transcript takes under 50 ms.** The builder times it on a long
+  session's transcript.
 
 ## Accepted risks
 
-- **A question the agent ends its turn on reaches the owner before any push.** The push lands when
-  the owner replies, and the agent sees the decision then.
+- **A question the agent asks reaches the owner before any push**, whether it ends a turn or goes
+  through a question tool. The push lands when the owner replies, and the owner can point the agent
+  at it.
 - **A phrase that is too broad pushes on unrelated work.** The owner sees it in the push log, and an
   agent corrects the record's phrases.
+- **When the daemon is down at a session start, the count of delivered decisions doesn't restart.**
+  A decision pushed before the compaction isn't pushed again in that session. It is still in the
+  index or found by search.
 
 ## Builder decides
 
 - The wording of the push text.
-- How the hooks find the agent's messages in each tool's transcript format.
+- How the transcript adapter finds the agent's text and tool inputs in each tool's format.

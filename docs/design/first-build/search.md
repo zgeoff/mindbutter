@@ -34,7 +34,7 @@ The store's search methods are in the `DecisionStore` port in [Store](./store.md
 
 ```text
 decision_search            -- FTS5, porter stemming, over the latest version's title, decision,
-                           -- why and rejected options; each append rewrites the decision's row
+                           -- why, rejected options and trigger phrases; each append rewrites the decision's row
 decision_vectors
   decision_id, chunk      -- the primary key; one row per chunk of the decision's text
   version       integer   -- the version whose text was encoded
@@ -70,9 +70,11 @@ decision_vectors
   stored vector never outlives its text. No process encodes the whole store at start. Search
   compares the query with every stored vector, which is fast at this size.
 - **The daemon loads the encoder once, at start.** Every search shares it, and the hook never
-  loads it.
+  loads it. When the model files are missing or fail their checksum, the daemon starts with no
+  encoder, logs why, and searches by keywords. Recording and push work either way.
 
 ## Builder decides
 
-- Where the model files download to, and the script that fetches and checks them.
+- Where the model files download to, and the script that fetches them and checks each against its
+  pinned checksum. The README's setup steps run it.
 - The snippet's length.

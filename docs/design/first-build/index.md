@@ -44,8 +44,8 @@ This session
 - The index lists each current decision that `rungAt` places at the caller's place:
   `everywhere`; `repo` when its repo is the caller's; `branch` when its repo and branch are the
   caller's; `session` when its session ID is the caller's.
-- A branch decision shows only on its own branch. When the branch is merged or deleted, the decision
-  leaves every index, and `list` and search still find it.
+- A branch decision shows only to a caller on a branch of that name in that repo, whether or not the
+  branch was merged. A later branch with the same name sees it too, and the owner retracts it then.
 - Outside a git repo, the index leaves out the repo and branch rungs. On a detached HEAD, it leaves
   out the branch rung.
 - The rungs come in the order everywhere, this repo, this branch, this session. Each rung lists its

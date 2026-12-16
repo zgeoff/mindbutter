@@ -85,9 +85,10 @@ built.
 
 - **The packages follow the five-folder layout that the architecture skill sets for an app repo:**
   `services/server`, `apps/cli`, `libs/contract`, `modules/decisions`, `adapters/store-sqlite`,
-  `adapters/workspace-git` and `adapters/encoder-onnx`. The placeholder `packages/cli` moves to
-  `apps/cli`, and the build updates the repo structure in `AGENTS.md`. Each outside system stays in
-  its adapter, where a pepys adapter can later sit beside SQLite.
+  `modules/push`, `adapters/workspace-git`, `adapters/encoder-onnx` and `adapters/transcript-file`.
+  The placeholder `packages/cli` moves to `apps/cli`, and the build updates the repo structure in
+  `AGENTS.md`. Each outside system stays in its adapter, where a pepys adapter can later sit beside
+  SQLite.
 - **The index header carries the session ID, and the agent copies it into each write.** An MCP
   server gets no session ID, and the header comes back after every
   compaction. Writing the ID to a file for the server to read would break with two sessions in one
@@ -118,8 +119,9 @@ built.
 - **The owner starts two messages with the same words, and a record made through the CLI points at
   both.** An auditor reads both and the write time, and finds which one made the decision.
 - **Any process on the owner's machine can call the daemon.** It listens only on 127.0.0.1, with no
-  login, on a machine only the owner uses. A stray write shows in the index and in `list`, and an
-  agent retracts it.
+  login, on a machine only the owner uses, and refuses any request from a web page. A local process
+  can read every decision, which the owner accepts because the decisions hold no secrets. A stray
+  write shows in the index and in `list`, and an agent retracts it.
 - **An agent copies a wrong session ID.** The record points an auditor at the wrong transcript. The
   auditor finds the right one from the write's time and repo, and an agent corrects the record.
 
@@ -144,10 +146,9 @@ The owner settles these before the build starts. Each ends with what the design 
 
 - **For the owner: are the public names right?** The CLI is `mindbutter`, its commands are
   `mindbutter decisions <verb>`, the MCP tools are `mindbutter_<verb>`, and the procedures are
-  `decisions.record`, `correct`, `retract`, `get`, `search`, `list`, `index`, `push.check`,
-  `push.list` and the hidden
-  `attachSource`. Until then, the
-  build uses these.
+  `decisions.record`, `correct`, `retract`, `get`, `search`, `list`, `index` and `push.list`, with
+  `attachSource` and the push procedures the hooks call kept hidden. Until then, the build uses
+  these.
 - **For the owner: does the first build install through hand-written settings or a Claude Code
   plugin?** A plugin bundles the hook and the MCP server in one install, but serves only Claude
   Code. Lean: hand-written settings. Until then, the README gives the lines to add to Claude Code's

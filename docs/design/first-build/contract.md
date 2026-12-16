@@ -165,9 +165,9 @@ type AttachSourceInput = { decisionID: DecisionID; version: number; transcriptPa
 The CLI's commands outside the contract:
 
 ```sh
-mindbutter hook session-start   # reads the hook's JSON on stdin and prints the index
-mindbutter hook post-tool-use   # reads the hook's JSON on stdin, calls attachSource and push.check
-mindbutter hook user-prompt-submit  # reads the hook's JSON on stdin and calls push.check
+mindbutter hook session-start   # reads the hook's JSON on stdin, prints the index, calls push.sessionStarted
+mindbutter hook post-tool-use   # reads the hook's JSON on stdin, calls attachSource, push.check and push.delivered
+mindbutter hook user-prompt-submit  # reads the hook's JSON on stdin calls push.check and push.delivered
 mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127.0.0.1
 ```
 
@@ -184,14 +184,16 @@ mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127
   the field. `correct` checks the same rules on the version it would write.
 - The daemon runs on Elysia and listens only on 127.0.0.1, on `$MINDBUTTER_PORT` (default 4917). It
   serves the contract over oRPC's RPC handler at `/rpc` and over MCP's streamable HTTP at `/mcp`.
-  The CLI calls the daemon over RPC.
+  The CLI calls the daemon over RPC. The daemon refuses a request whose `Host` header isn't
+  `127.0.0.1` or `localhost` on its port, and any request that carries an `Origin` header, so no web
+  page can reach it.
 - An interceptor on the CLI's RPC link adds the CLI's working directory as `cwd` and
   `CLAUDE_CODE_SESSION_ID` as `sessionID` when the input leaves them out, for flags and `--input`
   JSON alike. It skips `list`, which the owner runs unscoped. With no
   `CLAUDE_CODE_SESSION_ID`, as in Codex, the agent passes `--session-id` from the index header. Over
   MCP, the agent passes every field.
 - The MCP server registers only the procedures with tool metadata, through the registrar's filter,
-  so `attachSource` never becomes a tool.
+  so `attachSource` and the push procedures the hooks call never become tools.
 - When the daemon is down, `mindbutter hook session-start` builds the index from the database file
   in its own process, because the index needs no model. Every other command fails with a message
   that says to start `mindbutter serve`.
