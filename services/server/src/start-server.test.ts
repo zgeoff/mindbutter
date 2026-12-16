@@ -68,6 +68,134 @@ test('it lists a recorded decision and builds an index that carries the session 
   ]);
 });
 
+test('it corrects a decision to a new version that read-back shows', async () => {
+  const ctx = await setupTest();
+
+  const input = buildMockRecordInput();
+
+  const written = await ctx.client.decisions.record(input);
+
+  const corrected = await ctx.client.decisions.correct({
+    cwd: input.cwd,
+    sessionID: input.sessionID,
+    agent: input.agent,
+    decisionID: written.decisionID,
+    latestVersion: written.version,
+    changes: { title: 'Release notes list each user-visible change' },
+    reason: 'The owner reworded the title.',
+  });
+
+  const read = await ctx.client.decisions.get({ decisionID: written.decisionID });
+
+  expect([corrected.kind, corrected.version, read.versions.at(-1)?.title]).toStrictEqual([
+    'corrected',
+    2,
+    'Release notes list each user-visible change',
+  ]);
+});
+
+test('it refuses a correction of a stale version with the current one', async () => {
+  const ctx = await setupTest();
+
+  const input = buildMockRecordInput();
+
+  const written = await ctx.client.decisions.record(input);
+
+  const error = await ctx.client.decisions
+    .correct({
+      cwd: input.cwd,
+      sessionID: input.sessionID,
+      agent: input.agent,
+      decisionID: written.decisionID,
+      latestVersion: 7,
+      changes: { title: 'Other' },
+      reason: 'A typo.',
+    })
+    .catch((error_: unknown) => error_);
+
+  expect(error).toMatchObject({
+    code: 'STALE_VERSION',
+    data: { decisionID: written.decisionID, current: 1 },
+  });
+});
+
+test('it retracts a decision, then refuses to retract it again', async () => {
+  const ctx = await setupTest();
+
+  const input = buildMockRecordInput();
+
+  const written = await ctx.client.decisions.record(input);
+
+  const retract = {
+    cwd: input.cwd,
+    sessionID: input.sessionID,
+    agent: input.agent,
+    decisionID: written.decisionID,
+    latestVersion: 2,
+    reason: 'An agent chose this; the owner never did.',
+  };
+
+  const retracted = await ctx.client.decisions.retract({ ...retract, latestVersion: 1 });
+  const read = await ctx.client.decisions.get({ decisionID: written.decisionID });
+  const again = await ctx.client.decisions.retract(retract).catch((error_: unknown) => error_);
+
+  expect([retracted.kind, read.state]).toStrictEqual(['retracted', 'retracted']);
+  expect(again).toMatchObject({ code: 'ALREADY_RETRACTED' });
+});
+
+test('it refuses to correct a retracted decision unless it is restored', async () => {
+  const ctx = await setupTest();
+
+  const input = buildMockRecordInput();
+
+  const written = await ctx.client.decisions.record(input);
+
+  await ctx.client.decisions.retract({
+    cwd: input.cwd,
+    sessionID: input.sessionID,
+    agent: input.agent,
+    decisionID: written.decisionID,
+    latestVersion: 1,
+    reason: 'An agent chose this; the owner never did.',
+  });
+
+  const correct = {
+    cwd: input.cwd,
+    sessionID: input.sessionID,
+    agent: input.agent,
+    decisionID: written.decisionID,
+    latestVersion: 2,
+    changes: { title: 'Restored title' },
+    reason: 'The owner did choose this.',
+  };
+
+  const refused = await ctx.client.decisions.correct(correct).catch((error_: unknown) => error_);
+  const restored = await ctx.client.decisions.correct({ ...correct, restore: true });
+  const read = await ctx.client.decisions.get({ decisionID: written.decisionID });
+
+  expect(refused).toMatchObject({ code: 'RETRACTED' });
+  expect([restored.kind, read.state]).toStrictEqual(['corrected', 'current']);
+});
+
+test('it searches the recorded decisions by a word of their title', async () => {
+  const ctx = await setupTest();
+
+  const input = buildMockRecordInput();
+
+  await ctx.client.decisions.record(input);
+
+  const found = await ctx.client.decisions.search({
+    cwd: input.cwd,
+    sessionID: input.sessionID,
+    query: 'release',
+  });
+
+  expect(found).toMatchObject({
+    searchMode: 'keyword',
+    hits: [{ title: input.title, holdsHere: true }],
+  });
+});
+
 test('it refuses a request that carries an Origin header', async () => {
   const ctx = await setupTest();
 
@@ -90,6 +218,22 @@ test('it refuses a request for another Host', async () => {
   });
 
   expect(answer.status).toBe(403);
+});
+
+test('it answers the MCP initialize call a client sends first', async () => {
+  const ctx = await setupTest();
+
+  const result = await callMcp({
+    url: ctx.url,
+    method: 'initialize',
+    params: {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'test-client', version: '1.0.0' },
+    },
+  });
+
+  expect(result).toMatchObject({ serverInfo: { name: 'mindbutter' } });
 });
 
 test('it serves as MCP tools every procedure but attachSource', async () => {

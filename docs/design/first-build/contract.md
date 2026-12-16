@@ -210,14 +210,13 @@ mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127
 - **A correction of a retracted decision needs `restore`.** An agent fixing a typo on a retracted
   record would otherwise bring it back by accident.
 
-- **The version the agent read is `latestVersion`.** `@zgeoff/orpc-cli` reserves `--version` for the
-  CLI's own version, so a field named `version` on `correct` and `retract` gives no command.
-- **The CLI names a flag by kebab-casing its field,** so `sessionID` is `--session-i-d` and
-  `decisionID` is the positional `<decision-i-d>`. The index header gives the exact flag.
-- **`search` and `index` are placeholders until their parts land.** `search` ranks by keywords in
-  each decision's title, trigger phrases and owner words, and returns `searchMode: 'keyword'`.
-  `index` lists the decision titles that hold at the place, under the header that carries the
-  session ID.
+- **`correct` and `retract` take `latestVersion`.** `@zgeoff/orpc-cli` reserves `--version` for the
+  CLI's own version, so a field named `version` on either procedure gives no command. The
+  alternative was to hide both commands and write them by hand, which adds two commands that drift
+  from the contract.
+- **The CLI names a flag by kebab-casing its field.** `sessionID` becomes `--session-i-d`, and
+  `decisionID` becomes the positional `<decision-i-d>`. Any text that tells an agent a flag, such as
+  the index's count line, spells it that way.
 
 ## Builder decides
 

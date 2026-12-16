@@ -10,7 +10,7 @@ test('it puts the session ID in the header', () => {
     [],
   );
 
-  expect(index.text).toContain('Session ID: sess-1');
+  expect(index.text).toContain("This session's ID is sess-1.");
 });
 
 test('it lists the narrowest rung first', () => {
@@ -39,4 +39,21 @@ test('it drops the lines that pass the character limit and counts them', () => {
     total: index.shown + index.dropped,
     droppedSome: index.dropped > 0,
   }).toStrictEqual({ fits: true, total: 400, droppedSome: true });
+});
+
+test('it names the list command, with the flags the CLI takes, when it drops lines', () => {
+  const decisions = Array.from({ length: 400 }, (_, number) => ({
+    summary: buildMockDecisionSummary({ decisionID: `dec_${number}`, title: 'x'.repeat(60) }),
+    rung: 'repo' as const,
+  }));
+
+  const index = buildIndex(
+    { cwd: '/home/ada/src/kite', sessionID: 's1' },
+    buildMockWhere(),
+    decisions,
+  );
+
+  expect(index.text).toContain(
+    'mindbutter decisions list --cwd /home/ada/src/kite --session-i-d s1',
+  );
 });

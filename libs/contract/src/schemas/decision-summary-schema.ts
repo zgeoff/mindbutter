@@ -9,6 +9,9 @@ export const decisionSummarySchema = z.object({
   holds: holdsSchema,
   where: whereSchema,
   state: stateSchema,
-  version: z.number().int().describe('The latest version.'),
+  version: z
+    .number()
+    .int()
+    .describe('The latest version. Pass it as latestVersion to correct or retract the decision.'),
   recordedAt: z.string().describe('When version 1 was written, as ISO 8601 in UTC.'),
 });

@@ -445,7 +445,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The version this write made. Pass it as `version` to correct or retract the decision later."
+                      "description": "The version this write made. Pass it as `latestVersion` to correct or retract the decision later."
                     }
                   },
                   "required": [
@@ -694,7 +694,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The version this write made. Pass it as `version` to correct or retract the decision later."
+                      "description": "The version this write made. Pass it as `latestVersion` to correct or retract the decision later."
                     }
                   },
                   "required": [
@@ -708,7 +708,7 @@
             }
           },
           "400": {
-            "description": "The decision is retracted. To make it current again, correct it with `restore` set to true., The decision has a newer version. Read it with mindbutter_decisions_get, then write again with `version` set to the current one., A decision in `replaces` holds in more places than this one covers. Replace only decisions that hold where this one holds, or widen this decision with `holds`., The replacement links would make a decision replace itself. Remove one of the IDs in `replaces`., The decision holds on a repo or a branch, but `cwd` is not in a git repo. Pass the folder of the repo, or hold on session or everywhere., The decision holds on a branch, but the repo is on a detached HEAD. Check out a branch, or hold on repo, session or everywhere.",
+            "description": "The decision is retracted. To make it current again, correct it with `restore` set to true., The decision has a newer version. Read it with mindbutter_decisions_get, then write again with `latestVersion` set to the current one., A decision in `replaces` holds in more places than this one covers. Replace only decisions that hold where this one holds, or widen this decision with `holds`., The replacement links would make a decision replace itself. Remove one of the IDs in `replaces`., The decision holds on a repo or a branch, but `cwd` is not in a git repo. Pass the folder of the repo, or hold on session or everywhere., The decision holds on a branch, but the repo is on a detached HEAD. Check out a branch, or hold on repo, session or everywhere.",
             "content": {
               "application/json": {
                 "schema": {
@@ -837,7 +837,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The version this write made. Pass it as `version` to correct or retract the decision later."
+                      "description": "The version this write made. Pass it as `latestVersion` to correct or retract the decision later."
                     }
                   },
                   "required": [
@@ -851,7 +851,7 @@
             }
           },
           "400": {
-            "description": "The decision is already retracted., The decision has a newer version. Read it with mindbutter_decisions_get, then write again with `version` set to the current one.",
+            "description": "The decision is already retracted., The decision has a newer version. Read it with mindbutter_decisions_get, then write again with `latestVersion` set to the current one.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1368,7 +1368,7 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "The latest version."
+                            "description": "The latest version. Pass it as latestVersion to correct or retract the decision."
                           },
                           "recordedAt": {
                             "type": "string",
@@ -1540,7 +1540,7 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "The latest version."
+                            "description": "The latest version. Pass it as latestVersion to correct or retract the decision."
                           },
                           "recordedAt": {
                             "type": "string",

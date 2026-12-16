@@ -13,7 +13,7 @@ export const errors = {
   staleVersion: {
     STALE_VERSION: {
       message:
-        'The decision has a newer version. Read it with mindbutter_decisions_get, then write again with `version` set to the current one.',
+        'The decision has a newer version. Read it with mindbutter_decisions_get, then write again with `latestVersion` set to the current one.',
       data: z.object({ decisionID: z.string(), current: z.number().int() }),
     },
   },

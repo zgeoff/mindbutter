@@ -12,8 +12,8 @@ interface IndexedDecision {
   readonly rung: Holds;
 }
 
-// Builds the text an agent starts a session with: a header that carries the session ID to copy into
-// each write, then one line per decision that holds here, narrowest rung first. Lines that don't
+// Builds a plain index: a header that carries the session ID to copy into each write, then one line
+// per decision that holds here, narrowest rung first, in a flat list. Lines that don't
 // fit in the limit are dropped, and the count line says how many.
 export function buildIndex(
   place: Place,
@@ -21,8 +21,9 @@ export function buildIndex(
   decisions: readonly IndexedDecision[],
 ): IndexResult {
   const header = [
-    "mindbutter: the owner's decisions that hold here.",
-    `Session ID: ${place.sessionID}. Copy it into each write, with cwd ${place.cwd}.`,
+    `mindbutter: the owner's decisions that hold here. This session's ID is ${place.sessionID}.`,
+    'Before you ask the owner something or decide for them, check this list and search mindbutter.',
+    'Record each decision the owner makes with mindbutter_decisions_record.',
     `Repo: ${where.repo ?? 'none'}. Branch: ${where.branch ?? 'none'}.`,
   ];
 
@@ -50,7 +51,7 @@ export function buildIndex(
   const count =
     dropped === 0
       ? `${shown.length} decisions shown.`
-      : `${shown.length} decisions shown, ${dropped} left out. Run \`mindbutter decisions list --cwd ${place.cwd} --session-id ${place.sessionID}\` to see them all.`;
+      : `${shown.length} decisions shown, ${dropped} left out: mindbutter decisions list --cwd ${place.cwd} --session-i-d ${place.sessionID}`;
 
   return { text: [...header, ...shown, count].join('\n'), shown: shown.length, dropped };
 }

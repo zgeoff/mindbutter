@@ -68,7 +68,7 @@ test('it fills the folder and the session into the index command, which takes no
   const result = await ctx.run(['decisions', 'index']);
 
   expect(result.stdoutJSON).toMatchObject({
-    text: expect.stringContaining(`Session ID: ${ctx.session}`),
+    text: expect.stringContaining(`This session's ID is ${ctx.session}.`),
   });
 });
 

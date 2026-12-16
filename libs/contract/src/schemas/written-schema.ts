@@ -7,6 +7,6 @@ export const writtenSchema = z.object({
     .number()
     .int()
     .describe(
-      'The version this write made. Pass it as `version` to correct or retract the decision later.',
+      'The version this write made. Pass it as `latestVersion` to correct or retract the decision later.',
     ),
 });
