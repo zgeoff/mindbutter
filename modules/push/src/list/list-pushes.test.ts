@@ -74,6 +74,26 @@ test('it reads the owner message at the offset the prompt check recorded, and ke
   ]);
 });
 
+test('it never takes an earlier owner message in the range as the prompt the check read', async () => {
+  const ctx = setupTest();
+  const earlier = ctx.files.appendOwnerMessage(ctx.path, 'paint the blue door');
+  const reply = ctx.files.appendAgentText(ctx.path, 'Painted.');
+
+  await ctx.store.commitCheck(
+    buildMockLoggedCheck({
+      moment: 'prompt',
+      source: { transcriptPath: ctx.path, from: earlier.from, to: reply.to },
+      promptAt: reply.to,
+      matches: [buildMockLoggedMatch({ phrase: 'blue door' })],
+    }),
+    buildMockCommitGuard(),
+  );
+
+  const listed = await listPushes(ctx, {});
+
+  expect(listed.checks[0]?.matches[0]?.excerpt).toBeNull();
+});
+
 test('it gives a null excerpt when the transcript is gone, or the check had none', async () => {
   const ctx = setupTest();
 
