@@ -26,7 +26,7 @@ The index, for a session on a branch of a repo:
 ```text
 mindbutter: the owner's decisions that hold here. This session's ID is 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40.
 Before you ask the owner something or decide for them, check this list and search mindbutter.
-Record each decision the owner makes with mindbutter_record.
+Record each decision the owner makes with mindbutter_decisions_record.
 
 Everywhere
 - dec_9Kx1 Pin every dependency to an exact version
@@ -75,7 +75,7 @@ This session
   rung keeps some lines, and the newest decisions in each stay visible. Dropping the oldest lines
   overall would empty a small, old rung first.
 - **The index ignores whether a branch was merged.** A decision that should outlive its branch holds
-  on `repo`, and the description of `mindbutter_record` tells agents to pick `branch` only for a
+  on `repo`, and the description of `mindbutter_decisions_record` tells agents to pick `branch` only for a
   decision about that branch's own work. Tracking merges would put an abandoned branch's decisions
   on every other branch.
 - **The hook prints `additionalContext` JSON.** Both tools read it, and only that form takes

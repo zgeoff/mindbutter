@@ -165,9 +165,9 @@ type AttachSourceInput = { decisionID: DecisionID; version: number; transcriptPa
 The CLI's commands outside the contract:
 
 ```sh
-mindbutter hook session-start   # reads the hook's JSON on stdin, prints the index, calls push.sessionStarted
-mindbutter hook post-tool-use   # reads the hook's JSON on stdin, calls attachSource, push.check and push.delivered
-mindbutter hook user-prompt-submit  # reads the hook's JSON on stdin, calls push.check and push.delivered
+mindbutter hook session-start   # reads the hook's JSON on stdin, prints the index, calls pushes.sessionStarted
+mindbutter hook post-tool-use   # reads the hook's JSON on stdin, calls attachSource, pushes.check and pushes.delivered
+mindbutter hook user-prompt-submit  # reads the hook's JSON on stdin, calls pushes.check and pushes.delivered
 mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127.0.0.1
 ```
 
@@ -213,11 +213,11 @@ mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127
 ## Builder decides
 
 - Each MCP tool's description, by the tool description rules in the code-style skill. In the
-  description of `mindbutter_record`, tell the agent to record only a decision the owner made, with
+  description of `mindbutter_decisions_record`, tell the agent to record only a decision the owner made, with
   the owner's reason and the options they turned down, and never the agent's own choice. Tell it to
   write trigger phrases that the owner or an agent would say or type when the decision comes up,
   such as a package name or a phrase like "changelog entry", and never a broad word that matches
   most work. Tell it to pick `branch` only for a decision about that branch's own work, and `repo`
-  for one that should outlive the branch. In the description of `mindbutter_search`, tell the agent
+  for one that should outlive the branch. In the description of `mindbutter_decisions_search`, tell the agent
   to search before asking the owner something they may have decided.
 - The CLI's positionals, short flags and `--human` text.

@@ -145,10 +145,10 @@ built.
 The owner settles these before the build starts. Each ends with what the design does until then.
 
 - **For the owner: are the public names right?** The CLI is `mindbutter`, its commands are
-  `mindbutter decisions <verb>`, the MCP tools are `mindbutter_<verb>`, and the procedures are
-  `decisions.record`, `correct`, `retract`, `get`, `search`, `list`, `index` and `push.list`, with
-  `attachSource` and the push procedures the hooks call kept hidden. Until then, the build uses
-  these.
+  `mindbutter decisions <verb>`, the MCP tools are `mindbutter_<domain>_<verb>`, such as
+  `mindbutter_decisions_record`, and the procedures are `decisions.record`, `correct`, `retract`,
+  `get`, `search`, `list`, `index` and `pushes.list`, with `attachSource` and the push procedures
+  the hooks call kept hidden. Until then, the build uses these.
 - **For the owner: does the first build install through hand-written settings or a Claude Code
   plugin?** A plugin bundles the hook and the MCP server in one install, but serves only Claude
   Code. Lean: hand-written settings. Until then, the README gives the lines to add to Claude Code's
