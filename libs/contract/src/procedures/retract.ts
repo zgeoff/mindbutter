@@ -1,0 +1,33 @@
+import { oc } from '@orpc/contract';
+import { mcp } from '@orpc/mcp';
+import { z } from 'zod';
+import { errors } from '../errors.ts';
+import { decisionIDSchema } from '../schemas/decision-id-schema.ts';
+import { versionSchema } from '../schemas/version-schema.ts';
+import { writerSchema } from '../schemas/writer-schema.ts';
+import { writtenSchema } from '../schemas/written-schema.ts';
+
+const meta = mcp.tool({
+  name: 'mindbutter_decisions_retract',
+  title: 'Retract a recorded decision',
+  description:
+    "Retracts a recorded decision that was never the owner's, such as an agent's own choice or a duplicate, and returns its decisionID and the new version. The record stays in the history. A decision it replaced stays replaced while another decision that isn't retracted lists it in `replaces`; after that it becomes current, unless it is itself retracted. Use it when a record is wrong in its substance. To fix a detail of a record, use mindbutter_decisions_correct, and when the owner changed their mind, record the new decision with mindbutter_decisions_record and `replaces`. Pass the latest version you read as `latestVersion`; when another write landed first, it fails with STALE_VERSION.",
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+});
+
+const reason = z
+  .string()
+  .min(1)
+  .describe('Why the record is withdrawn, such as "An agent chose this; the owner never did."');
+
+const input = writerSchema.extend({
+  decisionID: decisionIDSchema,
+  latestVersion: versionSchema,
+  reason,
+});
+
+export const retract = oc
+  .meta(meta)
+  .errors({ ...errors.notFound, ...errors.alreadyRetracted, ...errors.staleVersion })
+  .input(input)
+  .output(writtenSchema);

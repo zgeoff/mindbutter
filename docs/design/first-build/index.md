@@ -30,7 +30,7 @@ Record each decision the owner makes with mindbutter_decisions_record.
 
 Everywhere
 - dec_9Kx1 Pin every dependency to an exact version
-- 14 more: mindbutter decisions list --holds everywhere --cwd /home/ada/src/kite --session-id 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40
+- 14 more: mindbutter decisions list --holds everywhere --cwd /home/ada/src/kite --session-i-d 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40
 This repo (github.com/acme/kite)
 - dec_7Hq2 Release notes name each change a user can see
 This branch (retry-queue)

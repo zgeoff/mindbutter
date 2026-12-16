@@ -8,6 +8,11 @@
       "app": {
         "dependencies": { "allow": ["module", "adapter", "lib"] }
       },
+      // the one client that starts a service: the CLI's `mindbutter serve` starts the daemon. Only
+      // the CLI carries this tag, so no other app can import a service, and no service imports it.
+      "daemon-host": {
+        "dependencies": { "allow": ["module", "adapter", "lib", "service"] }
+      },
       "service": {
         "dependencies": { "allow": ["module", "adapter", "lib"] }
       },

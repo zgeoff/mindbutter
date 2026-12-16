@@ -39,11 +39,11 @@ await client.decisions.record({
 Correct it, retract it, read it, list, search and build the index:
 
 ```ts
-await client.decisions.correct({ decisionID: 'dec_7Hq2', version: 1, changes: { holds: 'everywhere' }, reason: 'The owner said this holds in every repo.', ...writer });
+await client.decisions.correct({ decisionID: 'dec_7Hq2', latestVersion: 1, changes: { holds: 'everywhere' }, reason: 'The owner said this holds in every repo.', ...writer });
 // → { kind: 'corrected', decisionID: 'dec_7Hq2', version: 2 }
 //   or throws ORPCError STALE_VERSION, data { decisionID: 'dec_7Hq2', current: 2 }
 
-await client.decisions.retract({ decisionID: 'dec_7Hq2', version: 2, reason: 'An agent chose this; the owner never did.', ...writer });
+await client.decisions.retract({ decisionID: 'dec_7Hq2', latestVersion: 2, reason: 'An agent chose this; the owner never did.', ...writer });
 // → { kind: 'retracted', decisionID: 'dec_7Hq2', version: 3 }
 
 await client.decisions.get({ decisionID: 'dec_7Hq2' });
@@ -62,7 +62,7 @@ await client.decisions.index({ cwd: writer.cwd, sessionID: writer.sessionID });
 The types, as zod schemas in the contract lib:
 
 ```ts
-// contract lib. Every procedure but attachSource carries MCP tool metadata.
+// contract lib. Every procedure except attachSource and the push procedures the hooks call carries MCP tool metadata.
 type DecisionID = string; // 'dec_' and a random suffix
 type Holds = 'session' | 'branch' | 'repo' | 'everywhere';
 type State = 'current' | 'replaced' | 'retracted';
@@ -90,13 +90,13 @@ interface DecisionFields {
 type RecordInput = DecisionFields & Writer;
 type CorrectInput = Writer & {
   decisionID: DecisionID;
-  version: number; // the latest version the agent read
+  latestVersion: number; // the latest version the agent read
   // At least one field; `replaces` replaces the whole list; `where` fixes where the decision holds.
   changes: Partial<DecisionFields & { where: Decision['where'] }>;
   reason: string; // not empty
-  restore?: true; // required to correct a retracted decision, which makes it current again
+  restore?: true; // required to correct a retracted decision, which then becomes current, or replaced while a decision that isn't retracted lists it
 };
-type RetractInput = Writer & { decisionID: DecisionID; version: number; reason: string };
+type RetractInput = Writer & { decisionID: DecisionID; latestVersion: number; reason: string };
 type Written = { kind: 'recorded' | 'corrected' | 'retracted'; decisionID: DecisionID; version: number };
 
 // Typed errors, each declared on the procedures that return it, with its data:
@@ -190,13 +190,13 @@ mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127
 - An interceptor on the CLI's RPC link adds the CLI's working directory as `cwd` and
   `CLAUDE_CODE_SESSION_ID` as `sessionID` when the input leaves them out, for flags and `--input`
   JSON alike. It skips `list`, which the owner runs unscoped. With no
-  `CLAUDE_CODE_SESSION_ID`, as in Codex, the agent passes `--session-id` from the index header. Over
+  `CLAUDE_CODE_SESSION_ID`, as in Codex, the agent passes `--session-i-d` from the index header. Over
   MCP, the agent passes every field.
 - The MCP server registers only the procedures with tool metadata, through the registrar's filter,
   so `attachSource` and the push procedures the hooks call never become tools.
 - When the daemon is down, `mindbutter hook session-start` builds the index from the database file
-  in its own process, because the index needs no model. Every other command fails with a message
-  that says to start `mindbutter serve`.
+  in its own process, because the index needs no model. Every other command except `serve` fails
+  with a message that says to start `mindbutter serve`.
 - `mindbutter serve` stops cleanly on SIGTERM: it refuses new calls, finishes those in flight, and
   closes the database.
 - The MCP tools and the CLI commands come from the contract. Only the four commands above are
@@ -209,6 +209,14 @@ mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127
   decisions it left out, and the owner uses `list` to see what the store holds.
 - **A correction of a retracted decision needs `restore`.** An agent fixing a typo on a retracted
   record would otherwise bring it back by accident.
+
+- **`correct` and `retract` take `latestVersion`.** `@zgeoff/orpc-cli` reserves `--version` for the
+  CLI's own version, so a field named `version` on either procedure gives no command. The
+  alternative was to hide both commands and write them by hand, which adds two commands that drift
+  from the contract.
+- **The CLI names a flag by kebab-casing its field.** `sessionID` becomes `--session-i-d`, and
+  `decisionID` becomes the positional `<decision-i-d>`. When text tells an agent a flag, such as the
+  index's count line, spell the flag that way.
 
 ## Builder decides
 

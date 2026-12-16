@@ -16,7 +16,14 @@
           "domain": ["modules/**", "libs/**"],
           "store-sqlite": ["adapters/store-sqlite/**"],
           "workspace-git": ["adapters/workspace-git/**"],
-          "test-utils": ["**/src/test-utils/**"]
+          "test-utils": ["**/src/test-utils/**"],
+          "daemon-callers": [
+            "services/server/**/*.test.ts",
+            "services/server/src/test-utils/**",
+            "apps/cli/**/*.test.ts",
+            "apps/cli/src/test-utils/**",
+            "apps/cli/src/main.ts"
+          ]
         },
         "edges": [
           {
@@ -63,8 +70,8 @@
             "name": "network",
             "globals": ["fetch"],
             "from": ["packages"],
-            "allow": ["adapters"],
-            "reason": "only an adapter calls an outside system"
+            "allow": ["adapters", "daemon-callers"],
+            "reason": "only an adapter calls an outside system; the CLI's entry point and the tests of the CLI and the daemon call the daemon"
           }
         ],
         "unresolved": [

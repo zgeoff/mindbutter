@@ -1,0 +1,1070 @@
+{
+  "commands": {
+    "decisions correct": {
+      "flags": [
+        {
+          "description": "The absolute path of the folder you work in, such as /home/ada/src/kite. mindbutter reads the repo and the branch from it. On the CLI, leave it out to use the shell's current folder.",
+          "field": "cwd",
+          "flag": "cwd",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Your own session ID, copied from the header of the mindbutter index, such as 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40. On the CLI, leave it out to use CLAUDE_CODE_SESSION_ID.",
+          "field": "sessionID",
+          "flag": "session-i-d",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The agent tool you run in, such as 'claude-code' or 'codex'.",
+          "field": "agent",
+          "flag": "agent",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "A decision's ID, such as dec_7Hq2, as the tools that write and list decisions return it.",
+          "field": "decisionID",
+          "flag": "decision-i-d",
+          "fromFile": false,
+          "positional": true,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The latest version of the decision that you read, such as 2.",
+          "field": "latestVersion",
+          "flag": "latest-version",
+          "fromFile": false,
+          "positional": true,
+          "repeated": false,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "description": "The fields to change, each with its new value. Give at least one.",
+          "field": "changes",
+          "flag": "changes",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "json"
+        },
+        {
+          "description": "Why the record changes, such as \"The owner said this holds in every repo.\"",
+          "field": "reason",
+          "flag": "reason",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Pass true to correct a retracted decision. It becomes current, or replaced while a decision that isn't retracted lists it in `replaces`.",
+          "field": "restore",
+          "flag": "restore",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "boolean"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "decisionID": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "recorded",
+              "corrected",
+              "retracted"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "description": "The version this write made. Pass it as `latestVersion` to correct or retract the decision later.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "decisionID",
+          "version"
+        ],
+        "type": "object"
+      },
+      "path": "decisions.correct",
+      "usage": "mindbutter decisions correct <decision-i-d> <latest-version> --cwd <string> --session-i-d <string> --agent <string> --changes <json> --reason <string> [--restore | --no-restore]"
+    },
+    "decisions get": {
+      "flags": [
+        {
+          "description": "A decision's ID, such as dec_7Hq2, as the tools that write and list decisions return it.",
+          "field": "decisionID",
+          "flag": "decision-i-d",
+          "fromFile": false,
+          "positional": true,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "decisionID": {
+            "type": "string"
+          },
+          "replacedBy": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "state": {
+            "description": "current: the decision stands. replaced: a newer decision replaced it. retracted: it was never the owner's decision.",
+            "enum": [
+              "current",
+              "replaced",
+              "retracted"
+            ],
+            "type": "string"
+          },
+          "versions": {
+            "description": "Every version, oldest first.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "change": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "recorded",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "corrected",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "retracted",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "reason"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "decision": {
+                  "description": "What the owner chose.",
+                  "type": "string"
+                },
+                "holds": {
+                  "description": "Where the decision holds. session: this session only. branch: the branch it was made on. repo: every branch of the repo. everywhere: every repo.",
+                  "enum": [
+                    "session",
+                    "branch",
+                    "repo",
+                    "everywhere"
+                  ],
+                  "type": "string"
+                },
+                "ownerWords": {
+                  "description": "The start of the owner's message that made the decision, as written.",
+                  "type": "string"
+                },
+                "rejected": {
+                  "description": "The options the owner turned down, each with why.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "option": {
+                        "type": "string"
+                      },
+                      "why": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "option",
+                      "why"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "replaces": {
+                  "description": "The ID of each decision this one replaces.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "title": {
+                  "description": "The one line that names the decision.",
+                  "type": "string"
+                },
+                "transcript": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "type": "string"
+                        },
+                        "toolUseID": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "toolUseID"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Where in the transcript the write happened, or null when no hook attached it."
+                },
+                "triggers": {
+                  "description": "The phrases that bring the decision up when someone says or types them.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "version": {
+                  "description": "1, 2, 3, and so on.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "where": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "branch": {
+                      "description": "The branch, or null outside a repo or on a detached HEAD.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "repo": {
+                      "description": "The repo as host and path, such as github.com/acme/kite, or null outside a repo.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sessionID": {
+                      "description": "The session the decision was made in.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "repo",
+                    "branch",
+                    "sessionID"
+                  ],
+                  "type": "object"
+                },
+                "why": {
+                  "description": "The owner's reason for the choice.",
+                  "type": "string"
+                },
+                "writer": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "agent": {
+                      "description": "The agent tool that wrote the version.",
+                      "type": "string"
+                    },
+                    "cwd": {
+                      "description": "The folder the version was written from.",
+                      "type": "string"
+                    },
+                    "sessionID": {
+                      "description": "The session that wrote the version.",
+                      "type": "string"
+                    },
+                    "writtenAt": {
+                      "description": "When this version was written, as ISO 8601 in UTC.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "cwd",
+                    "sessionID",
+                    "agent",
+                    "writtenAt"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "title",
+                "decision",
+                "why",
+                "rejected",
+                "holds",
+                "replaces",
+                "triggers",
+                "ownerWords",
+                "version",
+                "change",
+                "writer",
+                "where",
+                "transcript"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "where": {
+            "additionalProperties": false,
+            "properties": {
+              "branch": {
+                "description": "The branch, or null outside a repo or on a detached HEAD.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repo": {
+                "description": "The repo as host and path, such as github.com/acme/kite, or null outside a repo.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sessionID": {
+                "description": "The session the decision was made in.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo",
+              "branch",
+              "sessionID"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "decisionID",
+          "where",
+          "state",
+          "replacedBy",
+          "versions"
+        ],
+        "type": "object"
+      },
+      "path": "decisions.get",
+      "usage": "mindbutter decisions get <decision-i-d>"
+    },
+    "decisions index": {
+      "flags": [
+        {
+          "description": "The absolute path of the folder you work in, such as /home/ada/src/kite. mindbutter reads the repo and the branch from it. On the CLI, leave it out to use the shell's current folder.",
+          "field": "cwd",
+          "flag": "cwd",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Your own session ID, copied from the header of the mindbutter index, such as 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40. On the CLI, leave it out to use CLAUDE_CODE_SESSION_ID.",
+          "field": "sessionID",
+          "flag": "session-i-d",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "dropped": {
+            "description": "How many decision lines the text left out to stay inside its limit.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "shown": {
+            "description": "How many decision lines the text shows.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "text": {
+            "description": "The index text, to read as it is.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "shown",
+          "dropped"
+        ],
+        "type": "object"
+      },
+      "path": "decisions.index",
+      "usage": "mindbutter decisions index --cwd <string> --session-i-d <string>"
+    },
+    "decisions list": {
+      "flags": [
+        {
+          "description": "The absolute path of the folder you work in, such as /home/ada/src/kite. mindbutter reads the repo and the branch from it. On the CLI, leave it out to use the shell's current folder.",
+          "field": "cwd",
+          "flag": "cwd",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Your own session ID, copied from the header of the mindbutter index, such as 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40. On the CLI, leave it out to use CLAUDE_CODE_SESSION_ID.",
+          "field": "sessionID",
+          "flag": "session-i-d",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "choices": [
+            "session",
+            "branch",
+            "repo",
+            "everywhere"
+          ],
+          "description": "List only decisions on this rung. With cwd and sessionID, the rung the index shows a decision on; without, the rung it is stored on.",
+          "field": "holds",
+          "flag": "holds",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "choices": [
+            "current",
+            "replaced",
+            "retracted"
+          ],
+          "description": "The states to include. Leave it out to include only current decisions.",
+          "field": "states",
+          "flag": "states",
+          "fromFile": false,
+          "positional": false,
+          "repeated": true,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "List only decisions recorded at or after this time, as ISO 8601 in UTC to the millisecond at most, such as 2026-12-01T00:00:00Z.",
+          "field": "since",
+          "flag": "since",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "decisions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "decisionID": {
+                  "type": "string"
+                },
+                "holds": {
+                  "description": "Where the decision holds. session: this session only. branch: the branch it was made on. repo: every branch of the repo. everywhere: every repo.",
+                  "enum": [
+                    "session",
+                    "branch",
+                    "repo",
+                    "everywhere"
+                  ],
+                  "type": "string"
+                },
+                "recordedAt": {
+                  "description": "When version 1 was written, as ISO 8601 in UTC.",
+                  "type": "string"
+                },
+                "state": {
+                  "description": "current: the decision stands. replaced: a newer decision replaced it. retracted: it was never the owner's decision.",
+                  "enum": [
+                    "current",
+                    "replaced",
+                    "retracted"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "version": {
+                  "description": "The latest version. Pass it as latestVersion to correct or retract the decision.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "where": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "branch": {
+                      "description": "The branch, or null outside a repo or on a detached HEAD.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "repo": {
+                      "description": "The repo as host and path, such as github.com/acme/kite, or null outside a repo.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sessionID": {
+                      "description": "The session the decision was made in.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "repo",
+                    "branch",
+                    "sessionID"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "decisionID",
+                "title",
+                "holds",
+                "where",
+                "state",
+                "version",
+                "recordedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "decisions"
+        ],
+        "type": "object"
+      },
+      "path": "decisions.list",
+      "usage": "mindbutter decisions list [--cwd <string>] [--session-i-d <string>] [--holds <session|branch|repo|everywhere>] [--states <current|replaced|retracted>]... [--since <string>]"
+    },
+    "decisions record": {
+      "flags": [
+        {
+          "description": "One line of 1 to 100 characters that names the decision, such as 'Release notes name each change a user can see'.",
+          "field": "title",
+          "flag": "title",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "What the owner chose, in your own words, so a later agent can act on it.",
+          "field": "decision",
+          "flag": "decision",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The owner's reason for the choice, as the owner gave it.",
+          "field": "why",
+          "flag": "why",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The options the owner turned down. Pass an empty list when the owner weighed no other option.",
+          "field": "rejected",
+          "flag": "rejected",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "json"
+        },
+        {
+          "choices": [
+            "session",
+            "branch",
+            "repo",
+            "everywhere"
+          ],
+          "description": "Where the decision holds. session: this session only. branch: the branch it was made on. repo: every branch of the repo. everywhere: every repo.",
+          "field": "holds",
+          "flag": "holds",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The ID of each decision this one replaces, such as dec_7Hq2. Pass an empty list when it replaces none. Use it only when the owner changed their mind; to fix a mistake in a record, correct that record.",
+          "field": "replaces",
+          "flag": "replaces",
+          "fromFile": false,
+          "positional": false,
+          "repeated": true,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "0 to 5 phrases, each one line of 1 to 60 characters, that the owner or an agent would say or type when the decision comes up, such as 'changelog entry'.",
+          "field": "triggers",
+          "flag": "triggers",
+          "fromFile": false,
+          "positional": false,
+          "repeated": true,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The start of the owner's message that made the decision, copied as written, up to 200 characters. An auditor uses it to find the message in the session's transcript.",
+          "field": "ownerWords",
+          "flag": "owner-words",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The absolute path of the folder you work in, such as /home/ada/src/kite. mindbutter reads the repo and the branch from it. On the CLI, leave it out to use the shell's current folder.",
+          "field": "cwd",
+          "flag": "cwd",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Your own session ID, copied from the header of the mindbutter index, such as 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40. On the CLI, leave it out to use CLAUDE_CODE_SESSION_ID.",
+          "field": "sessionID",
+          "flag": "session-i-d",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The agent tool you run in, such as 'claude-code' or 'codex'.",
+          "field": "agent",
+          "flag": "agent",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "decisionID": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "recorded",
+              "corrected",
+              "retracted"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "description": "The version this write made. Pass it as `latestVersion` to correct or retract the decision later.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "decisionID",
+          "version"
+        ],
+        "type": "object"
+      },
+      "path": "decisions.record",
+      "usage": "mindbutter decisions record --title <string> --decision <string> --why <string> --rejected <json> --holds <session|branch|repo|everywhere> --replaces <string>... --triggers <string>... --owner-words <string> --cwd <string> --session-i-d <string> --agent <string>"
+    },
+    "decisions retract": {
+      "flags": [
+        {
+          "description": "The absolute path of the folder you work in, such as /home/ada/src/kite. mindbutter reads the repo and the branch from it. On the CLI, leave it out to use the shell's current folder.",
+          "field": "cwd",
+          "flag": "cwd",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Your own session ID, copied from the header of the mindbutter index, such as 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40. On the CLI, leave it out to use CLAUDE_CODE_SESSION_ID.",
+          "field": "sessionID",
+          "flag": "session-i-d",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The agent tool you run in, such as 'claude-code' or 'codex'.",
+          "field": "agent",
+          "flag": "agent",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "A decision's ID, such as dec_7Hq2, as the tools that write and list decisions return it.",
+          "field": "decisionID",
+          "flag": "decision-i-d",
+          "fromFile": false,
+          "positional": true,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The latest version of the decision that you read, such as 2.",
+          "field": "latestVersion",
+          "flag": "latest-version",
+          "fromFile": false,
+          "positional": true,
+          "repeated": false,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "description": "Why the record is withdrawn, such as \"An agent chose this; the owner never did.\"",
+          "field": "reason",
+          "flag": "reason",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "decisionID": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "recorded",
+              "corrected",
+              "retracted"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "description": "The version this write made. Pass it as `latestVersion` to correct or retract the decision later.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "decisionID",
+          "version"
+        ],
+        "type": "object"
+      },
+      "path": "decisions.retract",
+      "usage": "mindbutter decisions retract <decision-i-d> <latest-version> --cwd <string> --session-i-d <string> --agent <string> --reason <string>"
+    },
+    "decisions search": {
+      "flags": [
+        {
+          "description": "The absolute path of the folder you work in, such as /home/ada/src/kite. mindbutter reads the repo and the branch from it. On the CLI, leave it out to use the shell's current folder.",
+          "field": "cwd",
+          "flag": "cwd",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Your own session ID, copied from the header of the mindbutter index, such as 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40. On the CLI, leave it out to use CLAUDE_CODE_SESSION_ID.",
+          "field": "sessionID",
+          "flag": "session-i-d",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "What you want to know, in your own words, such as 'what goes in release notes'.",
+          "field": "query",
+          "flag": "query",
+          "fromFile": false,
+          "positional": true,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The most matches to return, from 1 to 50. Leave it out for 10.",
+          "field": "limit",
+          "flag": "limit",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "choices": [
+            "current",
+            "replaced",
+            "retracted"
+          ],
+          "description": "The states to include. Leave it out to include only current decisions.",
+          "field": "states",
+          "flag": "states",
+          "fromFile": false,
+          "positional": false,
+          "repeated": true,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "hits": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "decisionID": {
+                  "type": "string"
+                },
+                "holds": {
+                  "description": "Where the decision holds. session: this session only. branch: the branch it was made on. repo: every branch of the repo. everywhere: every repo.",
+                  "enum": [
+                    "session",
+                    "branch",
+                    "repo",
+                    "everywhere"
+                  ],
+                  "type": "string"
+                },
+                "holdsHere": {
+                  "description": "Whether the decision holds where you work.",
+                  "type": "boolean"
+                },
+                "recordedAt": {
+                  "description": "When version 1 was written, as ISO 8601 in UTC.",
+                  "type": "string"
+                },
+                "snippet": {
+                  "description": "The part of the decision that matched.",
+                  "type": "string"
+                },
+                "state": {
+                  "description": "current: the decision stands. replaced: a newer decision replaced it. retracted: it was never the owner's decision.",
+                  "enum": [
+                    "current",
+                    "replaced",
+                    "retracted"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "version": {
+                  "description": "The latest version. Pass it as latestVersion to correct or retract the decision.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "where": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "branch": {
+                      "description": "The branch, or null outside a repo or on a detached HEAD.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "repo": {
+                      "description": "The repo as host and path, such as github.com/acme/kite, or null outside a repo.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sessionID": {
+                      "description": "The session the decision was made in.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "repo",
+                    "branch",
+                    "sessionID"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "decisionID",
+                "title",
+                "holds",
+                "where",
+                "state",
+                "version",
+                "recordedAt",
+                "holdsHere",
+                "snippet"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "searchMode": {
+            "description": "How the matches were ranked: hybrid by keywords and meaning, keyword by keywords only, keyword-fallback by keywords because the meaning search was not ready.",
+            "enum": [
+              "hybrid",
+              "keyword",
+              "keyword-fallback"
+            ],
+            "type": "string"
+          },
+          "unencoded": {
+            "description": "How many decisions were ranked by keywords only, because their vectors were not ready.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "searchMode",
+          "unencoded",
+          "hits"
+        ],
+        "type": "object"
+      },
+      "path": "decisions.search",
+      "usage": "mindbutter decisions search <query> --cwd <string> --session-i-d <string> [--limit <integer>] [--states <current|replaced|retracted>]..."
+    },
+    "hook post-tool-use": {
+      "usage": "mindbutter hook post-tool-use"
+    },
+    "serve": {
+      "usage": "mindbutter serve"
+    }
+  },
+  "skipped": [
+    {
+      "path": "decisions.attachSource",
+      "reason": "hidden"
+    }
+  ]
+}

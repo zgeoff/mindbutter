@@ -36,18 +36,20 @@ When you write or edit a skill of this repo's own, such as a project skill:
 
 ## Repo structure
 
-mindbutter is one Bun workspace. The folders follow the five-folder layout of the architecture skill, and the allowed imports between packages are in `turbo.json`; run `bun run boundaries` to check them. When the check fails, move the import, and add an edge to `turbo.json` only when the architecture skill allows it. The empty folders fill as the later parts of [the first build](docs/design/first-build/README.md) land.
+mindbutter is one Bun workspace. The folders follow the five-folder layout of the architecture skill, and the allowed imports between packages are in `turbo.json`; run `bun run boundaries` to check them. When the check fails, move the import, and add an edge to `turbo.json` only when the architecture skill allows it. Only the CLI imports a service from an app, for `mindbutter serve`, which starts the daemon.
 
 ```text
 apps/            the clients that a person or an agent runs
   cli/           the mindbutter command line
 services/        the deployed servers and daemons
+  server/        the daemon: the contract over RPC and MCP on 127.0.0.1
 modules/         the rules of one domain area each, with no I/O
   decisions/     writing and reading the owner's decisions
 adapters/        one outside system each
   store-sqlite/  the decisions store in one SQLite file
   workspace-git/ the repo and branch of a folder, read with git
 libs/            code that belongs to no domain
+  contract/      the oRPC contract of the decisions
 docs/            the documentation
   decisions/     the numbered decision records
 scripts/         the repo tooling
@@ -63,6 +65,7 @@ scripts/         the repo tooling
 - Rerun the test files you're working on by naming them. The pre-push hook runs the related tests of the files you push, so don't run `bun run test:related` by hand first. Leave folders, lanes and whole suites to CI, because on a small host they are slow and can time out tests your change didn't break.
 - `bun run format` fixes formatting.
 - lefthook fixes the staged files before a commit. Before a push, it runs the chex baseline, which includes typecheck, lint and the docs checks. Fix what it reports. Don't run typecheck or lint by hand first, because the push typechecks the repo and lints the files you changed. Run the docs checks when a skill you load says to.
+- After you change a procedure or a command, run `bun run render`, which rewrites the contract snapshot (`libs/contract/openapi.json`) and the CLI snapshot (`apps/cli/cli.json`). A test fails when either is stale.
 - Leave `bun run lint:full`, the type-aware lint, to CI. It can run out of memory on a small host.
 
 ## Commits and pull requests
