@@ -1,4 +1,7 @@
+import { listDecisions } from './read/list-decisions.ts';
 import { readDecision } from './read/read-decision.ts';
+import { readIndex } from './read/read-index.ts';
+import { readSearch } from './read/read-search.ts';
 import type { Decisions, DecisionsDeps } from './types.ts';
 import { attachSource } from './write/attach-source.ts';
 import { correctDecision } from './write/correct-decision.ts';
@@ -13,5 +16,8 @@ export function createDecisions(deps: DecisionsDeps): Decisions {
     retract: (input) => retractDecision(deps, input),
     read: (decisionID) => readDecision(deps, decisionID),
     attachSource: (input) => attachSource(deps, input),
+    list: (input) => listDecisions(deps, input),
+    readSearch: (input) => readSearch(deps, input),
+    readIndex: (place) => readIndex(deps, place),
   };
 }

@@ -208,4 +208,71 @@ export interface Decisions {
   readonly retract: (input: RetractInput) => Promise<WriteResult>;
   readonly read: (decisionID: DecisionID) => Promise<ReadResult>;
   readonly attachSource: (input: AttachSourceInput) => Promise<AttachResult>;
+  readonly list: (input: ListInput) => Promise<ListResult>;
+  readonly readSearch: (input: SearchInput) => Promise<SearchResult>;
+  readonly readIndex: (place: Place) => Promise<IndexResult>;
+}
+
+export interface DecisionSummary {
+  readonly decisionID: DecisionID;
+
+  // The latest version's.
+  readonly title: string;
+  readonly holds: Holds;
+  readonly where: Where;
+  readonly state: State;
+  readonly version: number;
+
+  // Version 1's writtenAt.
+  readonly recordedAt: string;
+}
+
+export interface ListInput {
+  // With a place, only decisions that hold there, each on the rung the index shows it on.
+  readonly place?: Place;
+
+  // With a place, the rung the index shows a decision on; without, its stored rung.
+  readonly holds?: Holds;
+
+  // Defaults to the current decisions.
+  readonly states?: readonly State[];
+
+  // Recorded at or after.
+  readonly since?: string;
+}
+
+export interface ListResult {
+  readonly decisions: readonly DecisionSummary[];
+}
+
+export interface SearchInput {
+  readonly place: Place;
+  readonly query: string;
+
+  // Defaults to 10.
+  readonly limit?: number;
+
+  // Defaults to the current decisions.
+  readonly states?: readonly State[];
+}
+
+export type SearchHit = DecisionSummary & {
+  readonly holdsHere: boolean;
+  readonly snippet: string;
+};
+
+export interface SearchResult {
+  readonly searchMode: 'hybrid' | 'keyword' | 'keyword-fallback';
+
+  // Decisions ranked by keywords only, because their vectors weren't ready.
+  readonly unencoded: number;
+  readonly hits: readonly SearchHit[];
+}
+
+export interface IndexResult {
+  readonly text: string;
+
+  // Decision lines only.
+  readonly shown: number;
+  readonly dropped: number;
 }
