@@ -17,7 +17,8 @@ module records, corrects, retracts and reads decisions, with a SQLite store and 
 reader behind it. A local daemon serves the decisions over RPC and MCP, and the CLI calls it. A
 `SessionStart` hook gives each session the index of the decisions that hold where it runs. When the
 owner speaks or the agent acts, hooks match the new text against each decision's trigger phrases and
-push a matching decision into the agent's context. `mindbutter pushes list` shows every check.
+push a matching decision into the agent's context. `mindbutter pushes list` shows the checks, newest
+first, 50 at a time by default.
 
 ## Quick start
 

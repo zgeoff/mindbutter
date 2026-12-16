@@ -13,7 +13,7 @@ index, on the store, contract and index parts as built.
 ```mermaid
 flowchart LR
   prompt[UserPromptSubmit hook] -->|"the owner's message"| server[mindbutter serve]
-  tool[PostToolUse hook] -->|"tool name"| server
+  tool[PostToolUse hook] -->|"session and transcript"| server
   server -->|"reads from the cursor"| transcript[(transcript)]
   server -->|"phrase match"| triggers[(trigger phrases)]
   server --> log[(push log)]
@@ -123,8 +123,8 @@ interface PushStore {
 }
 
 interface Transcript {
-  // the agent's text and each tool input from the byte offset to the last complete line, at most
-  // 64 KiB, and the file's size; with `to`, that range
+  // the agent's text and each tool input from the byte offset to the last complete line, and the
+  // file's size; with `to`, that range. A stretch over 64 KiB reads its last 64 KiB
   readAgentText(path: string, from: number, to?: number): Promise<TranscriptRead>;
   // the first message of the owner's that starts at or after the offset, or null
   readOwnerMessage(path: string, from: number): Promise<string | null>;
@@ -181,8 +181,8 @@ push_session_starts
   tool check already read, such as a question written before a tool call, isn't checked again at the
   next prompt.
 - A match is logged `prepared` when the check commits, and `pushed` when the hook calls
-  `pushes.delivered` after printing. Only `pushed` counts toward `already-pushed`, so a push the agent
-  never saw goes out again. The next check in the session also pushes each match left `prepared`
+  `pushes.delivered` after printing. Only a delivered push, or a rival's push still in flight, counts
+  toward `already-pushed`, so a push the agent never saw goes out again. The next check in the session also pushes each match left `prepared`
   in the last 10 minutes, within the cap.
 - The log keeps no copy of the text checked. It keeps the transcript path and byte range, and
   `pushes.list` reads each excerpt from the transcript, or returns `null` when the file is gone. A
