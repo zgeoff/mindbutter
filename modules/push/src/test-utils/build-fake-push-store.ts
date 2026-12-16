@@ -53,17 +53,24 @@ export function buildFakePushStore(decisions: Pick<DecisionStore, 'readSnapshot'
     readPhraseSpan: (texts, phrase) => Promise.resolve(findLowercaseSpan(texts, phrase)),
     readCursor: (sessionID, transcriptPath) =>
       Promise.resolve(cursors.get(buildCursorKey(sessionID, transcriptPath)) ?? 0),
-    readHistory: (sessionID, preparedSinceMs) =>
-      Promise.resolve(
-        collectHistory(collectSinceStart(checks, starts, sessionID), preparedSinceMs),
-      ),
+    readHistory: async (sessionID, preparedSinceMs) => {
+      const written = await readSelfWrittenVersions(
+        decisions,
+        sessionID,
+        starts.get(sessionID)?.atMs ?? 0,
+      );
+
+      return collectHistory(collectSinceStart(checks, starts, sessionID), written, preparedSinceMs);
+    },
     commitCheck: async (check, guard) => {
       // Read before the guard, so no other commit runs between the guard and the write.
-      const selfWritten = await readSelfWrittenKeys(
+      const ownVersions = await readSelfWrittenVersions(
         decisions,
-        check,
+        check.sessionID,
         starts.get(check.sessionID)?.atMs ?? 0,
       );
+
+      const selfWritten = new Set(ownVersions.map((entry) => buildVersionKey(entry)));
 
       const key =
         check.source === null ? null : buildCursorKey(check.sessionID, check.source.transcriptPath);
@@ -115,11 +122,43 @@ function buildCursorKey(sessionID: string, transcriptPath: string): string {
   return JSON.stringify([sessionID, transcriptPath]);
 }
 
-function collectHistory(sinceStart: readonly LoggedCheck[], preparedSinceMs: number): PushHistory {
-  const delivered = sinceStart
+// The versions the session wrote at or after `sinceMs`.
+async function readSelfWrittenVersions(
+  decisions: Pick<DecisionStore, 'readSnapshot'>,
+  sessionID: string,
+  sinceMs: number,
+): Promise<PushedVersion[]> {
+  const versions = await decisions.readSnapshot(async (snapshot) => {
+    const latest = await snapshot.readLatest();
+
+    return Promise.all(latest.map((entry) => snapshot.readDecision(entry.decisionID)));
+  });
+
+  return versions
+    .flat()
+    .filter(
+      (version) =>
+        version.writer.sessionID === sessionID && Date.parse(version.writer.writtenAt) >= sinceMs,
+    )
+    .map((version) => ({ decisionID: version.decisionID, version: version.version }));
+}
+
+// A version the session wrote counts as delivered.
+function collectHistory(
+  sinceStart: readonly LoggedCheck[],
+  selfWritten: readonly PushedVersion[],
+  preparedSinceMs: number,
+): PushHistory {
+  const pushed = sinceStart
     .flatMap((check) => check.matches)
     .filter((match) => match.outcome === 'pushed')
     .map((match) => ({ decisionID: match.decisionID, version: match.version }));
+
+  const delivered = [
+    ...new Map(
+      [...selfWritten, ...pushed].map((entry) => [buildVersionKey(entry), entry]),
+    ).values(),
+  ];
 
   const deliveredKeys = new Set(delivered.map((entry) => buildVersionKey(entry)));
 
@@ -163,33 +202,6 @@ function collectSinceStart(
   return checks
     .slice(starts.get(sessionID)?.afterCheck ?? 0)
     .filter((check) => check.sessionID === sessionID);
-}
-
-// The keys of the versions the check prepares that its session wrote at or after `sinceMs`.
-async function readSelfWrittenKeys(
-  decisions: Pick<DecisionStore, 'readSnapshot'>,
-  check: LoggedCheck,
-  sinceMs: number,
-): Promise<Set<string>> {
-  const prepared = check.matches.filter((match) => match.outcome === 'prepared');
-
-  const versions = await decisions.readSnapshot((snapshot) =>
-    Promise.all(prepared.map((match) => snapshot.readDecision(match.decisionID))),
-  );
-
-  return new Set(
-    versions
-      .flat()
-      .filter(
-        (version) =>
-          version.writer.sessionID === check.sessionID &&
-          Date.parse(version.writer.writtenAt) >= sinceMs &&
-          prepared.some(
-            (match) => match.decisionID === version.decisionID && match.version === version.version,
-          ),
-      )
-      .map((version) => buildVersionKey(version)),
-  );
 }
 
 // The versions that are delivered, or prepared at or after `inFlightSinceMs`.

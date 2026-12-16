@@ -436,6 +436,25 @@ export function resolvePushStoreContract(): ContractCase[] {
       },
     ],
     [
+      'reads a version its session wrote since its last start as delivered, and none from before it',
+      async (harness) => {
+        await harness.pushStore.markSessionStart(SESSION, WRITTEN_AT_MS - MINUTE_MS);
+
+        await seedDecisionOf(harness, SESSION);
+
+        const since = await harness.pushStore.readHistory(SESSION, 0);
+
+        await harness.pushStore.markSessionStart(SESSION, WRITTEN_AT_MS + MINUTE_MS);
+
+        const after = await harness.pushStore.readHistory(SESSION, 0);
+
+        expect([since.delivered, after.delivered]).toStrictEqual([
+          [{ decisionID: 'dec_1', version: 1 }],
+          [],
+        ]);
+      },
+    ],
+    [
       'reads the checks newest first, cut at the limit',
       async (harness) => {
         for (const [index, atMs] of [3000, 1000, 2000].entries()) {

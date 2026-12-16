@@ -55,7 +55,8 @@ export interface PreparedMatch extends PushedVersion {
 // What the log holds about a session, since its last start. A check counts as after the start when
 // it committed after the start was marked, whatever their times.
 export interface PushHistory {
-  // The versions a hook reported as printed.
+  // The versions a hook reported as printed, and the versions the session wrote, whose text its
+  // agent already holds.
   readonly delivered: readonly PushedVersion[];
 
   // For each decision, the newest match left `prepared` since the time asked for, when no hook

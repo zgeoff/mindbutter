@@ -172,7 +172,7 @@ push_session_starts
   `SessionStart`, logged as `already-pushed`. A correction pushes again.
 - A check skips a decision whose current version its own session wrote since the session's last
   `SessionStart`, or ever when the session has no start, logged as `already-pushed`, because the
-  agent that wrote it already holds its text. A later `SessionStart`, such as after a compaction,
+  agent that wrote it already holds its text. It takes none of the 3 push slots. A later `SessionStart`, such as after a compaction,
   lets the decision come back.
 - The `SessionStart` hook calls the hidden `pushes.sessionStarted` after it prints the index, so a
   compaction or a resume starts the count again.
