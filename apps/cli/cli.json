@@ -523,7 +523,7 @@
           "type": "string"
         },
         {
-          "description": "List only decisions recorded at or after this time, as ISO 8601 in UTC, such as 2026-12-01T00:00:00Z.",
+          "description": "List only decisions recorded at or after this time, as ISO 8601 in UTC to the millisecond at most, such as 2026-12-01T00:00:00Z.",
           "field": "since",
           "flag": "since",
           "fromFile": false,

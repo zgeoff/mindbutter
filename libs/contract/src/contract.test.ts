@@ -92,7 +92,7 @@ test('it gives every procedure but attachSource a tool named after it', () => {
   ]);
 });
 
-test.each([['not-a-date'], ['2026-12-01']])(
+test.each([['not-a-date'], ['2026-12-01'], ['2026-03-04T00:00:00.0001Z']])(
   'it rejects a list with a since of %s',
   async (since) => {
     const result = await validateInput(contract.decisions.list, { since });
@@ -101,8 +101,11 @@ test.each([['not-a-date'], ['2026-12-01']])(
   },
 );
 
-test('it accepts a list with a since in UTC', async () => {
-  const result = await validateInput(contract.decisions.list, { since: '2026-03-04T00:00:00Z' });
+test.each([['2026-03-04T00:00:00Z'], ['2026-03-04T00:00:00.1Z'], ['2026-03-04T00:00:00.123Z']])(
+  'it accepts a list with a since in UTC of %s',
+  async (since) => {
+    const result = await validateInput(contract.decisions.list, { since });
 
-  expect(result).toStrictEqual({ value: { since: '2026-03-04T00:00:00Z' } });
-});
+    expect(result).toStrictEqual({ value: { since } });
+  },
+);
