@@ -100,7 +100,8 @@ The push module declares its own port, which store-sqlite implements on the same
 ```ts
 // push module
 interface PushStore {
-  // current decisions placed at the place by rungAt, each with the phrases that match the text
+  // current decisions placed at the place by rungAt, each with its ID, version, title, decision,
+  // why and the phrases that match the text
   matchTriggers(texts: string[], place: Place): Promise<TriggerMatch[]>;
   readCursor(sessionID: string, transcriptPath: string): Promise<number>;
   // writes the check, its matches and the new cursor in one transaction;
@@ -149,7 +150,8 @@ push_session_starts
 - A check pushes at most 3 decisions, those whose matched phrase has the most words first, then the
   newest. The rest are logged as `over-cap`.
 - A push shows at most 600 characters of each decision's text and reason, and ends a cut one with
-  `… read it in full with decisions.get`. A push adds at most 2,000 characters.
+  `… read it in full with decisions.get`. The whole push, header and lines included, stays within
+  2,000 characters. A decision that doesn't fit in full shows as its ID and title with that pointer.
 - A check skips a decision whose current version was delivered in the session since its last
   `SessionStart`, logged as `already-pushed`. A correction pushes again.
 - The `SessionStart` hook calls the hidden `push.sessionStarted` after it prints the index, so a
@@ -158,13 +160,15 @@ push_session_starts
   the agent ended its turn on is matched when the owner replies. The tool moment checks the agent's
   text and the tool inputs since the cursor.
 - Both moments share one cursor per session and transcript, so a subagent's transcript has its own.
-  A check whose cursor moved under it reads again from the new cursor.
+  A check whose cursor moved under it reads again from the new cursor. Text a tool check already
+  read, such as a question written before a tool call, isn't checked again at the next prompt.
 - A match is logged `prepared` when the check commits, and `pushed` when the hook calls
   `push.delivered` after printing. Only `pushed` counts toward `already-pushed`, so a push the agent
-  never saw goes out again.
+  never saw goes out again. The next check in the session also pushes each match left `prepared`
+  in the last 10 minutes, within the cap.
 - The log keeps no copy of the text checked. It keeps the transcript path and byte range, and
   `push.list` reads each excerpt from the transcript, or returns `null` when the file is gone. The
-  owner's message is in the transcript by the time anyone reads the log.
+  owner's message is read as the first message of the owner's after the range.
 - A hook that gets no answer from the daemon within 1 second pushes nothing, appends one line to
   `$XDG_STATE_HOME/mindbutter/hook.log`, and exits 0.
 - `push.check` returns within 200 ms with 10,000 decisions in the store, reading at most 64 KiB of
@@ -187,7 +191,8 @@ push_session_starts
   the hook stays one call.
 - **Push is its own module with its own port.** Its tables share the database file, and the store
   adapter implements both ports. The fake `PushStore` matches lower-cased words without stemming,
-  and the stemming cases run only against store-sqlite.
+  and the stemming cases run only against store-sqlite. One contract suite in the push module's
+  test utils runs against both.
 - **Assumes Claude Code's `PostToolUse` and `UserPromptSubmit` hooks add `additionalContext` to the
   context without stopping the agent.** Its hooks docs say so. The builder checks both in a session.
 - **Assumes Codex's `PostToolUse` and `UserPromptSubmit` hooks take `additionalContext`.** Its hooks
