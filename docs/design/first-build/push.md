@@ -185,10 +185,10 @@ push_session_starts
   tool check already read, such as a question written before a tool call, isn't checked again at the
   next prompt.
 - A match is logged `prepared` when the check commits, and `pushed` when the hook calls
-  `pushes.delivered` after printing. Only a delivered push, or another check's push still in
-  flight, counts toward `already-pushed`, so a push the agent never saw goes out again. The next
-  check in the session also pushes each match left `prepared` in the last 10 minutes, within the
-  cap.
+  `pushes.delivered` after printing. Only a delivered push, another check's push still in flight,
+  or a version the session wrote counts toward `already-pushed`, so a push the agent never saw goes
+  out again. The next check in the session also pushes each match left `prepared` between 1 second
+  and 10 minutes ago, within the cap.
 - The log keeps no copy of the text checked. It keeps the transcript path and byte range, and
   `pushes.list` reads each excerpt from the transcript, or returns `null` when the file is gone. A
   prompt check records the transcript's size at the moment it reads it, because Claude Code writes
