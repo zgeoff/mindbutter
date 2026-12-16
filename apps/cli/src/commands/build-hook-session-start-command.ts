@@ -64,6 +64,9 @@ async function readWithinLimit(deps: HookDeps, client: Client): Promise<Read> {
 // The index hook's own limit, which the call that follows its output keeps too.
 const INDEX_LIMIT_MS = 500;
 
+// Stdin carries the only session ID, so a start whose stdin stalls past the limit goes unrecorded,
+// and the session's earlier deliveries still count as `already-pushed` until the next start. The
+// index matters more than the count, and a hook that waited would delay the session.
 async function readFromStdin(deps: HookDeps, client: Client): Promise<Read> {
   const stdin = await deps.readStdin().catch(() => '');
 
