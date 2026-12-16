@@ -15,7 +15,8 @@ agent that needs them. Its store holds small decisions made inside a piece of wo
 that hold everywhere. It keeps decisions only, and leaves out the permissions you grant agents. It
 has the decisions module, which records, corrects, retracts and reads decisions, with a SQLite store
 and a git workspace reader behind it. A local daemon serves the decisions over RPC and MCP, and the
-CLI calls it.
+CLI calls it. A `SessionStart` hook gives each session the index of the decisions that hold where it
+runs.
 
 ## Quick start
 
@@ -24,6 +25,76 @@ bun install
 bun apps/cli/src/main.ts serve &
 bun apps/cli/src/main.ts decisions list --human
 ```
+
+## Install
+
+Install by hand, with no plugin. Put the `mindbutter` command on your path with `bun link` in
+`apps/cli`, and keep `mindbutter serve` running. The hooks work without it, but with no daemon they
+read the database file themselves and print the index only.
+
+### Claude Code
+
+Add the hooks to `~/.claude/settings.json`. `SessionStart` runs on a new session, a resume, a clear
+and a compaction, and `PostToolUse` attaches each write's place in the transcript:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [{ "type": "command", "command": "mindbutter hook session-start", "timeout": 5 }]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__mindbutter__mindbutter_decisions_(record|correct|retract)",
+        "hooks": [{ "type": "command", "command": "mindbutter hook post-tool-use" }]
+      }
+    ]
+  }
+}
+```
+
+Register the MCP server under the name `mindbutter`, because the `PostToolUse` matcher and the hook
+both read that name. Claude Code reads MCP servers from `~/.claude.json`, not from `settings.json`,
+so this command writes the entry there:
+
+```sh
+claude mcp add --transport http --scope user mindbutter http://127.0.0.1:4917/mcp
+```
+
+### Codex
+
+Add the hooks and the MCP server to `~/.codex/config.toml`. `additionalContextLimit` lifts Codex's
+default cut of a hook's added context, about 2,500 tokens, to 4,000 tokens:
+
+```toml
+[features]
+hooks = true
+
+[[hooks.SessionStart]]
+
+[[hooks.SessionStart.hooks]]
+type = "command"
+command = "mindbutter hook session-start"
+additionalContextLimit = 4000
+timeout = 5
+
+[[hooks.PostToolUse]]
+matcher = "^mcp__mindbutter__mindbutter_decisions_(record|correct|retract)$"
+
+[[hooks.PostToolUse.hooks]]
+type = "command"
+command = "mindbutter hook post-tool-use"
+
+[mcp_servers.mindbutter]
+url = "http://127.0.0.1:4917/mcp"
+```
+
+Codex runs a hook only after you trust it: open `/hooks` in Codex and trust the two hooks once.
+
+The daemon listens on `$MINDBUTTER_PORT` (default 4917) and keeps its database at `$MINDBUTTER_DB`,
+or under `$XDG_DATA_HOME`. Set the same variables where the hooks run when you change either.
 
 ## Checks
 
