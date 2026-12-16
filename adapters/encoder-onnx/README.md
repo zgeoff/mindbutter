@@ -16,8 +16,8 @@ if (started.kind === 'started') {
   and checks each against its pinned SHA-256. The folder is `$MINDBUTTER_MODEL_DIR`, or
   `mindbutter/models/mdbr-leaf-ir` under `$XDG_DATA_HOME` (default `~/.local/share`).
   `resolveModelDir` returns `null` only when none of those variables and no `$HOME` is set.
-- `startONNXEncoder` checks the same checksums before it loads the model. It never throws for a
-  missing or damaged file: it returns `unavailable` with the reason.
+- `startONNXEncoder` checks the same checksums before it loads the model. For a missing or damaged
+  file, it returns `unavailable` with the reason and never throws.
 - Each text runs through the model alone, because the int8 graph quantizes a batch by its largest
   values.
 - `splitText` splits a text of more than 510 tokens into chunks of at most 100 tokens, at

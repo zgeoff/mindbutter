@@ -1,7 +1,7 @@
 # Install the hooks and the MCP server
 
-Add mindbutter to Claude Code or Codex by hand, once `mindbutter` is on your path and
-`mindbutter serve` is running, as the [README](../../README.md#install) says.
+Put `mindbutter` on your path and keep `mindbutter serve` running, as the
+[README](../../README.md#install) says. Then add mindbutter to Claude Code or Codex by hand.
 
 ## Claude Code
 

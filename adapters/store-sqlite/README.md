@@ -16,10 +16,10 @@ is the only package that imports Kysely and `bun:sqlite`. The design is in
 - The push log lives in the same file: `push_checks`, `push_matches`, `push_cursors` and
   `push_session_starts`. The store commits a check and the move of its cursor in one transaction,
   and only when the cursor is still where the check started.
-- Search keeps two projections of the latest versions: `decision_search`, an FTS5 table with the
-  porter tokenizer that each append rewrites in the same transaction, and `decision_vectors`, one
-  row of 256 int8 numbers for each chunk of a decision's text. `writeVectors` changes nothing unless
-  the version is the decision's latest.
+- For search, the store keeps two projections of the latest versions: `decision_search`, an FTS5
+  table with the porter tokenizer that each append rewrites in the same transaction, and
+  `decision_vectors`, one row of 256 int8 numbers for each chunk of a decision's text.
+  `writeVectors` changes nothing unless the version is the decision's latest.
 - Trigger phrases match with FTS5's porter tokenizer, in a temp table: a phrase matches when its
   stemmed words stand in a text in order and next to each other. The tokenizer remembers each phrase
   it has stemmed.
