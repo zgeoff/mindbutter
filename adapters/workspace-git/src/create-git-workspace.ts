@@ -30,7 +30,8 @@ async function readWorkspace(cwd: string): Promise<WorkspaceRead> {
 }
 
 // The origin remote's host and path, or the main worktree's absolute path when there is no origin,
-// so every worktree of a clone shares one repo.
+// so every worktree of a clone shares one repo. A git directory not named `.git`, as with
+// `--separate-git-dir`, stands for its clone, as the one path every worktree can find.
 async function readRepo(cwd: string): Promise<string> {
   const origin = await runGit(cwd, ['remote', 'get-url', 'origin']);
 
@@ -52,10 +53,11 @@ async function readRepo(cwd: string): Promise<string> {
 }
 
 async function readBranch(cwd: string): Promise<string | null> {
-  const head = await runGit(cwd, ['symbolic-ref', '--short', '-q', 'HEAD']);
+  const head = await runGit(cwd, ['symbolic-ref', '-q', 'HEAD']);
 
   if (head.exitCode === 0) {
-    return head.stdout;
+    // The full ref, because `--short` gives `heads/main` when a tag is also named `main`.
+    return head.stdout.replace(/^refs\/heads\//u, '');
   }
 
   if (head.exitCode === 1) {

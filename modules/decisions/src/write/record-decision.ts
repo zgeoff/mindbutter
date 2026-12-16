@@ -22,7 +22,8 @@ export function recordDecision(deps: DecisionsDeps, input: RecordInput): Promise
     const where = buildWhere(read, input.sessionID);
     const decisionID = deps.newDecisionID();
 
-    const latest = await tx.readLatest();
+    // A new ID that links to nothing has no links to check, so it needs no read of the store.
+    const latest = input.replaces.length === 0 ? [] : await tx.readLatest();
 
     const refusal =
       pickReplacesRefusal(

@@ -111,3 +111,40 @@ test('it reads a retracted decision as retracted, and what it replaced as curren
     restored.kind === 'found' ? restored.decision.state : null,
   ]).toStrictEqual(['retracted', 'current']);
 });
+
+test('it reads a retracted decision with its retraction when a retract lands between the reads', async () => {
+  const ctx = setupTest();
+
+  const recorded = await ctx.seed.decision();
+
+  const real = ctx.store;
+  let retracted = false;
+
+  const racing: typeof real = {
+    ...real,
+    readDecision: async (decisionID) => {
+      const versions = await real.readDecision(decisionID);
+
+      if (!retracted) {
+        retracted = true;
+
+        await retractDecision(
+          ctx,
+          buildMockRetractInput({ decisionID: recorded.decisionID, version: recorded.version }),
+        );
+      }
+
+      return versions;
+    },
+  };
+
+  const result = await readDecision({ ...ctx, store: racing }, recorded.decisionID);
+
+  expect(result).toMatchObject({
+    kind: 'found',
+    decision: {
+      state: 'retracted',
+      versions: [{ change: { kind: 'recorded' } }, { change: { kind: 'retracted' } }],
+    },
+  });
+});

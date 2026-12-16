@@ -3,7 +3,7 @@
 // `github.com/acme/kite`. Null when the text is no remote URL.
 export function parseRemoteURL(remoteURL: string): string | null {
   const text = remoteURL.trim();
-  const scheme = /^[a-z][a-z0-9+.-]*:\/\/(?<authority>[^/]+)\/(?<path>.+)$/iu.exec(text);
+  const scheme = /^[a-z][a-z0-9+.-]*:\/\/(?<authority>[^/]+)\/(?<path>[^?#]+)/iu.exec(text);
   const scp = /^(?:[^@/\s]+@)?(?<authority>[^/:\s]+):(?<path>(?!\/\/).+)$/u.exec(text);
   const parts = scheme?.groups ?? scp?.groups;
 

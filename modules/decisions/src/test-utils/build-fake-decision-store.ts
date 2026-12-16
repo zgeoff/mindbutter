@@ -65,8 +65,14 @@ async function runTransaction<Result>(
     },
   });
 
-  state.versions = staged.versions;
-  state.writes = staged.writes;
+  // Keep what the work appended and nothing else, so a source attached while it ran stays.
+  for (const version of staged.versions.slice(state.versions.length)) {
+    state.versions.push(version);
+  }
+
+  for (const [requestHash, written] of staged.writes) {
+    state.writes.set(requestHash, written);
+  }
 
   return result;
 }

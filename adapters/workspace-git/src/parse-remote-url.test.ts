@@ -8,6 +8,8 @@ test.each([
   ['https://github.com/acme/kite/', 'github.com/acme/kite'],
   ['https://ada:secret@GitHub.com:8443/acme/kite.git', 'github.com/acme/kite'],
   ['ssh://git@gitlab.example.com:2222/team/sub/kite.git', 'gitlab.example.com/team/sub/kite'],
+  ['https://GIT.example.org/boats/kite.git?mode=read', 'git.example.org/boats/kite'],
+  ['https://git.example.org/boats/kite#readme', 'git.example.org/boats/kite'],
   ['gitlab.example.com:team/kite.git', 'gitlab.example.com/team/kite'],
 ])('it turns %s into %s', (remote, repo) => {
   expect(parseRemoteURL(remote)).toBe(repo);

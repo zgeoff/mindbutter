@@ -209,3 +209,28 @@ test('it records the same words from another session as another decision', async
     { kind: 'recorded', decisionID: 'dec_2', version: 1 },
   ]);
 });
+
+test('it reads no latest versions when the decision replaces nothing', async () => {
+  const ctx = setupTest();
+  const real = ctx.store;
+  let reads = 0;
+
+  const counting: typeof real = {
+    ...real,
+    transact: (work) =>
+      real.transact((tx) =>
+        work({
+          ...tx,
+          readLatest: () => {
+            reads += 1;
+
+            return tx.readLatest();
+          },
+        }),
+      ),
+  };
+
+  await recordDecision({ ...ctx, store: counting }, buildMockRecordInput({ replaces: [] }));
+
+  expect(reads).toBe(0);
+});

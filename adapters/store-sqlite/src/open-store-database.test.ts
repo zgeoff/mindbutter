@@ -59,3 +59,53 @@ test('it runs no migration twice when the file is opened again', async () => {
 
   expect(rows).toStrictEqual([{ name: '0001-decisions' }]);
 });
+
+async function setupTest() {
+  const folder = createTempDir('open-store');
+
+  const sqlite = await openStoreDatabase(join(folder.path, 'mindbutter.db'));
+
+  onTestFinished(() => {
+    sqlite.close();
+  });
+
+  const insertVersion = (version: number, requestHash: string, verb: string) => {
+    const change = version === 1 ? 'recorded' : 'corrected';
+    const reason = version === 1 ? null : 'why';
+
+    sqlite
+      .query(
+        `${verb} INTO decision_versions (decision_id, version, change, reason, title, decision, why,
+          holds, rejected, replaces, triggers, owner_words, where_repo, where_branch,
+          where_session_id, agent, cwd, session_id, request_hash, written_at)
+        VALUES ('dec_a', ?, ?, ?, 't', 'd', 'w', 'repo', '[]', '[]', '[]', 'words', 'r', 'b', 's',
+          'a', '/c', 's', ?, 1)`,
+      )
+      .run(version, change, reason, requestHash);
+  };
+
+  insertVersion(1, 'hash_1', 'INSERT');
+
+  return { sqlite, insertVersion };
+}
+
+test('it refuses a replacing insert that would rewrite a source', async () => {
+  const ctx = await setupTest();
+
+  const attach = (path: string) =>
+    ctx.sqlite
+      .query("INSERT OR REPLACE INTO version_sources VALUES ('dec_a', 1, ?, 'tool_1')")
+      .run(path);
+
+  attach('first');
+
+  expect(() => attach('second')).toThrow('version_sources is append-only');
+});
+
+test('it refuses a replacing insert that would drop a version through its request hash', async () => {
+  const ctx = await setupTest();
+
+  expect(() => {
+    ctx.insertVersion(2, 'hash_1', 'INSERT OR REPLACE');
+  }).toThrow('decision_versions is append-only');
+});

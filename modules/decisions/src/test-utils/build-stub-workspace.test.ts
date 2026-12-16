@@ -1,24 +1,24 @@
-import { expect, test } from 'bun:test';
+import { test } from 'bun:test';
+import type { WorkspaceRead } from '../types.ts';
 import { buildStubWorkspace } from './build-stub-workspace.ts';
+import { resolveWorkspaceContract } from './resolve-workspace-contract.ts';
 
-test('it answers a listed folder with its read', async () => {
-  const workspace = buildStubWorkspace({
-    '/home/ada/src/kite': { kind: 'repo', repo: 'github.com/acme/kite', branch: 'main' },
-  });
+function setupTest() {
+  const reads: Record<string, WorkspaceRead> = {};
 
-  const read = await workspace.read('/home/ada/src/kite');
+  return {
+    workspace: buildStubWorkspace(reads),
+    givenRepo: (repo: string, branch: string | null) => {
+      const cwd = `/home/ada/src/repo-${Object.keys(reads).length}`;
 
-  expect(read).toStrictEqual({
-    kind: 'repo',
-    repo: 'github.com/acme/kite',
-    branch: 'main',
-  });
-});
+      reads[cwd] = { kind: 'repo', repo, branch };
 
-test('it answers an unlisted folder with no-repo', async () => {
-  const workspace = buildStubWorkspace({});
+      return Promise.resolve(cwd);
+    },
+    givenNoRepo: () => Promise.resolve('/tmp/notes'),
+  };
+}
 
-  const read = await workspace.read('/tmp/notes');
-
-  expect(read).toStrictEqual({ kind: 'no-repo' });
+test.each(resolveWorkspaceContract())('#buildStubWorkspace %s', async (_title, check) => {
+  await check(setupTest());
 });

@@ -276,6 +276,36 @@ export function resolveDecisionStoreContract(): ContractCase[] {
       },
     ],
     [
+      'keeps a source attached while a transaction is open, after the transaction commits',
+      async (store) => {
+        await store.transact((tx) => tx.appendVersion(buildMockStoredVersion(), 'hash-1'));
+
+        const release = Promise.withResolvers<void>();
+        const started = Promise.withResolvers<void>();
+
+        const open = store.transact(async (tx) => {
+          started.resolve();
+
+          await release.promise;
+
+          await tx.readLatest();
+        });
+
+        await started.promise;
+
+        // An adapter may make this wait for the transaction, so it is released after the call.
+        const attach = store.attachSource('dec_mock0001', 1, transcript);
+
+        release.resolve();
+
+        await Promise.all([open, attach]);
+
+        const [version] = await store.readDecision('dec_mock0001');
+
+        expect(version?.transcript).toStrictEqual(transcript);
+      },
+    ],
+    [
       'leaves the other versions without a source',
       async (store) => {
         await store.transact(async (tx) => {
