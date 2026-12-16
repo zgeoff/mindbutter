@@ -170,10 +170,10 @@ push_session_starts
   2,000 characters. A decision that doesn't fit in full shows as its ID and title with that pointer.
 - A check skips a decision whose current version was delivered in the session since its last
   `SessionStart`, logged as `already-pushed`. A correction pushes again.
-- A check skips a decision whose current version its own session wrote since the session's last
-  `SessionStart`, or ever when the session has no start, logged as `already-pushed`, because the
-  agent that wrote it already holds its text. It takes none of the 3 push slots. A later `SessionStart`, such as after a compaction,
-  lets the decision come back.
+- A check skips a version that its own session wrote since the session's last `SessionStart`, or
+  at any time when the session has no start, and logs it as `already-pushed`. The agent that wrote
+  it already holds its text, so it takes none of the 3 push slots. After a later `SessionStart`,
+  such as a compaction, the decision can be pushed again.
 - The `SessionStart` hook calls the hidden `pushes.sessionStarted` after it prints the index, so a
   compaction or a resume starts the count again.
 - The prompt moment checks the owner's message and the agent's text since the cursor, so a question
