@@ -67,8 +67,6 @@
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",
-    "@mindbutter/cli": "workspace:*",
-    "@mindbutter/contract": "workspace:*",
     "@stylistic/eslint-plugin": "catalog:",
     "@tsconfig/strictest": "catalog:",
     "@types/bun": "catalog:",
@@ -78,6 +76,7 @@
     "@zgeoff/commitlint-config": "catalog:",
     "@zgeoff/diet": "catalog:",
     "@zgeoff/format-codemod": "catalog:",
+    "@zgeoff/orpc-cli": "catalog:",
     "@zgeoff/oxfmt-config": "catalog:",
     "@zgeoff/oxlint-config": "catalog:",
     "@zgeoff/rig": "catalog:",

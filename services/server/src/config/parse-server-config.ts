@@ -1,11 +1,9 @@
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { ConfigResult } from '../types.ts';
-
-const DEFAULT_PORT = 4917;
+import { parseDaemonPort } from './parse-daemon-port.ts';
 
 const envSchema = z.object({
-  MINDBUTTER_PORT: z.coerce.number().int().min(1).max(65_535).default(DEFAULT_PORT),
   MINDBUTTER_DB: z.string().min(1).optional(),
   XDG_DATA_HOME: z.string().min(1).optional(),
   HOME: z.string().min(1).optional(),
@@ -15,6 +13,12 @@ const envSchema = z.object({
 // database at `$MINDBUTTER_DB`, or `mindbutter/mindbutter.db` under `$XDG_DATA_HOME` (default
 // `~/.local/share`).
 export function parseServerConfig(env: Readonly<Record<string, string | undefined>>): ConfigResult {
+  const port = parseDaemonPort(env);
+
+  if (port.kind === 'refused') {
+    return port;
+  }
+
   const parsed = envSchema.safeParse(env);
 
   if (!parsed.success) {
@@ -42,5 +46,5 @@ export function parseServerConfig(env: Readonly<Record<string, string | undefine
     };
   }
 
-  return { kind: 'config', config: { port: parsed.data.MINDBUTTER_PORT, dbPath } };
+  return { kind: 'config', config: { port: port.port, dbPath } };
 }

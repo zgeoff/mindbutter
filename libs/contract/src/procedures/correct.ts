@@ -13,7 +13,7 @@ const meta = mcp.tool({
   name: 'mindbutter_decisions_correct',
   title: 'Correct a recorded decision',
   description:
-    "Writes a new version of a recorded decision that applies the changes you give, and returns its decisionID and the new version. Use it to fix a mistake in a record, such as a wrong title, reason or place, or to add a link to a decision it replaces. Pass the latest version you read; when another write landed first, it fails with STALE_VERSION and you read the decision again. To record a new decision that the owner made in place of an old one, use mindbutter_decisions_record with `replaces`. To withdraw a record that was never the owner's decision, use mindbutter_decisions_retract. A retracted decision can be corrected only with `restore` set to true, which makes it current again. In `changes`, `replaces` replaces the whole list, and `where` fixes the repo, branch or session the decision holds in.",
+    "Writes a new version of a recorded decision that applies the changes you give, and returns its decisionID and the new version. Use it to fix a mistake in a record, such as a wrong title, reason or place, or to add a link to a decision it replaces. Pass the latest version you read as `latestVersion`; when another write landed first, it fails with STALE_VERSION and you read the decision again. To record a new decision that the owner made in place of an old one, use mindbutter_decisions_record with `replaces`. To withdraw a record that was never the owner's decision, use mindbutter_decisions_retract. A retracted decision can be corrected only with `restore` set to true, which makes it current again. In `changes`, `replaces` replaces the whole list, and `where` fixes the repo, branch or session the decision holds in.",
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
 });
 
@@ -35,7 +35,7 @@ const restore = z
 
 const input = writerSchema.extend({
   decisionID: decisionIDSchema,
-  version: versionSchema,
+  latestVersion: versionSchema,
   changes,
   reason,
   restore,

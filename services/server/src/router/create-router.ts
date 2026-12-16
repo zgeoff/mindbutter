@@ -20,10 +20,11 @@ export function createRouter(decisions: Decisions) {
       }),
 
       correct: os.decisions.correct.handler(async (opts) => {
-        const { changes, restore, ...rest } = opts.input;
+        const { latestVersion, changes, restore, ...rest } = opts.input;
 
         const result = await decisions.correct({
           ...rest,
+          version: latestVersion,
           changes: toExactOptional(changes),
           ...(restore === true ? { restore } : {}),
         });
@@ -32,7 +33,9 @@ export function createRouter(decisions: Decisions) {
       }),
 
       retract: os.decisions.retract.handler(async (opts) => {
-        const result = await decisions.retract(opts.input);
+        const { latestVersion, ...rest } = opts.input;
+
+        const result = await decisions.retract({ ...rest, version: latestVersion });
 
         return resolveWrite(result, opts.errors);
       }),

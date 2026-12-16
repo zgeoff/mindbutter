@@ -1,4 +1,4 @@
-import { resolveContractSnapshot } from '@mindbutter/contract';
+import { resolveContractSnapshot } from '../libs/contract/src/index.ts';
 
 const snapshot = await resolveContractSnapshot();
 

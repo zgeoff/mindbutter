@@ -68,7 +68,8 @@ export async function startServer(config: ServerConfig, deps: ServerDeps): Promi
     },
   });
 
-  app.listen({ hostname: '127.0.0.1', port: config.port });
+  // Elysia sets reusePort by default, which lets a second daemon bind the same port and share the database.
+  app.listen({ hostname: '127.0.0.1', port: config.port, reusePort: false });
 
   logger.info('mindbutter serve listens on 127.0.0.1:{port} with the database {dbPath}', {
     port: config.port,

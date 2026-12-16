@@ -11,7 +11,7 @@
     "directory": "apps/cli"
   },
   "bin": {
-    "mindbutter": "./src/cli.ts"
+    "mindbutter": "./src/main.ts"
   },
   "files": [
     "src",

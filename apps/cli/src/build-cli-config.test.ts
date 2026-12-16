@@ -1,0 +1,18 @@
+import { expect, test } from 'bun:test';
+import { buildCLISnapshot } from '@zgeoff/orpc-cli';
+import committed from '../cli.json' with { type: 'json' };
+import { buildCLIConfig } from './build-cli-config.ts';
+
+test('it matches the committed snapshot, which `bun run render` writes', () => {
+  const config = buildCLIConfig({
+    env: {},
+    readStdin: () => Promise.resolve(''),
+    waitForStopSignal: () => Promise.resolve(),
+    writeLog: () => null,
+  });
+
+  expect(
+    JSON.parse(buildCLISnapshot(config)),
+    'run `bun run render` at the repo root',
+  ).toStrictEqual(committed);
+});

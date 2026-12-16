@@ -1,0 +1,161 @@
+import { expect, test } from 'bun:test';
+import { startTestServer } from '@mindbutter/server/test-utils/start-test-server';
+import { buildRecordJSON } from './test-utils/build-record-json.ts';
+import { runTestCLI } from './test-utils/run-test-cli.ts';
+
+async function setupTest() {
+  const server = await startTestServer();
+
+  return {
+    ...server,
+    session: '6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40',
+    record: buildRecordJSON(),
+    run: (argv: string[], stdin?: string) =>
+      runTestCLI({
+        argv,
+        port: server.port,
+        env: { CLAUDE_CODE_SESSION_ID: '6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40' },
+        ...(stdin === undefined ? {} : { stdin }),
+      }),
+  };
+}
+
+test('it records a decision with the folder and the session filled in', async () => {
+  const ctx = await setupTest();
+  const recorded = await ctx.run(['decisions', 'record', '--input', ctx.record]);
+
+  expect([recorded.exitCode, JSON.parse(recorded.stdout)]).toStrictEqual([
+    0,
+    { kind: 'recorded', decisionID: expect.stringMatching(/^dec_/u), version: 1 },
+  ]);
+});
+
+test('it keeps the session that the input gives over the environment', async () => {
+  const ctx = await setupTest();
+
+  const recorded = await ctx.run([
+    'decisions',
+    'record',
+    '--input',
+    buildRecordJSON({ sessionID: 'other-session' }),
+  ]);
+
+  const decisionID = JSON.parse(recorded.stdout).decisionID;
+
+  const read = await ctx.run(['decisions', 'get', decisionID]);
+
+  expect(JSON.parse(read.stdout).where.sessionID).toBe('other-session');
+});
+
+test('it lists decisions of every session, because list takes no place from the environment', async () => {
+  const ctx = await setupTest();
+
+  await ctx.run([
+    'decisions',
+    'record',
+    '--input',
+    buildRecordJSON({ sessionID: 'other-session' }),
+  ]);
+
+  const listed = await ctx.run(['decisions', 'list']);
+
+  expect(JSON.parse(listed.stdout).decisions).toHaveLength(1);
+});
+
+test('it fills the folder and the session into the index command, which takes no flag', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.run(['decisions', 'index']);
+
+  expect(JSON.parse(result.stdout).text).toContain(`Session ID: ${ctx.session}`);
+});
+
+test('it prints readable text with --human', async () => {
+  const ctx = await setupTest();
+  const recorded = await ctx.run(['decisions', 'record', '--input', ctx.record, '--human']);
+
+  expect(recorded.stdout).toMatch(/^Recorded dec_\w+, version 1\.\n$/u);
+});
+
+test('it exits 1 with the typed error of a refusal', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.run(['decisions', 'get', 'dec_missing']);
+
+  expect([result.exitCode, JSON.parse(result.stderr)]).toStrictEqual([
+    1,
+    {
+      error: {
+        kind: 'refused',
+        code: 'NOT_FOUND',
+        message: expect.any(String),
+        data: { decisionID: 'dec_missing' },
+      },
+    },
+  ]);
+});
+
+test('it tells the caller to start mindbutter serve when the daemon is down', async () => {
+  const ctx = await setupTest();
+
+  await ctx.server.stop();
+
+  const result = await ctx.run(['decisions', 'list']);
+
+  expect([result.exitCode, result.stderr]).toStrictEqual([
+    3,
+    expect.stringContaining('Start it with `mindbutter serve`'),
+  ]);
+});
+
+test('it attaches the transcript place of an MCP write through the post-tool-use hook', async () => {
+  const ctx = await setupTest();
+  const recorded = await ctx.run(['decisions', 'record', '--input', ctx.record]);
+
+  const written = JSON.parse(recorded.stdout);
+  const decisionID = written.decisionID;
+  const version = written.version;
+
+  const hook = await ctx.run(
+    ['hook', 'post-tool-use'],
+    JSON.stringify({
+      tool_name: 'mcp__mindbutter__mindbutter_decisions_record',
+      tool_use_id: 'toolu_01',
+      transcript_path: '/home/ada/.claude/projects/kite/s1.jsonl',
+      tool_response: { structuredContent: { kind: 'recorded', decisionID, version } },
+    }),
+  );
+
+  const read = await ctx.run(['decisions', 'get', decisionID]);
+
+  expect([
+    hook.exitCode,
+    hook.stdout,
+    JSON.parse(read.stdout).versions[0].transcript,
+  ]).toStrictEqual([
+    0,
+    '{}\n',
+    { path: '/home/ada/.claude/projects/kite/s1.jsonl', toolUseID: 'toolu_01' },
+  ]);
+});
+
+test('it ignores a hook call for another tool', async () => {
+  const ctx = await setupTest();
+
+  const hook = await ctx.run(
+    ['hook', 'post-tool-use'],
+    JSON.stringify({
+      tool_name: 'Bash',
+      tool_use_id: 't',
+      transcript_path: '/t',
+      tool_response: {},
+    }),
+  );
+
+  expect([hook.exitCode, hook.stdout]).toStrictEqual([0, '{}\n']);
+});
+
+test('it refuses a hook input that is not JSON', async () => {
+  const ctx = await setupTest();
+  const hook = await ctx.run(['hook', 'post-tool-use'], 'not json');
+
+  expect(hook.exitCode).toBe(2);
+});

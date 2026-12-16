@@ -39,7 +39,7 @@ test.each([
     sessionID: 's1',
     agent: 'claude-code',
     decisionID: 'dec_a',
-    version: 1,
+    latestVersion: 1,
     changes,
     reason: 'A typo.',
   });

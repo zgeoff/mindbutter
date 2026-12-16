@@ -455,7 +455,7 @@
                     "minLength": 1,
                     "description": "A decision's ID, such as dec_7Hq2, as the tools that write and list decisions return it."
                   },
-                  "version": {
+                  "latestVersion": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 9007199254740991,
@@ -568,7 +568,7 @@
                   "sessionID",
                   "agent",
                   "decisionID",
-                  "version",
+                  "latestVersion",
                   "changes",
                   "reason"
                 ]
@@ -687,7 +687,7 @@
                     "minLength": 1,
                     "description": "A decision's ID, such as dec_7Hq2, as the tools that write and list decisions return it."
                   },
-                  "version": {
+                  "latestVersion": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 9007199254740991,
@@ -699,7 +699,7 @@
                     "description": "Why the record is withdrawn, such as \"An agent chose this; the owner never did.\""
                   }
                 },
-                "required": ["cwd", "sessionID", "agent", "decisionID", "version", "reason"]
+                "required": ["cwd", "sessionID", "agent", "decisionID", "latestVersion", "reason"]
               }
             }
           }
