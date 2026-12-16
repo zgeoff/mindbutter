@@ -13,6 +13,10 @@ test('it keeps a chunk that does not start with the title whole', () => {
   );
 });
 
+test('it keeps a chunk whose first word only starts with the title whole', () => {
+  expect(buildVectorSnippet('Seedlings need water', 'Seed')).toBe('Seedlings need water');
+});
+
 test('it gives the title for a chunk of nothing else', () => {
   expect(buildVectorSnippet('Title', 'Title')).toBe('Title');
 });
