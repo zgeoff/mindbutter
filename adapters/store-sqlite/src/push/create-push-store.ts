@@ -1,14 +1,22 @@
 import type { Logger } from '@logtape/logtape';
 import type { DecisionStore } from '@mindbutter/decisions';
 import { buildTriggerIndex, readDecisionTexts } from '@mindbutter/push';
-import type { LoggedCheck, PushStore } from '@mindbutter/push';
+import type {
+  CommitGuard,
+  CommitResult,
+  LoggedCheck,
+  LoggedMatch,
+  PushStore,
+} from '@mindbutter/push';
 import { sql } from 'kysely';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import { readLatestVersions } from '../read-latest-versions.ts';
 import type { StoreTables } from '../types.ts';
+import { buildVersionKey } from './build-version-key.ts';
 import { readChecks } from './read-checks.ts';
 import { readHistory } from './read-history.ts';
+import { readMatchesSinceStart } from './read-matches-since-start.ts';
 import { readPhraseSpan } from './read-phrase-span.ts';
 import { readStems } from './read-stems.ts';
 
@@ -79,14 +87,14 @@ export function createPushStore(
 
       return row?.offset ?? 0;
     },
-    readHistory: (sessionID, nowMs) => readHistory(db, sessionID, nowMs),
-    commitCheck: (check, expectedCursor) => commitCheck(db, logger, check, expectedCursor),
+    readHistory: (sessionID, preparedSinceMs) => readHistory(db, sessionID, preparedSinceMs),
+    commitCheck: (check, guard) => commitCheck(db, logger, check, guard),
     markDelivered: (checkID) => markDelivered(db, logger, checkID),
     markSessionStart: async (sessionID, atMs) => {
-      await db
-        .insertInto('push_session_starts')
-        .values({ session_id: sessionID, at: atMs })
-        .execute();
+      await sql`
+        INSERT INTO push_session_starts (session_id, at, after_check)
+        SELECT ${sessionID}, ${atMs}, COALESCE(MAX(rowid), 0) FROM push_checks
+      `.execute(db);
     },
     readChecks: (query) => readChecks(db, query),
   };
@@ -123,8 +131,8 @@ function commitCheck(
   db: Kysely<StoreTables>,
   logger: Logger,
   check: LoggedCheck,
-  expectedCursor: number,
-) {
+  guard: CommitGuard,
+): Promise<CommitResult> {
   return db.connection().execute(async (connection) => {
     await sql`BEGIN IMMEDIATE`.execute(connection);
 
@@ -136,7 +144,7 @@ function commitCheck(
         .where('transcript_path', '=', check.transcriptPath)
         .executeTakeFirst();
 
-      if ((held?.offset ?? 0) !== expectedCursor) {
+      if ((held?.offset ?? 0) !== guard.expectedCursor) {
         await sql`ROLLBACK`.execute(connection);
 
         logger.info('The push log refused check {checkID}: its cursor moved.', {
@@ -145,6 +153,16 @@ function commitCheck(
 
         return { kind: 'cursor-moved' } as const;
       }
+
+      const sinceStart = await readMatchesSinceStart(connection, check.sessionID);
+
+      const taken = collectTakenKeys(sinceStart, guard.inFlightSinceMs);
+
+      const matches = check.matches.map((match): LoggedMatch =>
+        match.outcome === 'prepared' && taken.has(buildVersionKey(match.decisionID, match.version))
+          ? { ...match, outcome: 'already-pushed' }
+          : match,
+      );
 
       await connection
         .insertInto('push_checks')
@@ -165,12 +183,7 @@ function commitCheck(
         INSERT INTO push_matches (check_id, decision_id, version, phrase, outcome)
         SELECT ${check.checkID}, value ->> '$[0]', value ->> '$[1]', value ->> '$[2]', value ->> '$[3]'
         FROM json_each(${JSON.stringify(
-          check.matches.map((match) => [
-            match.decisionID,
-            match.version,
-            match.phrase,
-            match.outcome,
-          ]),
+          matches.map((match) => [match.decisionID, match.version, match.phrase, match.outcome]),
         )})
       `.execute(connection);
 
@@ -190,10 +203,10 @@ function commitCheck(
 
       logger.info('The push log wrote check {checkID} with {matchCount} matches.', {
         checkID: check.checkID,
-        matchCount: check.matches.length,
+        matchCount: matches.length,
       });
 
-      return { kind: 'committed' } as const;
+      return { kind: 'committed', matches };
     } catch (error) {
       logger.error('The push log rolled back check {checkID}: {error}', {
         checkID: check.checkID,
@@ -205,6 +218,21 @@ function commitCheck(
       throw error;
     }
   });
+}
+
+// The versions a check of the session delivered, or prepared at or after `inFlightSinceMs`.
+function collectTakenKeys(
+  rows: readonly { decision_id: string; version: number; outcome: string; at: number }[],
+  inFlightSinceMs: number,
+): Set<string> {
+  return new Set(
+    rows
+      .filter(
+        (row) =>
+          row.outcome === 'pushed' || (row.outcome === 'prepared' && row.at >= inFlightSinceMs),
+      )
+      .map((row) => buildVersionKey(row.decision_id, row.version)),
+  );
 }
 
 async function markDelivered(db: Kysely<StoreTables>, logger: Logger, checkID: string) {

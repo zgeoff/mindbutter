@@ -54,5 +54,6 @@ export interface StoreTables {
   readonly push_session_starts: {
     readonly session_id: string;
     readonly at: number;
+    readonly after_check: number;
   };
 }

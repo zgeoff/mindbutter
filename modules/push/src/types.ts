@@ -47,19 +47,24 @@ export interface PushedVersion {
 
 export interface PreparedMatch extends PushedVersion {
   readonly phrase: string;
+
+  // When the check that prepared it ran.
+  readonly atMs: number;
 }
 
-// What the log holds about a session, since its last start.
+// What the log holds about a session, since its last start. A check counts as after the start when
+// it committed after the start was marked, whatever their times.
 export interface PushHistory {
   // The versions a hook reported as printed.
   readonly delivered: readonly PushedVersion[];
 
-  // The matches left `prepared` in the last 10 minutes whose version no hook reported as printed,
-  // one for each decision, newest first.
+  // For each decision, the newest match left `prepared` since the time asked for, when no hook
+  // reported its version as printed. Newest first.
   readonly prepared: readonly PreparedMatch[];
 }
 
-export interface LoggedMatch extends PreparedMatch {
+export interface LoggedMatch extends PushedVersion {
+  readonly phrase: string;
   readonly outcome: Outcome;
 }
 
@@ -78,7 +83,20 @@ export interface LoggedCheck {
   readonly matches: readonly LoggedMatch[];
 }
 
-export type CommitResult = { readonly kind: 'committed' } | { readonly kind: 'cursor-moved' };
+// What a commit checks inside its transaction.
+export interface CommitGuard {
+  // The cursor the check read from. The commit writes nothing when the cursor has moved since.
+  readonly expectedCursor: number;
+
+  // A match the check would log `prepared` is logged `already-pushed` when another check of the
+  // session logged the same version `prepared` at or after this time, or a hook reported it printed
+  // since the session's last start. A concurrent check is then already pushing it.
+  readonly inFlightSinceMs: number;
+}
+
+export type CommitResult =
+  | { readonly kind: 'committed'; readonly matches: readonly LoggedMatch[] }
+  | { readonly kind: 'cursor-moved' };
 
 export interface PushListQuery {
   readonly sessionID?: string | undefined;
@@ -111,12 +129,13 @@ export interface PushStore {
   // 0 for a session and transcript with no cursor.
   readonly readCursor: (sessionID: string, transcriptPath: string) => Promise<number>;
 
-  // What the session's log holds since its last start, as of `nowMs`.
-  readonly readHistory: (sessionID: string, nowMs: number) => Promise<PushHistory>;
+  // What the session's log holds since its last start, with the `prepared` matches since
+  // `preparedSinceMs`.
+  readonly readHistory: (sessionID: string, preparedSinceMs: number) => Promise<PushHistory>;
 
-  // Writes the check, its matches and the cursor at `check.to` in one transaction, when the cursor
-  // is still `expectedCursor`. Otherwise it writes nothing.
-  readonly commitCheck: (check: LoggedCheck, expectedCursor: number) => Promise<CommitResult>;
+  // Writes the check, its matches and the cursor at `check.to` in one transaction, and returns the
+  // matches as written, as `guard` says.
+  readonly commitCheck: (check: LoggedCheck, guard: CommitGuard) => Promise<CommitResult>;
 
   // Turns the `prepared` matches of the check into `pushed`. Changes nothing for an unknown check.
   readonly markDelivered: (checkID: string) => Promise<void>;

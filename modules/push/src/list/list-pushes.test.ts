@@ -3,6 +3,7 @@ import { buildFakeDecisionStore } from '@mindbutter/decisions/test-utils/build-f
 import { buildStubWorkspace } from '@mindbutter/decisions/test-utils/build-stub-workspace';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildFakePushStore } from '../test-utils/build-fake-push-store.ts';
+import { buildMockCommitGuard } from '../test-utils/build-mock-commit-guard.ts';
 import { buildMockLoggedCheck } from '../test-utils/build-mock-logged-check.ts';
 import { buildMockLoggedMatch } from '../test-utils/build-mock-logged-match.ts';
 import { buildMockTranscriptRead } from '../test-utils/build-mock-transcript-read.ts';
@@ -44,7 +45,7 @@ test('it adds to each match the excerpt of the text the check read', async () =>
 
   await ctx.store.commitCheck(
     buildMockLoggedCheck({ from: 5, to: 50, matches: [buildMockLoggedMatch()] }),
-    0,
+    buildMockCommitGuard(),
   );
 
   const listed = await listPushes(ctx, {});
@@ -64,7 +65,7 @@ test('it reads the owner message after the range on a prompt check', async () =>
 
   await ctx.store.commitCheck(
     buildMockLoggedCheck({ moment: 'prompt', matches: [buildMockLoggedMatch()] }),
-    0,
+    buildMockCommitGuard(),
   );
 
   const listed = await listPushes(ctx, {});
@@ -80,7 +81,7 @@ test('it reads the owner message in the range when the transcript took it before
 
   await ctx.store.commitCheck(
     buildMockLoggedCheck({ moment: 'prompt', matches: [buildMockLoggedMatch()] }),
-    0,
+    buildMockCommitGuard(),
   );
 
   const listed = await listPushes(ctx, {});
@@ -91,7 +92,10 @@ test('it reads the owner message in the range when the transcript took it before
 test('it gives a null excerpt when the transcript is gone', async () => {
   const ctx = setupTest();
 
-  await ctx.store.commitCheck(buildMockLoggedCheck({ matches: [buildMockLoggedMatch()] }), 0);
+  await ctx.store.commitCheck(
+    buildMockLoggedCheck({ matches: [buildMockLoggedMatch()] }),
+    buildMockCommitGuard(),
+  );
 
   const listed = await listPushes(ctx, {});
 
@@ -101,7 +105,7 @@ test('it gives a null excerpt when the transcript is gone', async () => {
 test('it reads no transcript for a check with no match', async () => {
   const ctx = setupTest();
 
-  await ctx.store.commitCheck(buildMockLoggedCheck(), 0);
+  await ctx.store.commitCheck(buildMockLoggedCheck(), buildMockCommitGuard());
 
   const listed = await listPushes(ctx, {});
 
@@ -111,7 +115,10 @@ test('it reads no transcript for a check with no match', async () => {
 test('it shows the time as ISO 8601 and the source range', async () => {
   const ctx = setupTest();
 
-  await ctx.store.commitCheck(buildMockLoggedCheck({ atMs: 1_780_000_000_000, from: 3, to: 9 }), 0);
+  await ctx.store.commitCheck(
+    buildMockLoggedCheck({ atMs: 1_780_000_000_000, from: 3, to: 9 }),
+    buildMockCommitGuard(),
+  );
 
   const listed = await listPushes(ctx, {});
 
@@ -132,7 +139,7 @@ test('it lists 50 checks at most when the input gives no limit, and filters by t
   for (let index = 0; index < 52; index += 1) {
     await ctx.store.commitCheck(
       buildMockLoggedCheck({ checkID: `chk_${index}`, atMs: index, from: index, to: index + 1 }),
-      index,
+      buildMockCommitGuard({ expectedCursor: index }),
     );
   }
 

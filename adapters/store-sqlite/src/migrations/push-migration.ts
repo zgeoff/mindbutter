@@ -37,9 +37,12 @@ const statements = [
     PRIMARY KEY (session_id, transcript_path)
   ) STRICT`,
 
+  // A start comes after every check up to the rowid `after_check`, the last check row when it was
+  // marked. The rowids of push_checks only grow, as no check row is ever deleted.
   sql`CREATE TABLE push_session_starts (
     session_id text NOT NULL,
-    at integer NOT NULL
+    at integer NOT NULL,
+    after_check integer NOT NULL CHECK (after_check >= 0)
   ) STRICT`,
 
   sql`CREATE INDEX push_session_starts_by_session ON push_session_starts (session_id, at)`,

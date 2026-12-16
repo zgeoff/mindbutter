@@ -145,7 +145,7 @@ test('it pushes again a prepared match that matched nothing this time, with its 
     [buildMockTriggerMatch({ wordCounts: new Map([['changelog entry', 2]]), phrases: [] })],
     {
       delivered: [],
-      prepared: [{ decisionID: 'dec_mock0001', version: 1, phrase: 'changelog entry' }],
+      prepared: [{ decisionID: 'dec_mock0001', version: 1, phrase: 'changelog entry', atMs: 0 }],
     },
   );
 
@@ -174,7 +174,7 @@ test('it drops a prepared match whose corrected version no longer lists its phra
     ],
     {
       delivered: [],
-      prepared: [{ decisionID: 'dec_mock0001', version: 1, phrase: 'changelog entry' }],
+      prepared: [{ decisionID: 'dec_mock0001', version: 1, phrase: 'changelog entry', atMs: 0 }],
     },
   );
 

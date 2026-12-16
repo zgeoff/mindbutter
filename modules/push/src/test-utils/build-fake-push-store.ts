@@ -1,7 +1,14 @@
 import type { DecisionStore } from '@mindbutter/decisions';
 import { buildTriggerIndex } from '../match/build-trigger-index.ts';
 import { readDecisionTexts } from '../match/read-decision-texts.ts';
-import type { LoggedCheck, PushHistory, PushListQuery, PushStore } from '../types.ts';
+import type {
+  LoggedCheck,
+  PreparedMatch,
+  PushHistory,
+  PushListQuery,
+  PushStore,
+  PushedVersion,
+} from '../types.ts';
 import { buildLowercaseTokenizer } from './build-lowercase-tokenizer.ts';
 import { findLowercaseSpan } from './find-lowercase-span.ts';
 
@@ -11,7 +18,9 @@ export function buildFakePushStore(decisions: Pick<DecisionStore, 'readSnapshot'
   const checks: LoggedCheck[] = [];
 
   const cursors = new Map<string, number>();
-  const starts = new Map<string, number[]>();
+
+  // For each session, how many checks the log held when it last started.
+  const starts = new Map<string, number>();
 
   const triggers = buildTriggerIndex(buildLowercaseTokenizer());
 
@@ -39,23 +48,33 @@ export function buildFakePushStore(decisions: Pick<DecisionStore, 'readSnapshot'
     readPhraseSpan: (texts, phrase) => Promise.resolve(findLowercaseSpan(texts, phrase)),
     readCursor: (sessionID, transcriptPath) =>
       Promise.resolve(cursors.get(buildCursorKey(sessionID, transcriptPath)) ?? 0),
-    readHistory: (sessionID, nowMs) => {
-      const sessionChecks = checks.filter((check) => check.sessionID === sessionID);
-      const lastStartMs = Math.max(-1, ...(starts.get(sessionID) ?? []));
-
-      return Promise.resolve(collectHistory(sessionChecks, lastStartMs, nowMs));
-    },
-    commitCheck: (check, expectedCursor) => {
+    readHistory: (sessionID, preparedSinceMs) =>
+      Promise.resolve(
+        collectHistory(collectSinceStart(checks, starts, sessionID), preparedSinceMs),
+      ),
+    commitCheck: (check, guard) => {
       const key = buildCursorKey(check.sessionID, check.transcriptPath);
 
-      if ((cursors.get(key) ?? 0) !== expectedCursor) {
+      if ((cursors.get(key) ?? 0) !== guard.expectedCursor) {
         return Promise.resolve({ kind: 'cursor-moved' });
       }
 
-      checks.push(structuredClone(check));
+      const sinceStart = collectSinceStart(checks, starts, check.sessionID);
+      const taken = collectTakenKeys(sinceStart, guard.inFlightSinceMs);
+
+      const written: LoggedCheck = {
+        ...structuredClone(check),
+        matches: check.matches.map((match) =>
+          match.outcome === 'prepared' && taken.has(buildVersionKey(match))
+            ? { ...match, outcome: 'already-pushed' }
+            : match,
+        ),
+      };
+
+      checks.push(written);
       cursors.set(key, check.to);
 
-      return Promise.resolve({ kind: 'committed' });
+      return Promise.resolve({ kind: 'committed', matches: structuredClone(written.matches) });
     },
     markDelivered: (checkID) => {
       const index = checks.findIndex((check) => check.checkID === checkID);
@@ -67,8 +86,8 @@ export function buildFakePushStore(decisions: Pick<DecisionStore, 'readSnapshot'
 
       return Promise.resolve();
     },
-    markSessionStart: (sessionID, atMs) => {
-      starts.set(sessionID, [...(starts.get(sessionID) ?? []), atMs]);
+    markSessionStart: (sessionID) => {
+      starts.set(sessionID, checks.length);
 
       return Promise.resolve();
     },
@@ -80,46 +99,70 @@ function buildCursorKey(sessionID: string, transcriptPath: string): string {
   return JSON.stringify([sessionID, transcriptPath]);
 }
 
-// A match left `prepared` counts toward a re-push for this long.
-const PREPARED_WINDOW_MS = 10 * 60 * 1000;
-
-function collectHistory(
-  sessionChecks: readonly LoggedCheck[],
-  lastStartMs: number,
-  nowMs: number,
-): PushHistory {
-  const since = sessionChecks.filter((check) => check.atMs >= lastStartMs);
-  const matches = since.flatMap((check) => check.matches);
-
-  const delivered = matches
+function collectHistory(sinceStart: readonly LoggedCheck[], preparedSinceMs: number): PushHistory {
+  const delivered = sinceStart
+    .flatMap((check) => check.matches)
     .filter((match) => match.outcome === 'pushed')
     .map((match) => ({ decisionID: match.decisionID, version: match.version }));
 
-  const deliveredKeys = new Set(delivered.map((entry) => `${entry.decisionID}@${entry.version}`));
+  const deliveredKeys = new Set(delivered.map((entry) => buildVersionKey(entry)));
 
-  const fresh = since
-    .filter((check) => check.atMs >= nowMs - PREPARED_WINDOW_MS)
-    .toSorted((left, right) => right.atMs - left.atMs);
+  const newestFirst = sinceStart
+    .map((check, order) => ({ check, order }))
+    .filter((entry) => entry.check.atMs >= preparedSinceMs)
+    .toSorted((left, right) => right.check.atMs - left.check.atMs || right.order - left.order);
 
-  const prepared = new Map<string, PushHistory['prepared'][number]>();
+  const prepared = new Map<string, PreparedMatch>();
 
-  for (const match of fresh.flatMap((check) => check.matches)) {
-    const key = `${match.decisionID}@${match.version}`;
-
-    if (
-      match.outcome === 'prepared' &&
-      !deliveredKeys.has(key) &&
-      !prepared.has(match.decisionID)
-    ) {
-      prepared.set(match.decisionID, {
-        decisionID: match.decisionID,
-        version: match.version,
-        phrase: match.phrase,
-      });
+  for (const entry of newestFirst) {
+    for (const match of entry.check.matches) {
+      if (
+        match.outcome === 'prepared' &&
+        !deliveredKeys.has(buildVersionKey(match)) &&
+        !prepared.has(match.decisionID)
+      ) {
+        prepared.set(match.decisionID, {
+          decisionID: match.decisionID,
+          version: match.version,
+          phrase: match.phrase,
+          atMs: entry.check.atMs,
+        });
+      }
     }
   }
 
   return { delivered, prepared: [...prepared.values()] };
+}
+
+function buildVersionKey(entry: PushedVersion): string {
+  return `${entry.decisionID}@${entry.version}`;
+}
+
+// The session's checks committed after its last start.
+function collectSinceStart(
+  checks: readonly LoggedCheck[],
+  starts: ReadonlyMap<string, number>,
+  sessionID: string,
+): LoggedCheck[] {
+  return checks.slice(starts.get(sessionID) ?? 0).filter((check) => check.sessionID === sessionID);
+}
+
+// The versions that are delivered, or prepared at or after `inFlightSinceMs`.
+function collectTakenKeys(
+  sinceStart: readonly LoggedCheck[],
+  inFlightSinceMs: number,
+): Set<string> {
+  return new Set(
+    sinceStart.flatMap((check) =>
+      check.matches
+        .filter(
+          (match) =>
+            match.outcome === 'pushed' ||
+            (match.outcome === 'prepared' && check.atMs >= inFlightSinceMs),
+        )
+        .map((match) => buildVersionKey(match)),
+    ),
+  );
 }
 
 function markPushed(match: LoggedCheck['matches'][number]): LoggedCheck['matches'][number] {

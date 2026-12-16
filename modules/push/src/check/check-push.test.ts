@@ -7,6 +7,7 @@ import { buildMockCorrectInput } from '@mindbutter/decisions/test-utils/build-mo
 import { buildStubWorkspace } from '@mindbutter/decisions/test-utils/build-stub-workspace';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildFakePushStore } from '../test-utils/build-fake-push-store.ts';
+import { buildMockCommitGuard } from '../test-utils/build-mock-commit-guard.ts';
 import { buildMockLoggedCheck } from '../test-utils/build-mock-logged-check.ts';
 import { buildMockLoggedMatch } from '../test-utils/build-mock-logged-match.ts';
 import { buildMockTranscriptRead } from '../test-utils/build-mock-transcript-read.ts';
@@ -375,7 +376,7 @@ test('it leaves the matches that a rival check prepared when its own cursor move
           to: 10,
           matches: [buildMockLoggedMatch({ outcome: 'prepared', phrase: 'release notes' })],
         }),
-        0,
+        buildMockCommitGuard(),
       );
 
       ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead([], { from: 10, to: 20 });
@@ -389,7 +390,7 @@ test('it leaves the matches that a rival check prepared when its own cursor move
   expect(result.pushed).toStrictEqual([]);
 });
 
-test('it pushes a prepared match again at the next check that did not lose its cursor', async () => {
+test('it pushes a prepared match again at a next check more than a second later', async () => {
   const ctx = setupTest();
 
   ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
@@ -400,7 +401,55 @@ test('it pushes a prepared match again at the next check that did not lose its c
 
   ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead([], { from: 10, to: 20 });
 
+  ctx.clock.advance(1001);
+
   const second = await checkPush(ctx, ctx.input);
 
   expect(second.pushed).toStrictEqual(['dec_1']);
+});
+
+test('it does not push again, with no new text, a match another check prepared within the last second', async () => {
+  const ctx = setupTest();
+
+  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+
+  await ctx.seed.decision({ triggers: ['release notes'] });
+
+  const first = await checkPush(ctx, ctx.input);
+
+  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead([], { from: 10, to: 10 });
+
+  ctx.clock.advance(900);
+
+  const second = await checkPush(ctx, ctx.input);
+
+  expect([first.pushed, second.pushed]).toStrictEqual([['dec_1'], []]);
+});
+
+test('it does not push a match that a check of a subagent transcript of the session prepared within the last second', async () => {
+  const ctx = setupTest();
+
+  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+
+  ctx.reads['/home/ada/.claude/projects/kite/s1/agent-1.jsonl'] = buildMockTranscriptRead(
+    ['the release notes'],
+    { to: 10 },
+  );
+
+  await ctx.seed.decision({ triggers: ['release notes'] });
+
+  const main = await checkPush(ctx, ctx.input);
+
+  const subagent = await checkPush(ctx, {
+    ...ctx.input,
+    transcriptPath: '/home/ada/.claude/projects/kite/s1/agent-1.jsonl',
+  });
+
+  const logged = await ctx.store.readChecks({ limit: 10 });
+
+  expect([main.pushed, subagent, logged.map((check) => check.matches[0]?.outcome)]).toStrictEqual([
+    ['dec_1'],
+    { checkID: 'chk_2', context: null, pushed: [] },
+    ['already-pushed', 'prepared'],
+  ]);
 });

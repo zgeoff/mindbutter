@@ -8,6 +8,13 @@ import { readWhere } from './read-where.ts';
 // A check whose cursor moved under it reads again from the new cursor, this many times at most.
 const MAX_ATTEMPTS = 3;
 
+// A match left `prepared` goes out again at a later check for this long.
+const PREPARED_WINDOW_MS = 10 * 60 * 1000;
+
+// A hook prints a push within a second of its start, so a match prepared this recently may still be
+// on its way, and no other check pushes it.
+const IN_FLIGHT_MS = 1000;
+
 // Matches the new text against the trigger phrases of the decisions that hold where the caller runs,
 // logs the check, and moves the session's cursor. The prompt moment adds the owner's message to the
 // agent's text since the cursor. The text to push is null when the session already got every match.
@@ -21,11 +28,15 @@ export async function checkPush(deps: PushDeps, input: CheckInput): Promise<Chec
 
     const cursor = await deps.store.readCursor(input.sessionID, input.transcriptPath);
     const read = await deps.transcript.readAgentText(input.transcriptPath, cursor);
-    const stored = await deps.store.readHistory(input.sessionID, atMs);
+    const stored = await deps.store.readHistory(input.sessionID, atMs - PREPARED_WINDOW_MS);
 
-    // A check that retries lost the cursor to a check that is still delivering its matches, so it
-    // leaves the matches that check prepared to the next one.
-    const history = attempt === 0 ? stored : { ...stored, prepared: [] };
+    // A match prepared in the last second may still be on its way to the agent, so only an older
+    // one goes out again.
+    const history = {
+      ...stored,
+      prepared: stored.prepared.filter((entry) => entry.atMs <= atMs - IN_FLIGHT_MS),
+    };
+
     const agentTexts = read.kind === 'read' ? read.texts : [];
 
     const texts =
@@ -68,14 +79,17 @@ export async function checkPush(deps: PushDeps, input: CheckInput): Promise<Chec
       })),
     };
 
-    const committed = await deps.store.commitCheck(check, cursor);
+    const committed = await deps.store.commitCheck(check, {
+      expectedCursor: cursor,
+      inFlightSinceMs: atMs - IN_FLIGHT_MS,
+    });
 
     if (committed.kind === 'committed') {
-      const pushed = plan.flatMap((entry) => {
-        const text = pushedTexts.get(entry.match.decisionID);
+      const pushed = committed.matches.flatMap((match) => {
+        const text = pushedTexts.get(match.decisionID);
 
-        return entry.outcome === 'prepared' && text !== undefined
-          ? [{ text, phrase: entry.phrase }]
+        return match.outcome === 'prepared' && text !== undefined
+          ? [{ text, phrase: match.phrase }]
           : [];
       });
 

@@ -5,6 +5,7 @@ import { buildCountingIDSource } from '@mindbutter/decisions/test-utils/build-co
 import { buildDecisionSeeder } from '@mindbutter/decisions/test-utils/build-decision-seeder';
 import { buildMockWhere } from '@mindbutter/decisions/test-utils/build-mock-where';
 import { buildStubWorkspace } from '@mindbutter/decisions/test-utils/build-stub-workspace';
+import { buildMockCommitGuard } from '@mindbutter/push/test-utils/build-mock-commit-guard';
 import { buildMockLoggedCheck } from '@mindbutter/push/test-utils/build-mock-logged-check';
 import { resolvePushStoreContract } from '@mindbutter/push/test-utils/resolve-push-store-contract';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -96,7 +97,10 @@ test('it keeps two calls that overlap apart', async () => {
 test('it keeps the cursor and the log after the database is opened again', async () => {
   const ctx = await setupTest();
 
-  await ctx.pushStore.commitCheck(buildMockLoggedCheck({ sessionID: 's1', to: 300 }), 0);
+  await ctx.pushStore.commitCheck(
+    buildMockLoggedCheck({ sessionID: 's1', to: 300 }),
+    buildMockCommitGuard(),
+  );
 
   const reopened = await createSQLiteStore(ctx.path, getLogger(['mindbutter', 'store']));
 

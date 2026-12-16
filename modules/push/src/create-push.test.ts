@@ -4,6 +4,7 @@ import { buildStubWorkspace } from '@mindbutter/decisions/test-utils/build-stub-
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createPush } from './create-push.ts';
 import { buildFakePushStore } from './test-utils/build-fake-push-store.ts';
+import { buildMockCommitGuard } from './test-utils/build-mock-commit-guard.ts';
 import { buildMockLoggedCheck } from './test-utils/build-mock-logged-check.ts';
 import { buildStubTranscript } from './test-utils/build-stub-transcript.ts';
 
@@ -29,7 +30,7 @@ test('it settles the matches of a check as pushed once the hook reports it deliv
     buildMockLoggedCheck({
       matches: [{ decisionID: 'dec_1', version: 1, phrase: 'release notes', outcome: 'prepared' }],
     }),
-    0,
+    buildMockCommitGuard(),
   );
 
   await ctx.push.delivered('chk_mock0001');
@@ -47,7 +48,7 @@ test('it starts the count of delivered decisions again at the time of the call',
       atMs: ctx.clock.now() - 1000,
       matches: [{ decisionID: 'dec_1', version: 1, phrase: 'release notes', outcome: 'prepared' }],
     }),
-    0,
+    buildMockCommitGuard(),
   );
 
   await ctx.push.delivered('chk_mock0001');
@@ -64,7 +65,7 @@ test('it starts the count of delivered decisions again at the time of the call',
 test('it lists the log through the store', async () => {
   const ctx = setupTest();
 
-  await ctx.store.commitCheck(buildMockLoggedCheck(), 0);
+  await ctx.store.commitCheck(buildMockLoggedCheck(), buildMockCommitGuard());
 
   const listed = await ctx.push.list({});
 
