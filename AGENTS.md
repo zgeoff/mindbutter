@@ -36,11 +36,18 @@ When you write or edit a skill of this repo's own, such as a project skill:
 
 ## Repo structure
 
-mindbutter is one Bun workspace.
+mindbutter is one Bun workspace. The folders follow the five-folder layout of the architecture skill, and the allowed imports between packages are in `turbo.json`; run `bun run boundaries` to check them. The empty folders fill as the later parts of [the first build](docs/design/first-build/README.md) land.
 
 ```text
-packages/        the @mindbutter/* workspace packages
+apps/            the clients that a person or an agent runs
   cli/           the mindbutter command line
+services/        the deployed servers and daemons
+modules/         the rules of one domain area each, with no I/O
+  decisions/     writing and reading the owner's decisions
+adapters/        one outside system each
+  store-sqlite/  the decisions store in one SQLite file
+  workspace-git/ the repo and branch of a folder, read with git
+libs/            code that belongs to no domain
 docs/            the documentation
   decisions/     the numbered decision records
 scripts/         the repo tooling

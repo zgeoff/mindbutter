@@ -53,16 +53,42 @@ export function resolveDecisionStoreContract(): ContractCase[] {
       'reads versions oldest first',
       async (store) => {
         await store.transact((tx) =>
-          tx.appendVersion(buildMockStoredVersion({ version: 2 }), 'h2'),
+          tx.appendVersion(buildMockStoredVersion({ version: 1 }), 'h1'),
         );
 
         await store.transact((tx) =>
-          tx.appendVersion(buildMockStoredVersion({ version: 1 }), 'h1'),
+          tx.appendVersion(buildMockStoredVersion({ version: 2 }), 'h2'),
         );
 
         const versions = await store.readDecision('dec_mock0001');
 
         expect(versions.map((version) => version.version)).toStrictEqual([1, 2]);
+      },
+    ],
+    [
+      'refuses a version that leaves a gap',
+      async (store) => {
+        await store.transact((tx) => tx.appendVersion(buildMockStoredVersion(), 'hash-1'));
+
+        const third = store.transact((tx) =>
+          tx.appendVersion(buildMockStoredVersion({ version: 3 }), 'hash-3'),
+        );
+
+        await third.catch(() => null);
+
+        expect(third).rejects.toThrow();
+      },
+    ],
+    [
+      'refuses a first version above 1',
+      async (store) => {
+        const second = store.transact((tx) =>
+          tx.appendVersion(buildMockStoredVersion({ version: 2 }), 'hash-2'),
+        );
+
+        await second.catch(() => null);
+
+        expect(second).rejects.toThrow();
       },
     ],
     [

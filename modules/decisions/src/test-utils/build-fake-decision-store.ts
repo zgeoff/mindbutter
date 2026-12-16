@@ -127,12 +127,10 @@ function appendStaged(staged: FakeState, version: StoredVersion, requestHash: st
     throw new Error('the store already holds a write with this request hash');
   }
 
-  const taken = staged.versions.some(
-    (held) => held.decisionID === version.decisionID && held.version === version.version,
-  );
+  const held = staged.versions.filter((entry) => entry.decisionID === version.decisionID);
 
-  if (taken) {
-    throw new Error('the store already holds this version');
+  if (version.version !== held.length + 1) {
+    throw new Error('versions start at 1 and have no gaps');
   }
 
   staged.versions.push({ ...structuredClone(version), transcript: null });

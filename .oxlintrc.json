@@ -2,5 +2,95 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "extends": ["./node_modules/@zgeoff/oxlint-config/oxlintrc.json"],
   "env": { "node": true, "es2024": true },
-  "ignorePatterns": [".agents/**", ".claude/**", ".worktrees/**"]
+  "ignorePatterns": [".agents/**", ".claude/**", ".worktrees/**"],
+  "rules": {
+    // the layout rules in AGENTS.md: only an adapter calls an outside system, each outside client
+    // lives in the one package that wraps it, and production code imports no test helper
+    "zgeoff/import-zones": [
+      "error",
+      {
+        "workspaces": ["apps/*", "services/*", "modules/*", "adapters/*", "libs/*"],
+        "zones": {
+          "packages": ["apps/**", "services/**", "modules/**", "adapters/**", "libs/**"],
+          "adapters": ["adapters/**"],
+          "domain": ["modules/**", "libs/**"],
+          "store-sqlite": ["adapters/store-sqlite/**"],
+          "workspace-git": ["adapters/workspace-git/**"],
+          "test-utils": ["**/src/test-utils/**"]
+        },
+        "edges": [
+          {
+            "name": "test-utils",
+            "from": ["packages"],
+            "ignore": ["**/*.test.ts", "**/src/test-utils/**", "**/e2e/**"],
+            "to": ["test-utils"],
+            "reason": "production code imports no test helper; only a test file or another helper does"
+          }
+        ],
+        "modules": [
+          {
+            "name": "sqlite",
+            "modules": ["bun:sqlite", "kysely", "kysely/migration", "@zgeoff/kysely-bun-sqlite"],
+            "allow": ["store-sqlite"],
+            "reason": "only adapters/store-sqlite opens the database; take it through the DecisionStore port"
+          },
+          {
+            "name": "git",
+            "modules": ["node:child_process"],
+            "allow": ["workspace-git"],
+            "reason": "only adapters/workspace-git runs git; take it through the Workspace port"
+          },
+          {
+            "name": "domain-io",
+            "modules": [
+              "node:fs",
+              "node:fs/promises",
+              "node:net",
+              "node:http",
+              "node:https",
+              "node:http2",
+              "node:tls",
+              "node:dgram",
+              "node:worker_threads"
+            ],
+            "from": ["domain"],
+            "allow": [],
+            "reason": "a module or a lib does no I/O; take an adapter through a port"
+          }
+        ],
+        "globals": [
+          {
+            "name": "network",
+            "globals": ["fetch"],
+            "from": ["packages"],
+            "allow": ["adapters"],
+            "reason": "only an adapter calls an outside system"
+          }
+        ],
+        "unresolved": [
+          {
+            "name": "unresolved",
+            "from": ["packages"],
+            "reason": "a package imports another only through the entries its exports list"
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    // a module or a lib takes settings and runs nothing, so a test or a replay sets them
+    {
+      "files": ["modules/**", "libs/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          { "name": "process", "message": "Take settings as arguments." },
+          {
+            "name": "Bun",
+            "message": "A module or a lib does no I/O; take an adapter through a port."
+          }
+        ]
+      }
+    }
+  ]
 }

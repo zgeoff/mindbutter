@@ -31,7 +31,8 @@ bun apps/cli/src/cli.ts --help
 
 ## Layout
 
-- `packages/` holds the `@mindbutter/*` workspace packages.
+- `apps/`, `services/`, `modules/`, `adapters/` and `libs/` hold the `@mindbutter/*` workspace
+  packages, as [AGENTS.md](./AGENTS.md) lays out.
 - `scripts/` holds the repo tooling.
 - `docs/` holds the documentation.
 

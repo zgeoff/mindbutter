@@ -34,9 +34,7 @@
       "dependencies": {
         "@mindbutter/decisions": "workspace:*",
         "@zgeoff/kysely-bun-sqlite": "catalog:",
-        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
-        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
@@ -49,7 +47,6 @@
       "version": "0.0.1",
       "dependencies": {
         "@mindbutter/decisions": "workspace:*",
-        "@zgeoff/std": "catalog:",
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
