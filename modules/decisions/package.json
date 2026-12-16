@@ -1,0 +1,28 @@
+{
+  "name": "@mindbutter/decisions",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The rules for writing and reading the owner's decisions, and the ports they run on",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/mindbutter.git",
+    "directory": "modules/decisions"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils/*": "./src/test-utils/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast"
+  },
+  "dependencies": {
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

@@ -19,7 +19,7 @@ agents. It has a placeholder CLI and no product code yet.
 
 ```sh
 bun install
-bun packages/cli/src/cli.ts --help
+bun apps/cli/src/cli.ts --help
 ```
 
 ## Checks
