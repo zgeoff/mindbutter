@@ -15,6 +15,15 @@ test.each([
   expect(parseRemoteURL(remote)).toBe(repo);
 });
 
-test.each(['', '/home/ada/src/kite', 'kite'])('it returns null for %p', (remote) => {
+test.each([
+  '',
+  '/home/ada/src/kite',
+  'kite',
+  'https://github.com/acme/kite\nevil',
+  'https://github.com/acme/kite\n',
+  'https://github.com/acme\t/kite',
+  'git@github.com:acme/\u0000kite.git',
+  'https://github.com/acme/ki\u007Fte',
+])('it returns null for %p', (remote) => {
   expect(parseRemoteURL(remote)).toBeNull();
 });
