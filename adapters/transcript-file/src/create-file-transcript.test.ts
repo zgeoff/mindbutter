@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { appendFileSync, writeFileSync } from 'node:fs';
+import { appendFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { resolveTranscriptContract } from '@mindbutter/push/test-utils/resolve-transcript-contract';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createFileTranscript } from './create-file-transcript.ts';
 import { buildAssistantLine } from './test-utils/build-assistant-line.ts';
@@ -11,6 +13,29 @@ function setupTest() {
 
   return { path: join(folder.path, 'session.jsonl'), transcript: createFileTranscript() };
 }
+
+test.each(resolveTranscriptContract())('#createFileTranscript %s', async (_title, check) => {
+  const ctx = setupTest();
+
+  const append = async (line: string) => {
+    const from = await stat(ctx.path).then(
+      (info) => info.size,
+      () => 0,
+    );
+
+    await appendFile(ctx.path, line);
+
+    return { from, to: from + Buffer.byteLength(line) };
+  };
+
+  await check({
+    transcript: ctx.transcript,
+    path: ctx.path,
+    appendAgentText: (text) => append(buildAssistantLine(text)),
+    appendOwnerMessage: (text) => append(buildOwnerLine(text)),
+    removeFile: () => rm(ctx.path),
+  });
+});
 
 test('it reads the text of every line from the offset, and the offset it ended on', async () => {
   const ctx = setupTest();
