@@ -39,7 +39,7 @@ interface DecisionStore {
   readLatest(): Promise<LatestVersion[]>; // the highest-numbered version of every decision
   attachSource(decisionID: DecisionID, version: number, transcript: { path: string; toolUseID: string }): Promise<void>;
   // Every match among `decisionIDs`, best first, with no limit: the module filters and cuts.
-  searchKeywords(query: string, decisionIDs: DecisionID[]): Promise<{ decisionID: DecisionID; snippet: string }[]>;
+  readKeywordMatches(query: string, decisionIDs: DecisionID[]): Promise<{ decisionID: DecisionID; snippet: string }[]>;
   readTexts(decisionIDs: DecisionID[]): Promise<{ decisionID: DecisionID; version: number; text: string }[]>; // latest versions
   readVectors(): Promise<{ decisionID: DecisionID; version: number; vectors: Int8Array[] }[]>; // one per chunk
   // Replaces the decision's vectors when `version` is its latest version; otherwise changes nothing.

@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { configureSync, getLogger, resetSync } from '@logtape/logtape';
 import type { contract } from '@mindbutter/contract';
 import { buildMockStoredVersion } from '@mindbutter/decisions/test-utils/build-mock-stored-version';
+import { resolveModelDir } from '@mindbutter/encoder-onnx';
+import { probeModelPresent } from '@mindbutter/encoder-onnx/test-utils/probe-model-present';
 import { createSQLiteStore } from '@mindbutter/store-sqlite';
 import { buildAssistantLine } from '@mindbutter/transcript-file/test-utils/build-assistant-line';
 import { ORPCError, createORPCClient } from '@orpc/client';
@@ -339,7 +341,7 @@ test('it closes the database when the port is taken', async () => {
   const dbPath = join(folder.path, 'data', 'taken.db');
 
   const refused = await startServer(
-    { port: ctx.port, dbPath },
+    { port: ctx.port, dbPath, modelDir: null },
     { logger: getLogger(['mindbutter']) },
   ).catch((error: unknown) => error);
 
@@ -385,7 +387,7 @@ test('it searches the recorded decisions by a word of their decision text', asyn
         version: 1,
         recordedAt: expect.any(String),
         holdsHere: true,
-        snippet: 'Color choice',
+        snippet: 'Use teal in the footer',
       },
     ],
   });
@@ -479,7 +481,7 @@ test('it keeps logging to the sinks its caller set after a second start fails', 
   const folder = createTempDir('mindbutter-test-second');
 
   await startServer(
-    { port: ctx.port, dbPath: join(folder.path, 'second.db') },
+    { port: ctx.port, dbPath: join(folder.path, 'second.db'), modelDir: null },
     { logger: getLogger(['mindbutter']) },
   ).catch((error: unknown) => error);
 
@@ -566,3 +568,77 @@ test('it lists the push log over RPC and over MCP, with the excerpt of the match
 
   expect(mcp).toMatchObject({ structuredContent: { checks: [{ checkID: checked.checkID }] } });
 });
+
+const isModelMissing = !(await probeModelPresent(process.env));
+
+test('it starts with no encoder, logs why, and searches by keywords when the model files are missing', async () => {
+  const messages: string[] = [];
+
+  configureSync({
+    reset: true,
+    sinks: {
+      records: (record) => {
+        messages.push(record.message.join(''));
+      },
+    },
+    loggers: [
+      { category: 'mindbutter', sinks: ['records'], lowestLevel: 'info' },
+      { category: ['logtape', 'meta'], sinks: [] },
+    ],
+  });
+
+  onTestFinished(() => {
+    resetSync();
+  });
+
+  const emptyModelDir = createTempDir('mindbutter-test-model');
+
+  const started = await startTestServer(emptyModelDir.path);
+
+  const client = started.client;
+  const input = buildMockRecordInput();
+
+  await client.decisions.record(input);
+
+  const found = await client.decisions.search({
+    cwd: input.cwd,
+    sessionID: input.sessionID,
+    query: 'release',
+  });
+
+  expect([found.searchMode, found.hits.length, messages.join('\n')]).toStrictEqual([
+    'keyword',
+    1,
+    expect.stringContaining('The encoder did not start, so search ranks by keywords only'),
+  ]);
+});
+
+test.skipIf(isModelMissing)(
+  'it finds a decision by a query in different words when the model is loaded',
+  async () => {
+    const started = await startTestServer(resolveModelDir(process.env));
+
+    const client = started.client;
+
+    const input = buildMockRecordInput({
+      title: 'Announce each release in the changelog',
+      decision: 'Every release gets a changelog entry that lists what changed for users.',
+      why: 'Users read the changelog to decide whether to upgrade.',
+      rejected: [],
+      triggers: [],
+    });
+
+    await client.decisions.record(input);
+
+    const found = await client.decisions.search({
+      cwd: input.cwd,
+      sessionID: input.sessionID,
+      query: 'what should we tell people about a new version',
+    });
+
+    expect([found.searchMode, found.hits.map((hit) => hit.title)]).toStrictEqual([
+      'hybrid',
+      [input.title],
+    ]);
+  },
+);

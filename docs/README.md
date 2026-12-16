@@ -9,6 +9,11 @@
   </p>
 </div>
 
+## Guides
+
+- [Install the hooks and the MCP server](./guides/install.md): the settings lines for Claude Code
+  and Codex.
+
 ## Design
 
 - [First build](./design/first-build/README.md): the local CLI, MCP server, hook and store, before

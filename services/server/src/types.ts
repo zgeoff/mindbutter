@@ -6,6 +6,10 @@ export interface ServerConfig {
 
   // The path of the database file, which the daemon creates and migrates when it starts.
   readonly dbPath: string;
+
+  // The folder of the model files, which the daemon loads at start for search by meaning. Null
+  // names no folder, and search ranks by keywords.
+  readonly modelDir: string | null;
 }
 
 export interface ServerDeps {

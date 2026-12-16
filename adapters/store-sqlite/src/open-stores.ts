@@ -15,6 +15,11 @@ import { readLatestVersions } from './read-latest-versions.ts';
 import { buildVersionRow } from './rows/build-version-row.ts';
 import { parseChange } from './rows/parse-change.ts';
 import { parseVersionRow } from './rows/parse-version-row.ts';
+import { readDecisionTexts } from './search/read-decision-texts.ts';
+import { readDecisionVectors } from './search/read-decision-vectors.ts';
+import { readKeywordMatches } from './search/read-keyword-matches.ts';
+import { writeDecisionVectors } from './search/write-decision-vectors.ts';
+import { writeSearchRow } from './search/write-search-row.ts';
 import type { StoreTables } from './types.ts';
 
 export interface SQLiteStore {
@@ -59,6 +64,11 @@ export function openStores(sqlite: Database, logger: Logger): SQLiteStore {
         logWrite(logger, { kind: 'source-attached', decisionID, version });
       }
     },
+    readKeywordMatches: (query, decisionIDs) => readKeywordMatches(db, query, decisionIDs),
+    readTexts: (decisionIDs) => readDecisionTexts(db, decisionIDs),
+    readVectors: () => readDecisionVectors(db),
+    writeVectors: (decisionID, version, vectors) =>
+      writeDecisionVectors(db, { decisionID, version, vectors }),
   };
 
   return {
@@ -87,6 +97,8 @@ function runSnapshot<Result>(
       const result = await work({
         readDecision: (decisionID) => readVersions(connection, decisionID),
         readLatest: () => readLatestVersions(connection, 0),
+        readKeywordMatches: (query, decisionIDs) =>
+          readKeywordMatches(connection, query, decisionIDs),
       });
 
       await sql`COMMIT`.execute(connection);
@@ -197,6 +209,8 @@ function buildTransaction(
         .insertInto('decision_versions')
         .values(buildVersionRow(version, requestHash))
         .execute();
+
+      await writeSearchRow(connection, version);
 
       appended.push({
         kind: version.change.kind,

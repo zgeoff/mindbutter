@@ -1,5 +1,6 @@
 import { isAbsolute, join } from 'node:path';
 import { parseDaemonPort } from '@mindbutter/contract';
+import { resolveModelDir } from '@mindbutter/encoder-onnx';
 import { z } from 'zod';
 import type { ConfigResult } from '../types.ts';
 
@@ -11,7 +12,7 @@ const envSchema = z.object({
 
 // Reads the daemon's config from the environment: `$MINDBUTTER_PORT` (default 4917), and the
 // database at `$MINDBUTTER_DB`, or `mindbutter/mindbutter.db` under `$XDG_DATA_HOME` (default
-// `~/.local/share`).
+// `~/.local/share`), and the model at `$MINDBUTTER_MODEL_DIR`, or under the same data folder.
 export function parseServerConfig(env: Readonly<Record<string, string | undefined>>): ConfigResult {
   const port = parseDaemonPort(env);
 
@@ -55,5 +56,5 @@ export function parseServerConfig(env: Readonly<Record<string, string | undefine
     };
   }
 
-  return { kind: 'config', config: { port: port.port, dbPath } };
+  return { kind: 'config', config: { port: port.port, dbPath, modelDir: resolveModelDir(env) } };
 }

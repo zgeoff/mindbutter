@@ -249,3 +249,50 @@ test('it logs an error, and no write, when a transaction rolls back', async () =
 
   expect(ctx.records.map((record) => record.level)).toStrictEqual(['error']);
 });
+
+test('it finds a word by its stem', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.transact((tx) =>
+    tx.appendVersion(buildMockStoredVersion({ title: 'Writing entries' }), 'hash-1'),
+  );
+
+  const matches = await ctx.store.readKeywordMatches('entry', ['dec_mock0001']);
+
+  expect(matches.map((match) => match.decisionID)).toStrictEqual(['dec_mock0001']);
+});
+
+test('it finds nothing by a word of a transaction that rolled back', async () => {
+  const ctx = await setupTest();
+
+  const failed = ctx.store.transact(async (tx) => {
+    await tx.appendVersion(buildMockStoredVersion({ title: 'Heron plan' }), 'hash-1');
+
+    throw new Error('the work broke');
+  });
+
+  await expect(failed).toReject();
+
+  const matches = await ctx.store.readKeywordMatches('heron', ['dec_mock0001']);
+
+  expect(matches).toStrictEqual([]);
+});
+
+test('it reads vectors after the database is opened again', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.transact((tx) => tx.appendVersion(buildMockStoredVersion(), 'hash-1'));
+  await ctx.store.writeVectors('dec_mock0001', 1, [new Int8Array(256).fill(-7)]);
+
+  const reopened = await createSQLiteStore(ctx.path, ctx.logger);
+
+  onTestFinished(async () => {
+    await reopened.close();
+  });
+
+  const vectors = await reopened.store.readVectors();
+
+  expect(vectors).toStrictEqual([
+    { decisionID: 'dec_mock0001', version: 1, vectors: [new Int8Array(256).fill(-7)] },
+  ]);
+});

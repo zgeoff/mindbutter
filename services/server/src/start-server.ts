@@ -9,6 +9,7 @@ import { systemClock } from '@zgeoff/std';
 import { buildIDSource } from './build-id-source.ts';
 import { createApp } from './http/create-app.ts';
 import { createRouter } from './router/create-router.ts';
+import { startEncoder } from './start-encoder.ts';
 import type { ServerConfig, ServerDeps, ServerHandle } from './types.ts';
 
 const VERSION = '0.0.1';
@@ -28,11 +29,20 @@ export async function startServer(config: ServerConfig, deps: ServerDeps): Promi
     clock: systemClock,
   });
 
+  const encoder = await startEncoder(config.modelDir, deps.logger.getChild('encoder')).catch(
+    async (error: unknown) => {
+      await sqlite.close();
+
+      throw error;
+    },
+  );
+
   const decisions = createDecisions({
     store: sqlite.store,
     workspace,
     clock: systemClock,
     newDecisionID: buildIDSource('dec_', fillRandomBytes),
+    ...(encoder.semantic === undefined ? {} : { semantic: encoder.semantic }),
   });
 
   const push = createPush({
@@ -68,6 +78,7 @@ export async function startServer(config: ServerConfig, deps: ServerDeps): Promi
     // Elysia sets reusePort by default, which lets a second daemon bind the same port and share the database.
     app.listen({ hostname: '127.0.0.1', port: config.port, reusePort: false });
   } catch (error) {
+    await encoder.stop();
     await sqlite.close();
 
     throw error;
@@ -85,6 +96,7 @@ export async function startServer(config: ServerConfig, deps: ServerDeps): Promi
 
     // Not forced: a forced stop can cut off the reply of a call that has just finished.
     await app.stop();
+    await encoder.stop();
     await sqlite.close();
 
     logger.info('mindbutter serve stopped');

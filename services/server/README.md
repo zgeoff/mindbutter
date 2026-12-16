@@ -3,7 +3,9 @@ MCP at `/mcp` on 127.0.0.1, in front of the decisions module, the push module an
 store. `startServer` is its composition root. It logs under the logger you pass, and never sets
 where logs go: configure LogTape's sinks once, in the entry point. `parseServerConfig` returns
 `{ kind: 'refused' }`, with a message naming the variable to fix, when `$MINDBUTTER_PORT` or
-`$MINDBUTTER_DB` is invalid.
+`$MINDBUTTER_DB` is invalid. The daemon loads the encoder once, from `$MINDBUTTER_MODEL_DIR` or the
+model folder under `$XDG_DATA_HOME`. When the model files are missing or fail their checksum, it
+logs why, starts with no encoder, and search ranks by keywords.
 
 ```ts
 import { getLogger } from '@logtape/logtape';

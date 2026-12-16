@@ -9,11 +9,19 @@ import { systemClock } from '@zgeoff/std';
 // A store with no decisions, for a database file that doesn't exist yet.
 const emptyStore: DecisionStore = {
   readSnapshot: (work) =>
-    work({ readDecision: () => Promise.resolve([]), readLatest: () => Promise.resolve([]) }),
+    work({
+      readDecision: () => Promise.resolve([]),
+      readLatest: () => Promise.resolve([]),
+      readKeywordMatches: () => Promise.resolve([]),
+    }),
   transact: refuseWrite,
   readDecision: () => Promise.resolve([]),
   readLatest: () => Promise.resolve([]),
   attachSource: refuseWrite,
+  readKeywordMatches: () => Promise.resolve([]),
+  readTexts: () => Promise.resolve([]),
+  readVectors: () => Promise.resolve([]),
+  writeVectors: refuseWrite,
 };
 
 // The composition root of a hook that builds the index without the daemon: it opens the database

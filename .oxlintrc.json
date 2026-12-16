@@ -16,6 +16,7 @@
           "domain": ["modules/**", "libs/**"],
           "store-sqlite": ["adapters/store-sqlite/**"],
           "workspace-git": ["adapters/workspace-git/**"],
+          "encoder-onnx": ["adapters/encoder-onnx/**"],
           "test-utils": ["**/src/test-utils/**"],
           "daemon-callers": [
             "services/server/**/*.test.ts",
@@ -46,6 +47,12 @@
             "modules": ["node:child_process"],
             "allow": ["workspace-git"],
             "reason": "only adapters/workspace-git runs git; take it through the Workspace port"
+          },
+          {
+            "name": "model-runtime",
+            "modules": ["onnxruntime-node", "@huggingface/tokenizers"],
+            "allow": ["encoder-onnx"],
+            "reason": "only adapters/encoder-onnx loads the model; take it through the Encoder port"
           },
           {
             "name": "domain-io",

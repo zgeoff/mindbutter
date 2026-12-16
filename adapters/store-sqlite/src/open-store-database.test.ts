@@ -29,11 +29,13 @@ test('it creates the tables and the migration record on first use', async () => 
 
   const rows = sqlite
     .query(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'decision_search_%' ORDER BY name",
     )
     .all();
 
   expect(rows).toStrictEqual([
+    { name: 'decision_search' },
+    { name: 'decision_vectors' },
     { name: 'decision_versions' },
     { name: 'kysely_migration' },
     { name: 'kysely_migration_lock' },
@@ -61,7 +63,11 @@ test('it runs no migration twice when the file is opened again', async () => {
 
   const rows = sqlite.query('SELECT name FROM kysely_migration').all();
 
-  expect(rows).toStrictEqual([{ name: '0001-decisions' }, { name: '0002-push' }]);
+  expect(rows).toStrictEqual([
+    { name: '0001-decisions' },
+    { name: '0002-push' },
+    { name: '0003-search' },
+  ]);
 });
 
 async function setupTest() {

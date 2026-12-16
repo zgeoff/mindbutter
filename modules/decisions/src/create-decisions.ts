@@ -7,12 +7,21 @@ import { attachSource } from './write/attach-source.ts';
 import { correctDecision } from './write/correct-decision.ts';
 import { recordDecision } from './write/record-decision.ts';
 import { retractDecision } from './write/retract-decision.ts';
+import { writeVectorsAfter } from './write/write-vectors-after.ts';
 
 // The decisions module: every rule about writing and reading decisions, on the ports it is given.
 export function createDecisions(deps: DecisionsDeps): Decisions {
   return {
-    record: (input) => recordDecision(deps, input),
-    correct: (input) => correctDecision(deps, input),
+    record: async (input) => {
+      const result = await recordDecision(deps, input);
+
+      return writeVectorsAfter(deps, result);
+    },
+    correct: async (input) => {
+      const result = await correctDecision(deps, input);
+
+      return writeVectorsAfter(deps, result);
+    },
     retract: (input) => retractDecision(deps, input),
     read: (decisionID) => readDecision(deps, decisionID),
     attachSource: (input) => attachSource(deps, input),

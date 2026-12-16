@@ -57,4 +57,10 @@ export interface StoreTables {
     readonly at: number;
     readonly after_check: number;
   };
+  readonly decision_vectors: {
+    readonly decision_id: string;
+    readonly chunk: number;
+    readonly version: number;
+    readonly vector: Uint8Array;
+  };
 }

@@ -21,6 +21,7 @@
     "@logtape/logtape": "catalog:",
     "@mindbutter/contract": "workspace:*",
     "@mindbutter/decisions": "workspace:*",
+    "@mindbutter/encoder-onnx": "workspace:*",
     "@mindbutter/push": "workspace:*",
     "@mindbutter/store-sqlite": "workspace:*",
     "@mindbutter/transcript-file": "workspace:*",

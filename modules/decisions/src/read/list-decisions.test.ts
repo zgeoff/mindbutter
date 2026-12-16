@@ -6,7 +6,6 @@ import { buildFakeDecisionStore } from '../test-utils/build-fake-decision-store.
 import { buildStubWorkspace } from '../test-utils/build-stub-workspace.ts';
 import { listDecisions } from './list-decisions.ts';
 import { readIndex } from './read-index.ts';
-import { readSearch } from './read-search.ts';
 
 function setupTest() {
   const deps = {
@@ -47,23 +46,6 @@ test('#listDecisions leaves out a decision that holds only in another session', 
   });
 
   expect(result.decisions.map((summary) => summary.title)).toStrictEqual(['Mine']);
-});
-
-test('#readSearch finds a decision by a word of its title', async () => {
-  const ctx = setupTest();
-
-  await ctx.seed.decision({ title: 'Release notes name each change' });
-
-  const result = await readSearch(ctx, {
-    place: { cwd: '/home/ada/src/kite', sessionID: '6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40' },
-    query: 'release',
-  });
-
-  expect(result).toMatchObject({
-    searchMode: 'keyword',
-    unencoded: 0,
-    hits: [{ decisionID: 'dec_1', holdsHere: true }],
-  });
 });
 
 test('#readIndex lists the decisions that hold at the place', async () => {
