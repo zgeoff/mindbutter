@@ -1,3 +1,4 @@
+import type { Logger } from '@logtape/logtape';
 import type {
   DecisionStore,
   ReadVersion,
@@ -19,30 +20,34 @@ export interface SQLiteStore {
   readonly close: () => Promise<void>;
 }
 
-// Opens the database file at `path`, migrates it, and returns the DecisionStore on it. Every
+// Opens the database file at `path`, migrates it, and returns the DecisionStore on it. Every write
 // transaction runs BEGIN IMMEDIATE on the one connection it holds, so it has the write lock before
 // it reads. Calls on this store overlap one after another, because they share that connection.
-export async function createSQLiteStore(path: string): Promise<SQLiteStore> {
+export async function createSQLiteStore(path: string, logger: Logger): Promise<SQLiteStore> {
   const sqlite = await openStoreDatabase(path);
 
   const db = new Kysely<StoreTables>({ dialect: buildSQLiteDialect(sqlite) });
 
   return {
     store: {
-      readSnapshot: (work) => runSnapshot(db, work),
-      transact: (work) => runTransaction(db, work),
+      readSnapshot: (work) => runSnapshot(db, logger, work),
+      transact: (work) => runTransaction(db, logger, work),
       readDecision: (decisionID) => readVersions(db, decisionID),
       readLatest: () => readLatestVersions(db),
       attachSource: async (decisionID, version, transcript) => {
         // The append-only trigger fires before ON CONFLICT DO NOTHING would, so the insert skips a
         // version that already has a source.
-        await sql`
+        const inserted = await sql`
           INSERT INTO version_sources (decision_id, version, transcript_path, tool_use_id)
           SELECT ${decisionID}, ${version}, ${transcript.path}, ${transcript.toolUseID}
           WHERE NOT EXISTS (
             SELECT 1 FROM version_sources WHERE decision_id = ${decisionID} AND version = ${version}
           )
         `.execute(db);
+
+        if (inserted.numAffectedRows === 1n) {
+          logWrite(logger, { kind: 'source-attached', decisionID, version });
+        }
       },
     },
     close: async () => {
@@ -57,6 +62,7 @@ export async function createSQLiteStore(path: string): Promise<SQLiteStore> {
 // read in the transaction sees, while writers on other connections go on.
 function runSnapshot<Result>(
   db: Kysely<StoreTables>,
+  logger: Logger,
   work: (snapshot: StoreSnapshot) => Promise<Result>,
 ): Promise<Result> {
   return db.connection().execute(async (connection) => {
@@ -72,6 +78,8 @@ function runSnapshot<Result>(
 
       return result;
     } catch (error) {
+      logger.error('A read snapshot of the store failed: {error}', { error });
+
       await sql`ROLLBACK`.execute(connection);
 
       throw error;
@@ -111,20 +119,35 @@ async function readLatestVersions(db: Kysely<StoreTables>) {
   return latestRowsSchema.parse(result.rows).map((row) => parseLatestRow(row));
 }
 
+interface StoreWrite {
+  readonly kind: 'recorded' | 'corrected' | 'retracted' | 'source-attached';
+  readonly decisionID: string;
+  readonly version: number;
+}
+
 function runTransaction<Result>(
   db: Kysely<StoreTables>,
+  logger: Logger,
   work: (tx: StoreTransaction) => Promise<Result>,
 ): Promise<Result> {
   return db.connection().execute(async (connection) => {
+    const appended: StoreWrite[] = [];
+
     await sql`BEGIN IMMEDIATE`.execute(connection);
 
     try {
-      const result = await work(buildTransaction(connection));
+      const result = await work(buildTransaction(connection, appended));
 
       await sql`COMMIT`.execute(connection);
 
+      for (const write of appended) {
+        logWrite(logger, write);
+      }
+
       return result;
     } catch (error) {
+      logger.error('The store rolled back a write transaction: {error}', { error });
+
       await sql`ROLLBACK`.execute(connection);
 
       throw error;
@@ -132,7 +155,10 @@ function runTransaction<Result>(
   });
 }
 
-function buildTransaction(connection: Kysely<StoreTables>): StoreTransaction {
+function buildTransaction(
+  connection: Kysely<StoreTables>,
+  appended: StoreWrite[],
+): StoreTransaction {
   return {
     readDecision: async (decisionID) => {
       const versions = await readVersions(connection, decisionID);
@@ -160,6 +186,12 @@ function buildTransaction(connection: Kysely<StoreTables>): StoreTransaction {
         .insertInto('decision_versions')
         .values(buildVersionRow(version, requestHash))
         .execute();
+
+      appended.push({
+        kind: version.change.kind,
+        decisionID: version.decisionID,
+        version: version.version,
+      });
     },
   };
 }
@@ -168,4 +200,9 @@ function toStoredVersion(version: ReadVersion): StoredVersion {
   const { transcript: _, ...stored } = version;
 
   return stored;
+}
+
+// Logs what a write changed and never the decision's text.
+function logWrite(logger: Logger, write: StoreWrite): void {
+  logger.info('The store wrote {kind} for {decisionID} version {version}.', { ...write });
 }

@@ -1,19 +1,38 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
+import { configureSync, getLogger, resetSync } from '@logtape/logtape';
+import type { LogRecord } from '@logtape/logtape';
 import { buildMockStoredVersion } from '@mindbutter/decisions/test-utils/build-mock-stored-version';
 import { resolveDecisionStoreContract } from '@mindbutter/decisions/test-utils/resolve-decision-store-contract';
 import { createSQLiteStore } from './create-sqlite-store.ts';
 import { createTestStoreDatabase } from './test-utils/create-test-store-database.ts';
 
 async function setupTest() {
+  const records: LogRecord[] = [];
+
+  configureSync({
+    reset: true,
+    sinks: { records: (record) => records.push(record) },
+    loggers: [
+      { category: 'mindbutter', sinks: ['records'], lowestLevel: 'debug' },
+      { category: ['logtape', 'meta'], sinks: [] },
+    ],
+  });
+
+  onTestFinished(() => {
+    resetSync();
+  });
+
+  const logger = getLogger(['mindbutter', 'store']);
+
   const path = await createTestStoreDatabase();
-  const opened = await createSQLiteStore(path);
+  const opened = await createSQLiteStore(path, logger);
 
   onTestFinished(async () => {
     await opened.close();
   });
 
-  return { path, store: opened.store };
+  return { path, logger, records, store: opened.store };
 }
 
 test.each(resolveDecisionStoreContract())('#createSQLiteStore %s', async (_title, check) => {
@@ -107,7 +126,7 @@ test('it holds the write lock from the start of a transaction, before the work r
 
 test('it lets another connection read what a transaction committed', async () => {
   const ctx = await setupTest();
-  const other = await createSQLiteStore(ctx.path);
+  const other = await createSQLiteStore(ctx.path, ctx.logger);
 
   onTestFinished(async () => {
     await other.close();
@@ -122,7 +141,7 @@ test('it lets another connection read what a transaction committed', async () =>
 
 test('it reads none of a write that another connection commits while a snapshot is open', async () => {
   const ctx = await setupTest();
-  const other = await createSQLiteStore(ctx.path);
+  const other = await createSQLiteStore(ctx.path, ctx.logger);
 
   onTestFinished(async () => {
     await other.close();
@@ -150,7 +169,7 @@ test('it keeps the stored versions when the database is opened again', async () 
 
   await ctx.store.transact((tx) => tx.appendVersion(buildMockStoredVersion(), 'hash-1'));
 
-  const reopened = await createSQLiteStore(ctx.path);
+  const reopened = await createSQLiteStore(ctx.path, ctx.logger);
 
   onTestFinished(async () => {
     await reopened.close();
@@ -159,4 +178,70 @@ test('it keeps the stored versions when the database is opened again', async () 
   const latest = await reopened.store.readLatest();
 
   expect(latest.map((version) => version.decisionID)).toStrictEqual(['dec_mock0001']);
+});
+
+test('it logs each version a transaction commits, with no decision text', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.transact(async (tx) => {
+    await tx.appendVersion(buildMockStoredVersion({ version: 1 }), 'hash-1');
+
+    await tx.appendVersion(
+      buildMockStoredVersion({ version: 2, change: { kind: 'corrected', reason: 'Wider.' } }),
+      'hash-2',
+    );
+  });
+
+  expect(
+    ctx.records.map((record) => ({ level: record.level, properties: record.properties })),
+  ).toStrictEqual([
+    {
+      level: 'info',
+      properties: { kind: 'recorded', decisionID: 'dec_mock0001', version: 1 },
+    },
+    {
+      level: 'info',
+      properties: { kind: 'corrected', decisionID: 'dec_mock0001', version: 2 },
+    },
+  ]);
+});
+
+test('it logs a source it attaches', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.transact((tx) => tx.appendVersion(buildMockStoredVersion(), 'hash-1'));
+  await ctx.store.attachSource('dec_mock0001', 1, { path: '/tmp/s.jsonl', toolUseID: 'toolu_1' });
+
+  expect(ctx.records.at(-1)?.properties).toStrictEqual({
+    kind: 'source-attached',
+    decisionID: 'dec_mock0001',
+    version: 1,
+  });
+});
+
+test('it logs nothing when a version already has its source', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.transact((tx) => tx.appendVersion(buildMockStoredVersion(), 'hash-1'));
+  await ctx.store.attachSource('dec_mock0001', 1, { path: '/tmp/s.jsonl', toolUseID: 'toolu_1' });
+
+  const before = ctx.records.length;
+
+  await ctx.store.attachSource('dec_mock0001', 1, { path: '/tmp/b.jsonl', toolUseID: 'toolu_2' });
+
+  expect(ctx.records.length).toBe(before);
+});
+
+test('it logs an error, and no write, when a transaction rolls back', async () => {
+  const ctx = await setupTest();
+
+  const failed = ctx.store.transact(async (tx) => {
+    await tx.appendVersion(buildMockStoredVersion(), 'hash-1');
+
+    throw new Error('the work broke');
+  });
+
+  await expect(failed).toReject();
+
+  expect(ctx.records.map((record) => record.level)).toStrictEqual(['error']);
 });

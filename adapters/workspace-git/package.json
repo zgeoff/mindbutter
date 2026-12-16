@@ -17,7 +17,9 @@
     "typecheck": "tsrs --fast"
   },
   "dependencies": {
-    "@mindbutter/decisions": "workspace:*"
+    "@logtape/logtape": "catalog:",
+    "@mindbutter/decisions": "workspace:*",
+    "@zgeoff/std": "catalog:"
   },
   "devDependencies": {
     "@zgeoff/testing": "catalog:"

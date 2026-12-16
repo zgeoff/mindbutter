@@ -19,6 +19,7 @@
     "typecheck": "tsrs --fast"
   },
   "dependencies": {
+    "@logtape/logtape": "catalog:",
     "@mindbutter/decisions": "workspace:*",
     "@zgeoff/kysely-bun-sqlite": "catalog:",
     "kysely": "catalog:",
