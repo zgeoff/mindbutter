@@ -41,6 +41,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@mindbutter/transcript-file": "workspace:*",
     "@zgeoff/testing": "catalog:"
   },
   "engines": {

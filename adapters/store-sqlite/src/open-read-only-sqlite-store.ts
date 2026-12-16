@@ -1,8 +1,8 @@
 import { Database } from 'bun:sqlite';
 import { existsSync } from 'node:fs';
 import type { Logger } from '@logtape/logtape';
-import { buildSQLiteStore } from './build-sqlite-store.ts';
-import type { SQLiteStore } from './build-sqlite-store.ts';
+import { openStores } from './open-stores.ts';
+import type { SQLiteStore } from './open-stores.ts';
 
 export type ReadOnlyStoreOpening =
   | ({ readonly kind: 'opened' } & SQLiteStore)
@@ -20,5 +20,5 @@ export function openReadOnlySQLiteStore(path: string, logger: Logger): ReadOnlyS
 
   sqlite.run('PRAGMA busy_timeout = 5000;');
 
-  return { kind: 'opened', ...buildSQLiteStore(sqlite, logger) };
+  return { kind: 'opened', ...openStores(sqlite, logger) };
 }

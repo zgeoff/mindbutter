@@ -1,0 +1,27 @@
+{
+  "name": "@mindbutter/transcript-file",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Reads the text of a session from a Claude Code or Codex transcript file",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/mindbutter.git",
+    "directory": "adapters/transcript-file"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils/*": "./src/test-utils/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast"
+  },
+  "dependencies": {
+    "@mindbutter/push": "workspace:*",
+    "@zgeoff/std": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

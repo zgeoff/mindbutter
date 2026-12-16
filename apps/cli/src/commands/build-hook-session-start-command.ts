@@ -1,13 +1,20 @@
 import type { contract } from '@mindbutter/contract';
 import type { ExtraCommand, ExtraCommandContext } from '@zgeoff/orpc-cli';
-import type { CLIDeps, Timer } from '../types.ts';
+import { appendHookLogWithin } from '../hooks/append-hook-log-within.ts';
+import { runBoundedCall } from '../hooks/run-bounded-call.ts';
+import type { AfterOutput, CLIDeps, Timer } from '../types.ts';
 import { parseSessionStartHook } from './parse-session-start-hook.ts';
 
-type HookDeps = Pick<CLIDeps, 'readLocalIndex' | 'readStdin' | 'startTimer'>;
+type HookDeps = Pick<CLIDeps, 'appendHookLog' | 'readLocalIndex' | 'readStdin' | 'startTimer'> & {
+  readonly afterOutput: AfterOutput;
+};
 
-// `mindbutter hook session-start`: reads a SessionStart hook's JSON on stdin and prints the index as
-// `additionalContext` JSON, which Claude Code and Codex both add to the context. It always exits 0:
-// when it can't build the index, it prints one line that says mindbutter is unavailable and why.
+// The hook log gets this long, which keeps the hook inside 500 ms.
+const LOG_LIMIT_MS = 50;
+
+// `mindbutter hook session-start`: prints the index as `additionalContext` JSON from a SessionStart
+// hook's stdin, then tells the daemon the session started. It always exits 0: when it can't build
+// the index, it prints one line that says mindbutter is unavailable and why.
 export function buildHookSessionStartCommand(deps: HookDeps): ExtraCommand<typeof contract> {
   return {
     description:
@@ -17,6 +24,10 @@ export function buildHookSessionStartCommand(deps: HookDeps): ExtraCommand<typeo
       const read = await readWithinLimit(deps, context.client);
 
       const text = read.kind === 'text' ? read.text : `mindbutter is unavailable: ${read.reason}`;
+
+      if (read.kind === 'failed') {
+        await appendHookLogWithin(deps, 'session-start', read.reason, LOG_LIMIT_MS);
+      }
 
       return {
         kind: 'ok',
@@ -50,6 +61,12 @@ async function readWithinLimit(deps: HookDeps, client: Client): Promise<Read> {
   return read;
 }
 
+// The index hook's own limit, which the call that follows its output keeps too.
+const INDEX_LIMIT_MS = 500;
+
+// Stdin carries the only session ID, so a start whose stdin stalls past the limit goes unrecorded,
+// and the session's earlier deliveries still count as `already-pushed` until the next start. The
+// index matters more than the count, and a hook that waited would delay the session.
 async function readFromStdin(deps: HookDeps, client: Client): Promise<Read> {
   const stdin = await deps.readStdin().catch(() => '');
 
@@ -58,6 +75,12 @@ async function readFromStdin(deps: HookDeps, client: Client): Promise<Read> {
   if (outcome.kind === 'unreadable') {
     return { kind: 'failed', reason: outcome.message };
   }
+
+  deps.afterOutput(() =>
+    runBoundedCall(deps, 'session-start', INDEX_LIMIT_MS, () =>
+      client.pushes.sessionStarted({ sessionID: outcome.place.sessionID }),
+    ),
+  );
 
   return readFromDaemonOrFile(deps, client, outcome.place);
 }

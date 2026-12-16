@@ -1722,6 +1722,385 @@
           }
         }
       }
+    },
+    "/pushes/check": {
+      "post": {
+        "operationId": "pushes.check",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "cwd": {
+                    "type": "string",
+                    "format": "starts_with",
+                    "pattern": "^\\/.*",
+                    "description": "The absolute path of the folder you work in, such as /home/ada/src/kite. mindbutter reads the repo and the branch from it. On the CLI, leave it out to use the shell's current folder."
+                  },
+                  "sessionID": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Your own session ID, copied from the header of the mindbutter index, such as 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40. On the CLI, leave it out to use CLAUDE_CODE_SESSION_ID."
+                  },
+                  "transcriptPath": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The path of the session's transcript file, or null when the tool gave none: a prompt check then checks the owner's message alone."
+                  },
+                  "moment": {
+                    "type": "string",
+                    "enum": [
+                      "prompt",
+                      "tool"
+                    ],
+                    "description": "'prompt' when the owner has just sent a message, 'tool' after a tool call."
+                  },
+                  "prompt": {
+                    "description": "The owner's message on the 'prompt' moment, and null on the 'tool' moment.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "cwd",
+                  "sessionID",
+                  "transcriptPath",
+                  "moment",
+                  "prompt"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checkID": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The ID of this check in the push log."
+                    },
+                    "context": {
+                      "description": "The text to add to the agent context, or null when nothing matched.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "pushed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "A decision's ID, such as dec_7Hq2, as the tools that write and list decisions return it."
+                      },
+                      "description": "The decisions the context carries."
+                    }
+                  },
+                  "required": [
+                    "checkID",
+                    "context",
+                    "pushed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pushes/delivered": {
+      "post": {
+        "operationId": "pushes.delivered",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "checkID": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "checkID"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "delivered"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pushes/sessionStarted": {
+      "post": {
+        "operationId": "pushes.sessionStarted",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionID": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "sessionID"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "recorded"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pushes/list": {
+      "post": {
+        "operationId": "pushes.list",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionID": {
+                    "description": "List only the checks of this session. Leave it out to list every session.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "decisionID": {
+                    "description": "List only the checks that matched this decision. Leave it out for every decision.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "since": {
+                    "description": "List only checks made at or after this time, as ISO 8601 in UTC to the millisecond at most, such as 2026-12-01T00:00:00Z.",
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      {
+                        "pattern": ":\\d{2}(?:\\.\\d{1,3})?Z$"
+                      }
+                    ]
+                  },
+                  "matchedOnly": {
+                    "description": "Set it to true to leave out the checks that matched nothing. It defaults to false.",
+                    "type": "boolean"
+                  },
+                  "limit": {
+                    "description": "The most checks to return, from 1 to 500. Leave it out for 50.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "checkID": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "description": "When the check ran, as ISO 8601 in UTC."
+                          },
+                          "sessionID": {
+                            "type": "string"
+                          },
+                          "cwd": {
+                            "type": "string"
+                          },
+                          "moment": {
+                            "type": "string",
+                            "enum": [
+                              "prompt",
+                              "tool"
+                            ]
+                          },
+                          "source": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "transcriptPath": {
+                                    "type": "string"
+                                  },
+                                  "from": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "to": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "transcriptPath",
+                                  "from",
+                                  "to"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The byte range of the transcript that the check read, or null for a prompt check with no transcript."
+                          },
+                          "matches": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "decisionID": {
+                                  "type": "string"
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "The version of the decision that matched."
+                                },
+                                "phrase": {
+                                  "type": "string",
+                                  "description": "The trigger phrase that matched."
+                                },
+                                "excerpt": {
+                                  "description": "Up to 200 characters of the text around the match, read from the transcript now. Null when the transcript file is gone or no longer holds the phrase.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "outcome": {
+                                  "type": "string",
+                                  "enum": [
+                                    "prepared",
+                                    "pushed",
+                                    "already-pushed",
+                                    "over-cap"
+                                  ],
+                                  "description": "'pushed' went to the agent. 'prepared' was built, and no hook has reported printing it. 'already-pushed' was skipped because the agent already got this version. 'over-cap' was left out because a check pushes at most 3 decisions."
+                                }
+                              },
+                              "required": [
+                                "decisionID",
+                                "version",
+                                "phrase",
+                                "excerpt",
+                                "outcome"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Empty when nothing matched."
+                          }
+                        },
+                        "required": [
+                          "checkID",
+                          "at",
+                          "sessionID",
+                          "cwd",
+                          "moment",
+                          "source",
+                          "matches"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "checks"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

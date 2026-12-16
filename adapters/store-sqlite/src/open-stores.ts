@@ -7,35 +7,47 @@ import type {
   StoreTransaction,
   StoredVersion,
 } from '@mindbutter/decisions';
+import type { PushStore } from '@mindbutter/push';
 import { buildSQLiteDialect } from '@zgeoff/kysely-bun-sqlite';
 import { Kysely, sql } from 'kysely';
+import { createPushStore } from './push/create-push-store.ts';
+import { readLatestVersions } from './read-latest-versions.ts';
 import { buildVersionRow } from './rows/build-version-row.ts';
 import { parseChange } from './rows/parse-change.ts';
-import { latestRowsSchema, parseLatestRow } from './rows/parse-latest-row.ts';
 import { parseVersionRow } from './rows/parse-version-row.ts';
 import type { StoreTables } from './types.ts';
 
 export interface SQLiteStore {
   readonly store: DecisionStore;
+  readonly pushStore: PushStore;
+
+  // Brings the push store's trigger phrases up to date with the decisions, and tokenizes each new
+  // phrase. A daemon calls it at start, so its first check doesn't pay for every phrase.
+  readonly refreshTriggers: () => Promise<void>;
   readonly close: () => Promise<void>;
 }
 
-// Builds the DecisionStore on an open database. Every write transaction runs BEGIN IMMEDIATE on the
-// one connection it holds, so it has the write lock before it reads. Calls on this store overlap one
-// after another, because they share that connection.
-export function buildSQLiteStore(sqlite: Database, logger: Logger): SQLiteStore {
+// Opens the DecisionStore and the PushStore on an open database. Every write transaction runs BEGIN
+// IMMEDIATE on the one connection it holds, so it has the write lock before it reads. Calls on this
+// store overlap one after another, because they share that connection.
+export function openStores(sqlite: Database, logger: Logger): SQLiteStore {
   const db = new Kysely<StoreTables>({ dialect: buildSQLiteDialect(sqlite) });
 
-  return {
-    store: {
-      readSnapshot: (work) => runSnapshot(db, logger, work),
-      transact: (work) => runTransaction(db, logger, work),
-      readDecision: (decisionID) => readVersions(db, decisionID),
-      readLatest: () => readLatestVersions(db),
-      attachSource: async (decisionID, version, transcript) => {
-        // The append-only trigger fires before ON CONFLICT DO NOTHING would, so the insert skips a
-        // version that already has a source.
-        const inserted = await sql`
+  const push = createPushStore(
+    db,
+    { readSnapshot: (work) => runSnapshot(db, logger, work) },
+    logger.getChild('push'),
+  );
+
+  const store: DecisionStore = {
+    readSnapshot: (work) => runSnapshot(db, logger, work),
+    transact: (work) => runTransaction(db, logger, work, push.refreshTriggers),
+    readDecision: (decisionID) => readVersions(db, decisionID),
+    readLatest: () => readLatestVersions(db, 0),
+    attachSource: async (decisionID, version, transcript) => {
+      // The append-only trigger fires before ON CONFLICT DO NOTHING would, so the insert skips a
+      // version that already has a source.
+      const inserted = await sql`
           INSERT INTO version_sources (decision_id, version, transcript_path, tool_use_id)
           SELECT ${decisionID}, ${version}, ${transcript.path}, ${transcript.toolUseID}
           WHERE NOT EXISTS (
@@ -43,11 +55,16 @@ export function buildSQLiteStore(sqlite: Database, logger: Logger): SQLiteStore 
           )
         `.execute(db);
 
-        if (inserted.numAffectedRows === 1n) {
-          logWrite(logger, { kind: 'source-attached', decisionID, version });
-        }
-      },
+      if (inserted.numAffectedRows === 1n) {
+        logWrite(logger, { kind: 'source-attached', decisionID, version });
+      }
     },
+  };
+
+  return {
+    store,
+    pushStore: push.pushStore,
+    refreshTriggers: push.refreshTriggers,
     close: async () => {
       await db.destroy();
 
@@ -69,7 +86,7 @@ function runSnapshot<Result>(
     try {
       const result = await work({
         readDecision: (decisionID) => readVersions(connection, decisionID),
-        readLatest: () => readLatestVersions(connection),
+        readLatest: () => readLatestVersions(connection, 0),
       });
 
       await sql`COMMIT`.execute(connection);
@@ -102,33 +119,21 @@ async function readVersions(db: Kysely<StoreTables>, decisionID: string) {
   return rows.map((row) => parseVersionRow(row));
 }
 
-async function readLatestVersions(db: Kysely<StoreTables>) {
-  const result = await sql`
-    SELECT latest.decision_id, latest.version, latest.change, latest.reason, latest.title,
-      latest.holds, latest.replaces, latest.triggers, latest.owner_words, latest.where_repo,
-      latest.where_branch, latest.where_session_id, latest.agent, latest.cwd, latest.session_id,
-      latest.written_at, first.written_at AS recorded_at
-    FROM decision_versions AS latest
-    JOIN (SELECT decision_id, MAX(version) AS version FROM decision_versions GROUP BY decision_id) AS top
-      ON top.decision_id = latest.decision_id AND top.version = latest.version
-    JOIN decision_versions AS first ON first.decision_id = latest.decision_id AND first.version = 1
-  `.execute(db);
-
-  return latestRowsSchema.parse(result.rows).map((row) => parseLatestRow(row));
-}
-
 interface StoreWrite {
   readonly kind: 'recorded' | 'corrected' | 'retracted' | 'source-attached';
   readonly decisionID: string;
   readonly version: number;
 }
 
-function runTransaction<Result>(
+// After a commit that wrote a version, it waits for `afterWrite`, so the next check matches the
+// write. A failure there is logged, and the write stands.
+async function runTransaction<Result>(
   db: Kysely<StoreTables>,
   logger: Logger,
   work: (tx: StoreTransaction) => Promise<Result>,
+  afterWrite: () => Promise<void>,
 ): Promise<Result> {
-  return db.connection().execute(async (connection) => {
+  const written = await db.connection().execute(async (connection) => {
     const appended: StoreWrite[] = [];
 
     await sql`BEGIN IMMEDIATE`.execute(connection);
@@ -142,7 +147,7 @@ function runTransaction<Result>(
         logWrite(logger, write);
       }
 
-      return result;
+      return { result, wroteVersion: appended.length > 0 };
     } catch (error) {
       logger.error('The store rolled back a write transaction: {error}', { error });
 
@@ -151,6 +156,14 @@ function runTransaction<Result>(
       throw error;
     }
   });
+
+  if (written.wroteVersion) {
+    await afterWrite().catch((error: unknown) => {
+      logger.error('The push store did not take in a write: {error}', { error });
+    });
+  }
+
+  return written.result;
 }
 
 function buildTransaction(
@@ -163,7 +176,7 @@ function buildTransaction(
 
       return versions.map((version) => toStoredVersion(version));
     },
-    readLatest: () => readLatestVersions(connection),
+    readLatest: () => readLatestVersions(connection, 0),
     readWrite: async (requestHash) => {
       const row = await connection
         .selectFrom('decision_versions')

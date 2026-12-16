@@ -12,6 +12,7 @@ interface TestCLIRun {
   readonly waitForStopSignal?: () => Promise<void>;
   readonly readLocalIndex?: CLIDeps['readLocalIndex'];
   readonly startTimer?: CLIDeps['startTimer'];
+  readonly appendHookLog?: CLIDeps['appendHookLog'];
 }
 
 // Runs one `mindbutter` command line against the daemon on `port`, as the entry point does, with
@@ -19,6 +20,7 @@ interface TestCLIRun {
 export async function runTestCLI(run: TestCLIRun) {
   const stdout: string[] = [];
   const stderr: string[] = [];
+  const hookLog: string[] = [];
   const env = { MINDBUTTER_PORT: String(run.port), ...run.env };
 
   const exitCode = await runMindbutter({
@@ -39,12 +41,20 @@ export async function runTestCLI(run: TestCLIRun) {
     waitForStopSignal: run.waitForStopSignal ?? (() => Promise.resolve()),
     readLocalIndex: run.readLocalIndex ?? ((place) => startLocalIndex(env, place)),
     startTimer: run.startTimer ?? startTimer,
+    appendHookLog:
+      run.appendHookLog ??
+      ((hook, reason) => {
+        hookLog.push(`${hook}: ${reason}`);
+
+        return Promise.resolve();
+      }),
   });
 
   return {
     exitCode,
     stdout: stdout.join(''),
     stderr: stderr.join(''),
+    hookLog,
     stdoutJSON: parseJSON(stdout.join('')),
     stderrJSON: parseJSON(stderr.join('')),
   };

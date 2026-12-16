@@ -166,9 +166,24 @@ test('it ignores a hook call for another tool', async () => {
   expect([hook.exitCode, hook.stdout]).toStrictEqual([0, '{}\n']);
 });
 
-test('it refuses a hook input that is not JSON', async () => {
+test('it pushes nothing, logs why and exits 0 for a hook input that is not JSON', async () => {
   const ctx = await setupTest();
   const hook = await ctx.run(['hook', 'post-tool-use'], 'not json');
 
-  expect(hook.exitCode).toBe(2);
+  expect([hook.exitCode, hook.stdout, hook.hookLog]).toStrictEqual([
+    0,
+    '{}\n',
+    [
+      expect.stringContaining(
+        'post-tool-use: The hook input is not the JSON of a PostToolUse hook',
+      ),
+    ],
+  ]);
+});
+
+test('it lists the push log in readable text with --human', async () => {
+  const ctx = await setupTest();
+  const listed = await ctx.run(['pushes', 'list', '--human']);
+
+  expect([listed.exitCode, listed.stdout]).toStrictEqual([0, 'No checks.\n']);
 });

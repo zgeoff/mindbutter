@@ -1,14 +1,16 @@
 import { contract } from '@mindbutter/contract';
 import type { Decisions } from '@mindbutter/decisions';
+import type { Push } from '@mindbutter/push';
 import { implement } from '@orpc/server';
 import { toExactOptional } from '@zgeoff/std';
 import { buildDecisionOutput } from './build-decision-output.ts';
+import { buildPushCheckOutput } from './build-push-check-output.ts';
 import { buildRefusalError } from './build-refusal-error.ts';
 import { resolveWrite } from './resolve-write.ts';
 
-// Wires each procedure of the contract to the decisions module. A refusal becomes a typed error
+// Wires each procedure of the contract to the decisions module and the push module. A refusal becomes a typed error
 // through one function.
-export function createRouter(decisions: Decisions) {
+export function createRouter(decisions: Decisions, push: Push) {
   const os = implement(contract);
 
   return os.router({
@@ -87,6 +89,34 @@ export function createRouter(decisions: Decisions) {
         }
 
         return result;
+      }),
+    },
+
+    pushes: {
+      check: os.pushes.check.handler(async (opts) => {
+        const result = await push.check(opts.input);
+
+        return { ...result, pushed: [...result.pushed] };
+      }),
+
+      delivered: os.pushes.delivered.handler(async (opts) => {
+        await push.delivered(opts.input.checkID);
+
+        return { kind: 'delivered' };
+      }),
+
+      sessionStarted: os.pushes.sessionStarted.handler(async (opts) => {
+        await push.sessionStarted(opts.input.sessionID);
+
+        return { kind: 'recorded' };
+      }),
+
+      list: os.pushes.list.handler(async (opts) => {
+        const result = await push.list(toExactOptional(opts.input));
+
+        return {
+          checks: result.checks.map((check) => buildPushCheckOutput(check)),
+        };
       }),
     },
   });

@@ -29,4 +29,32 @@ export interface StoreTables {
     readonly transcript_path: string;
     readonly tool_use_id: string;
   };
+  readonly push_checks: {
+    readonly id: string;
+    readonly session_id: string;
+    readonly cwd: string;
+    readonly moment: string;
+    readonly transcript_path: string | null;
+    readonly from_offset: number | null;
+    readonly to_offset: number | null;
+    readonly prompt_offset: number | null;
+    readonly at: number;
+  };
+  readonly push_matches: {
+    readonly check_id: string;
+    readonly decision_id: string;
+    readonly version: number;
+    readonly phrase: string;
+    readonly outcome: string;
+  };
+  readonly push_cursors: {
+    readonly session_id: string;
+    readonly transcript_path: string;
+    readonly offset: number;
+  };
+  readonly push_session_starts: {
+    readonly session_id: string;
+    readonly at: number;
+    readonly after_check: number;
+  };
 }

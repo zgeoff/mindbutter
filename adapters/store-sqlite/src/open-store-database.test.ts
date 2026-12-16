@@ -37,6 +37,10 @@ test('it creates the tables and the migration record on first use', async () => 
     { name: 'decision_versions' },
     { name: 'kysely_migration' },
     { name: 'kysely_migration_lock' },
+    { name: 'push_checks' },
+    { name: 'push_cursors' },
+    { name: 'push_matches' },
+    { name: 'push_session_starts' },
     { name: 'version_sources' },
   ]);
 });
@@ -57,7 +61,7 @@ test('it runs no migration twice when the file is opened again', async () => {
 
   const rows = sqlite.query('SELECT name FROM kysely_migration').all();
 
-  expect(rows).toStrictEqual([{ name: '0001-decisions' }]);
+  expect(rows).toStrictEqual([{ name: '0001-decisions' }, { name: '0002-push' }]);
 });
 
 async function setupTest() {

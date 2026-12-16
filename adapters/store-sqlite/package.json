@@ -21,6 +21,7 @@
   "dependencies": {
     "@logtape/logtape": "catalog:",
     "@mindbutter/decisions": "workspace:*",
+    "@mindbutter/push": "workspace:*",
     "@zgeoff/kysely-bun-sqlite": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",

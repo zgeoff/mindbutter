@@ -3,6 +3,8 @@ import { buildCLIConfig } from '../apps/cli/src/build-cli-config.ts';
 import { startTimer } from '../apps/cli/src/start-timer.ts';
 
 const config = buildCLIConfig({
+  afterOutput: () => {},
+  appendHookLog: () => Promise.resolve(),
   env: {},
   readStdin: () => Promise.resolve(''),
   waitForStopSignal: () => Promise.resolve(),

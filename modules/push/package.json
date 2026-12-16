@@ -1,0 +1,28 @@
+{
+  "name": "@mindbutter/push",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The rules for matching trigger phrases against what the owner and the agent say, and the ports they run on",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/mindbutter.git",
+    "directory": "modules/push"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils/*": "./src/test-utils/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast"
+  },
+  "dependencies": {
+    "@mindbutter/decisions": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

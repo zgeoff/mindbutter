@@ -28,7 +28,13 @@ export interface CLIDeps {
 
   // Starts a cancellable timer for a deadline measured in milliseconds from CLI startup.
   readonly startTimer: (deadlineMs: number) => Timer;
+
+  // Appends one line to the hook log, which says which hook gave up and why. It never throws.
+  readonly appendHookLog: (hook: string, reason: string) => Promise<void>;
 }
+
+// Runs `task` once the command's output is written, so a hook's answer never waits on it.
+export type AfterOutput = (task: () => Promise<void>) => void;
 
 export interface Timer {
   readonly elapsed: Promise<void>;

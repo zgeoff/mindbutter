@@ -13,7 +13,7 @@ index, on the store, contract and index parts as built.
 ```mermaid
 flowchart LR
   prompt[UserPromptSubmit hook] -->|"the owner's message"| server[mindbutter serve]
-  tool[PostToolUse hook] -->|"tool name"| server
+  tool[PostToolUse hook] -->|"session and transcript"| server
   server -->|"reads from the cursor"| transcript[(transcript)]
   server -->|"phrase match"| triggers[(trigger phrases)]
   server --> log[(push log)]
@@ -84,7 +84,7 @@ interface PushCheck {
   sessionID: string;
   cwd: string;
   moment: 'prompt' | 'tool';
-  source: { transcriptPath: string; from: number; to: number }; // byte range of the text checked
+  source: { transcriptPath: string; from: number; to: number } | null; // the byte range checked
   matches: {
     decisionID: DecisionID;
     version: number;
@@ -100,21 +100,34 @@ The push module declares its own port, which store-sqlite implements on the same
 ```ts
 // push module
 interface PushStore {
-  // current decisions placed at the place by rungAt, each with its ID, version, title, decision,
-  // why and the phrases that match the text
-  matchTriggers(texts: string[], place: Place): Promise<TriggerMatch[]>;
+  // current decisions that `rungAt` places at `where`, each with its ID, version, the word count
+  // of each phrase that matches a text as the matcher stems it, and the phrases; a decision in
+  // `alsoDecisionIDs` that holds there is kept with no phrases when nothing matched
+  matchTriggers(texts: string[], where: Where, alsoDecisionIDs: DecisionID[]): Promise<TriggerMatch[]>;
+  // the title, decision and why of each of these versions that is still current
+  readDecisionTexts(versions: PushedVersion[]): Promise<DecisionText[]>;
+  // where the matcher finds `phrase` in the first text that holds it, or null
+  readPhraseSpan(texts: string[], phrase: string): Promise<PhraseSpan | null>;
   readCursor(sessionID: string, transcriptPath: string): Promise<number>;
-  // writes the check, its matches and the new cursor in one transaction;
-  // { kind: 'cursor-moved' } when the cursor is no longer `from`, and writes nothing
-  commitCheck(check: NewPushCheck, from: number, to: number): Promise<CommitResult>;
+  // the versions delivered since the session's last start, and the matches left `prepared` since
+  // `preparedSinceMs` whose version no check delivered, one for each decision
+  readHistory(sessionID: string, preparedSinceMs: number): Promise<PushHistory>;
+  // writes the check, its matches and the cursor at `check.source.to` in one transaction;
+  // { kind: 'cursor-moved' } when the cursor is no longer `guard.expectedCursor`, and writes
+  // nothing; a match is written `already-pushed` when another check of the session prepared its
+  // version since `guard.inFlightSinceMs`, or a hook delivered it since the session's last start
+  commitCheck(check: LoggedCheck, guard: CommitGuard): Promise<CommitResult>;
   markDelivered(checkID: string): Promise<void>;
-  markSessionStart(sessionID: string, at: number): Promise<void>;
-  readChecks(input: PushListInput): Promise<StoredPushCheck[]>;
+  markSessionStart(sessionID: string, atMs: number): Promise<void>;
+  readChecks(query: PushListQuery): Promise<LoggedCheck[]>;
 }
 
 interface Transcript {
-  // the agent's text and each tool's input written between two byte offsets
-  readAgentText(path: string, from: number): Promise<{ texts: string[]; to: number }>;
+  // the agent's text and each tool input from the byte offset to the last complete line, and the
+  // file's size; with `to`, that range. A stretch over 64 KiB reads its last 64 KiB
+  readAgentText(path: string, from: number, to?: number): Promise<TranscriptRead>;
+  // the first message of the owner's that starts at or after the offset, or null
+  readOwnerMessage(path: string, from: number): Promise<string | null>;
 }
 // adapters: transcript-file reads Claude Code's and Codex's transcript formats
 ```
@@ -124,8 +137,10 @@ The tables:
 ```text
 push_checks
   id            text      -- the primary key
-  session_id, cwd, moment, transcript_path  text
-  from_offset, to_offset  integer
+  session_id, cwd, moment  text
+  transcript_path  text   -- null for a prompt check with no transcript
+  from_offset, to_offset  integer  -- null with no transcript
+  prompt_offset integer   -- on a prompt check with a transcript, where the owner's message goes in
   at            integer   -- epoch milliseconds
 push_matches
   check_id      text      -- with decision_id, the primary key
@@ -138,6 +153,7 @@ push_cursors
 push_session_starts
   session_id    text
   at            integer
+  after_check   integer   -- the last push_checks row written before the start
 ```
 
 ## Constraints
@@ -161,15 +177,24 @@ push_session_starts
   text and the tool inputs since the cursor.
 - Both moments share one cursor for each session and transcript. A subagent's transcript has its own
   cursor.
-  A check whose cursor moved under it reads again from the new cursor. Text a tool check already
-  read, such as a question written before a tool call, isn't checked again at the next prompt.
+  A check whose cursor moved under it reads again from the new cursor, three times at most. Text a
+  tool check already read, such as a question written before a tool call, isn't checked again at the
+  next prompt.
 - A match is logged `prepared` when the check commits, and `pushed` when the hook calls
-  `pushes.delivered` after printing. Only `pushed` counts toward `already-pushed`, so a push the agent
-  never saw goes out again. The next check in the session also pushes each match left `prepared`
-  in the last 10 minutes, within the cap.
+  `pushes.delivered` after printing. Only a delivered push, or another check's push still in
+  flight, counts toward `already-pushed`, so a push the agent never saw goes out again. The next
+  check in the session also pushes each match left `prepared` in the last 10 minutes, within the
+  cap.
 - The log keeps no copy of the text checked. It keeps the transcript path and byte range, and
-  `pushes.list` reads each excerpt from the transcript, or returns `null` when the file is gone. The
-  owner's message is read as the first message of the owner's after the range.
+  `pushes.list` reads each excerpt from the transcript, or returns `null` when the file is gone. A
+  prompt check records the transcript's size at the moment it reads it, because Claude Code writes
+  the owner's message after the hook runs. `pushes.list` reads the owner's message as the first one
+  at or after that offset.
+- A match prepared less than a second ago may still be on its way to the agent, so only an older one
+  goes out again. A check of the same session that prepares the same version within that second logs
+  it `already-pushed`.
+- A session start counts from the last check written before it, by row order, so a check and a start
+  in the same millisecond keep their order.
 - A hook that gets no answer from the daemon within 1 second pushes nothing, appends one line to
   `$XDG_STATE_HOME/mindbutter/hook.log`, and exits 0.
 - `pushes.check` returns within 200 ms with 10,000 decisions in the store, reading at most 64 KiB of
@@ -180,6 +205,11 @@ push_session_starts
   neither MCP tools nor in the CLI's help. `pushes.list` is the tool `mindbutter_pushes_list` and the
   command `mindbutter pushes list`, and the CLI's interceptor leaves its `sessionID` out.
 - `decision_search` indexes each decision's trigger phrases too.
+- mindbutter never checks a tool input that runs the `mindbutter decisions` or `mindbutter pushes`
+  command, or the input of one of mindbutter's MCP tools, so a decision just recorded isn't pushed
+  back.
+- When the prompt hook gets no transcript path, it checks the owner's message alone, with no cursor,
+  and logs the check with no source. When the tool hook gets none, it checks nothing.
 
 ## Designer's calls and assumptions
 

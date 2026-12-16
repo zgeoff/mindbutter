@@ -6,6 +6,8 @@ import { startTimer } from './start-timer.ts';
 
 test('it matches the committed snapshot, which `bun run render` writes', () => {
   const config = buildCLIConfig({
+    afterOutput: () => {},
+    appendHookLog: () => Promise.resolve(),
     env: {},
     readStdin: () => Promise.resolve(''),
     waitForStopSignal: () => Promise.resolve(),
