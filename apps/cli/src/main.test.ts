@@ -173,3 +173,46 @@ test.each([['user-prompt-submit'], ['post-tool-use']])(
     ]);
   },
 );
+
+test('it exits within a second of its start when the daemon pushes and then never takes the delivery', async () => {
+  const ctx = await setupTest();
+
+  const daemon = Bun.serve({
+    port: 0,
+    fetch: (request) =>
+      new URL(request.url).pathname === '/rpc/pushes/check'
+        ? Response.json({
+            json: {
+              checkID: 'chk_1',
+              context: 'mindbutter: add a changelog entry',
+              pushed: ['dec_1'],
+            },
+          })
+        : new Promise<Response>(() => {}),
+  });
+
+  const hook = await ctx.runHook({
+    hook: 'user-prompt-submit',
+    port: daemon.port ?? 0,
+    closeStdin: true,
+    stdin: {
+      session_id: 's1',
+      cwd: '/tmp',
+      transcript_path: '/tmp/t.jsonl',
+      prompt: 'add a changelog entry',
+    },
+  });
+
+  await daemon.stop(true);
+
+  expect([hook.exitCode, hook.elapsedMs < 1000, JSON.parse(hook.stdout)]).toStrictEqual([
+    0,
+    true,
+    {
+      hookSpecificOutput: {
+        hookEventName: 'UserPromptSubmit',
+        additionalContext: 'mindbutter: add a changelog entry',
+      },
+    },
+  ]);
+});

@@ -31,12 +31,33 @@ configureSync({
 
 const argv = process.argv.slice(2);
 
+// Every hook prints its answer and exits within a second of the process's start, whatever stalls,
+// such as a daemon call after the output or a hook log on a slow disk. This leaves the rest of the
+// second to Bun's exit. A hook that printed nothing by then prints `{}`.
+const HOOK_EXIT_MS = 900;
+let wroteStdout = false;
+
+if (argv[0] === 'hook') {
+  setTimeout(
+    () => {
+      if (!wroteStdout) {
+        process.stdout.write('{}\n');
+      }
+
+      process.exit(0);
+    },
+    Math.max(0, HOOK_EXIT_MS - performance.now()),
+  ).unref();
+}
+
 const exitCode = await runMindbutter({
   argv,
   env: process.env,
   cwd: process.cwd(),
   io: {
     writeStdout: (text) => {
+      wroteStdout = true;
+
       process.stdout.write(text);
     },
     writeStderr: (text) => {
