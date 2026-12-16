@@ -82,6 +82,31 @@ test('it lets another connection read what a transaction committed', async () =>
   expect(versions.length).toBe(1);
 });
 
+test('it reads none of a write that another connection commits while a snapshot is open', async () => {
+  const ctx = await setupTest();
+  const other = await createSQLiteStore(ctx.path);
+
+  onTestFinished(async () => {
+    await other.close();
+  });
+
+  await ctx.store.transact((tx) => tx.appendVersion(buildMockStoredVersion(), 'hash-1'));
+
+  const read = await ctx.store.readSnapshot(async (snapshot) => {
+    const versions = await snapshot.readDecision('dec_mock0001');
+
+    await other.store.transact((tx) =>
+      tx.appendVersion(buildMockStoredVersion({ version: 2 }), 'hash-2'),
+    );
+
+    const latest = await snapshot.readLatest();
+
+    return { versions: versions.length, latest: latest.map((version) => version.version) };
+  });
+
+  expect(read).toStrictEqual({ versions: 1, latest: [1] });
+});
+
 test('it keeps the stored versions when the database is opened again', async () => {
   const ctx = await setupTest();
 

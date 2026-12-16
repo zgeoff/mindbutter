@@ -323,5 +323,22 @@ export function resolveDecisionStoreContract(): ContractCase[] {
         ]);
       },
     ],
+    [
+      'reads the versions with their sources, and the latest versions, in a snapshot',
+      async (store) => {
+        await store.transact((tx) => tx.appendVersion(buildMockStoredVersion(), 'hash-1'));
+        await store.attachSource('dec_mock0001', 1, transcript);
+
+        const read = await store.readSnapshot(async (snapshot) => ({
+          versions: await snapshot.readDecision('dec_mock0001'),
+          latest: await snapshot.readLatest(),
+        }));
+
+        expect(read).toStrictEqual({
+          versions: [{ ...buildMockStoredVersion(), transcript }],
+          latest: [expect.objectContaining({ decisionID: 'dec_mock0001', version: 1 })],
+        });
+      },
+    ],
   ];
 }

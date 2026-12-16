@@ -154,7 +154,18 @@ export interface StoreTransaction {
   readonly appendVersion: (version: StoredVersion, requestHash: string) => Promise<void>;
 }
 
+export interface StoreSnapshot {
+  readonly readDecision: (decisionID: DecisionID) => Promise<ReadVersion[]>;
+  readonly readLatest: () => Promise<LatestVersion[]>;
+}
+
 export interface DecisionStore {
+  // Runs `work` against one snapshot of the store, which no write that lands while `work` runs
+  // changes. It takes no write lock.
+  readonly readSnapshot: <Result>(
+    work: (snapshot: StoreSnapshot) => Promise<Result>,
+  ) => Promise<Result>;
+
   // Runs `work` in one write transaction, which holds the write lock before `work` reads anything.
   // Calls that overlap run one after another. A throw from `work` undoes every append.
   readonly transact: <Result>(work: (tx: StoreTransaction) => Promise<Result>) => Promise<Result>;

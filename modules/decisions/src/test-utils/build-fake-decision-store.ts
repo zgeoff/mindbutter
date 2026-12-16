@@ -15,12 +15,21 @@ interface FakeState {
 }
 
 // The in-memory second adapter of DecisionStore. It holds a lock for each transaction and undoes a
-// transaction's appends when its work throws.
+// transaction's appends when its work throws. A snapshot reads a copy of the versions taken when it
+// opens, and takes no lock.
 export function buildFakeDecisionStore(): DecisionStore {
   const state: FakeState = { versions: [], writes: new Map() };
   let lastTransaction: Promise<void> = Promise.resolve();
 
   return {
+    readSnapshot: (work) => {
+      const versions = [...state.versions];
+
+      return work({
+        readDecision: (decisionID) => Promise.resolve(collectVersions(versions, decisionID)),
+        readLatest: () => Promise.resolve(collectLatest(versions)),
+      });
+    },
     transact: async (work) => {
       const previous = lastTransaction;
       const finished = Promise.withResolvers<void>();
@@ -45,49 +54,11 @@ export function buildFakeDecisionStore(): DecisionStore {
   };
 }
 
-async function runTransaction<Result>(
-  state: FakeState,
-  work: (tx: StoreTransaction) => Promise<Result>,
-): Promise<Result> {
-  const staged: FakeState = { versions: [...state.versions], writes: new Map(state.writes) };
-
-  const result = await work({
-    readDecision: (decisionID) =>
-      Promise.resolve(
-        collectVersions(staged.versions, decisionID).map((version) => toStoredVersion(version)),
-      ),
-    readLatest: () => Promise.resolve(collectLatest(staged.versions)),
-    readWrite: (requestHash) => Promise.resolve(staged.writes.get(requestHash) ?? null),
-    appendVersion: (version, requestHash) => {
-      appendStaged(staged, version, requestHash);
-
-      return Promise.resolve();
-    },
-  });
-
-  // Keep what the work appended and nothing else, so a source attached while it ran stays.
-  for (const version of staged.versions.slice(state.versions.length)) {
-    state.versions.push(version);
-  }
-
-  for (const [requestHash, written] of staged.writes) {
-    state.writes.set(requestHash, written);
-  }
-
-  return result;
-}
-
 function collectVersions(versions: readonly ReadVersion[], decisionID: string): ReadVersion[] {
   return versions
     .filter((version) => version.decisionID === decisionID)
     .toSorted((first, second) => first.version - second.version)
     .map((version) => structuredClone(version));
-}
-
-function toStoredVersion(version: ReadVersion): StoredVersion {
-  const { transcript: _, ...stored } = version;
-
-  return stored;
 }
 
 function collectLatest(versions: readonly ReadVersion[]): LatestVersion[] {
@@ -126,6 +97,44 @@ function toLatestVersion(version: ReadVersion, recordedAt: string): LatestVersio
     where: version.where,
     recordedAt,
   };
+}
+
+async function runTransaction<Result>(
+  state: FakeState,
+  work: (tx: StoreTransaction) => Promise<Result>,
+): Promise<Result> {
+  const staged: FakeState = { versions: [...state.versions], writes: new Map(state.writes) };
+
+  const result = await work({
+    readDecision: (decisionID) =>
+      Promise.resolve(
+        collectVersions(staged.versions, decisionID).map((version) => toStoredVersion(version)),
+      ),
+    readLatest: () => Promise.resolve(collectLatest(staged.versions)),
+    readWrite: (requestHash) => Promise.resolve(staged.writes.get(requestHash) ?? null),
+    appendVersion: (version, requestHash) => {
+      appendStaged(staged, version, requestHash);
+
+      return Promise.resolve();
+    },
+  });
+
+  // Keep what the work appended and nothing else, so a source attached while it ran stays.
+  for (const version of staged.versions.slice(state.versions.length)) {
+    state.versions.push(version);
+  }
+
+  for (const [requestHash, written] of staged.writes) {
+    state.writes.set(requestHash, written);
+  }
+
+  return result;
+}
+
+function toStoredVersion(version: ReadVersion): StoredVersion {
+  const { transcript: _, ...stored } = version;
+
+  return stored;
 }
 
 function appendStaged(staged: FakeState, version: StoredVersion, requestHash: string): void {

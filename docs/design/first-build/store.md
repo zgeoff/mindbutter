@@ -32,6 +32,9 @@ interface DecisionStore {
   // Runs `work` in one write transaction. SQLite takes the write lock with BEGIN IMMEDIATE before
   // `work` reads anything; the fake holds a lock.
   transact<T>(work: (tx: StoreTransaction) => Promise<T>): Promise<T>;
+  // Runs `work` against one snapshot that no write landing meanwhile changes, and takes no lock, so a
+  // read of one decision never pairs its versions with a state they never had.
+  readSnapshot<T>(work: (snapshot: { readDecision: …; readLatest: … }) => Promise<T>): Promise<T>;
   readDecision(decisionID: DecisionID): Promise<StoredVersion[]>; // oldest first; empty when unknown
   readLatest(): Promise<LatestVersion[]>; // the highest-numbered version of every decision
   attachSource(decisionID: DecisionID, version: number, transcript: { path: string; toolUseID: string }): Promise<void>;

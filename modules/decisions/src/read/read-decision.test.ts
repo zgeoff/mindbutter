@@ -3,9 +3,11 @@ import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildCountingIDSource } from '../test-utils/build-counting-id-source.ts';
 import { buildDecisionSeeder } from '../test-utils/build-decision-seeder.ts';
 import { buildFakeDecisionStore } from '../test-utils/build-fake-decision-store.ts';
+import { buildMockCorrectInput } from '../test-utils/build-mock-correct-input.ts';
 import { buildMockRetractInput } from '../test-utils/build-mock-retract-input.ts';
 import { buildStubWorkspace } from '../test-utils/build-stub-workspace.ts';
 import type { WorkspaceRead } from '../types.ts';
+import { correctDecision } from '../write/correct-decision.ts';
 import { retractDecision } from '../write/retract-decision.ts';
 import { readDecision } from './read-decision.ts';
 
@@ -112,39 +114,55 @@ test('it reads a retracted decision as retracted, and what it replaced as curren
   ]).toStrictEqual(['retracted', 'current']);
 });
 
-test('it reads a retracted decision with its retraction when a retract lands between the reads', async () => {
+test('it reads the decision as it was when the read began, when corrections land during the read', async () => {
   const ctx = setupTest();
 
   const recorded = await ctx.seed.decision();
 
   const real = ctx.store;
-  let retracted = false;
+  let latestVersion = recorded.version;
+
+  const correctOnce = async () => {
+    await correctDecision(
+      ctx,
+      buildMockCorrectInput({
+        decisionID: recorded.decisionID,
+        version: latestVersion,
+        changes: { title: `Title ${latestVersion + 1}` },
+      }),
+    );
+
+    latestVersion += 1;
+  };
 
   const racing: typeof real = {
     ...real,
     readDecision: async (decisionID) => {
       const versions = await real.readDecision(decisionID);
 
-      if (!retracted) {
-        retracted = true;
-
-        await retractDecision(
-          ctx,
-          buildMockRetractInput({ decisionID: recorded.decisionID, version: recorded.version }),
-        );
-      }
+      await correctOnce();
 
       return versions;
     },
+    readSnapshot: (work) =>
+      real.readSnapshot((snapshot) =>
+        work({
+          ...snapshot,
+          readDecision: async (decisionID) => {
+            const versions = await snapshot.readDecision(decisionID);
+
+            await correctOnce();
+
+            return versions;
+          },
+        }),
+      ),
   };
 
   const result = await readDecision({ ...ctx, store: racing }, recorded.decisionID);
 
   expect(result).toMatchObject({
     kind: 'found',
-    decision: {
-      state: 'retracted',
-      versions: [{ change: { kind: 'recorded' } }, { change: { kind: 'retracted' } }],
-    },
+    decision: { state: 'current', versions: [{ version: 1, change: { kind: 'recorded' } }] },
   });
 });
