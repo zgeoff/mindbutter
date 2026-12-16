@@ -11,7 +11,7 @@ const meta = mcp.tool({
   name: 'mindbutter_decisions_retract',
   title: 'Retract a recorded decision',
   description:
-    "Retracts a recorded decision that was never the owner's, such as an agent's own choice or a duplicate, and returns its decisionID and the new version. The record stays in the history, and what it replaced becomes current again. Use it when a record is wrong in its substance. To fix a detail of a record, use mindbutter_decisions_correct, and when the owner changed their mind, record the new decision with mindbutter_decisions_record and `replaces`. Pass the latest version you read as `latestVersion`; when another write landed first, it fails with STALE_VERSION.",
+    "Retracts a recorded decision that was never the owner's, such as an agent's own choice or a duplicate, and returns its decisionID and the new version. The record stays in the history, and a decision it replaced becomes current again, unless another current decision also replaces it. Use it when a record is wrong in its substance. To fix a detail of a record, use mindbutter_decisions_correct, and when the owner changed their mind, record the new decision with mindbutter_decisions_record and `replaces`. Pass the latest version you read as `latestVersion`; when another write landed first, it fails with STALE_VERSION.",
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
 });
 

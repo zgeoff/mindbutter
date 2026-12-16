@@ -263,7 +263,7 @@
                   "description": "One line of 1 to 100 characters that names the decision, such as 'Release notes name each change a user can see'.",
                   "maxLength": 100,
                   "minLength": 1,
-                  "pattern": "^[^\\r\\n]*$",
+                  "pattern": "^[^\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$",
                   "type": "string"
                 },
                 "transcript": {
@@ -295,7 +295,7 @@
                   "items": {
                     "maxLength": 60,
                     "minLength": 1,
-                    "pattern": "^[^\\r\\n]*$",
+                    "pattern": "^[^\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$",
                     "type": "string"
                   },
                   "maxItems": 5,
@@ -326,6 +326,7 @@
                     },
                     "sessionID": {
                       "description": "The session the decision was made in.",
+                      "minLength": 1,
                       "type": "string"
                     }
                   },
@@ -412,6 +413,7 @@
               },
               "sessionID": {
                 "description": "The session the decision was made in.",
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -615,6 +617,7 @@
                     },
                     "sessionID": {
                       "description": "The session the decision was made in.",
+                      "minLength": 1,
                       "type": "string"
                     }
                   },
@@ -1022,6 +1025,7 @@
                     },
                     "sessionID": {
                       "description": "The session the decision was made in.",
+                      "minLength": 1,
                       "type": "string"
                     }
                   },

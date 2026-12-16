@@ -1,9 +1,9 @@
-**@mindbutter/cli** is the mindbutter command line. It calls the daemon, and prints JSON, or
-readable text with `--human`.
+**@mindbutter/cli** is the mindbutter command line. It calls the daemon, and prints what the daemon
+answers.
 
 ```sh
 mindbutter serve &
-mindbutter decisions list --human
+mindbutter decisions list
 ```
 
 Each `decisions` command comes from the contract, and `mindbutter hook post-tool-use` attaches the

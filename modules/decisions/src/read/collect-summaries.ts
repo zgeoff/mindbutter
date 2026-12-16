@@ -44,7 +44,10 @@ export function collectSummaries(
       };
     })
     .filter((entry) => {
-      const sinceOk = filter.since === undefined || entry.summary.recordedAt >= filter.since;
+      const sinceOk =
+        filter.since === undefined ||
+        Date.parse(entry.summary.recordedAt) >= Date.parse(filter.since);
+
       const rungOk = filter.holds === undefined || entry.rung === filter.holds;
 
       return wanted.includes(entry.summary.state) && sinceOk && rungOk && entry.rung !== null;

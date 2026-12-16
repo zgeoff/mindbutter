@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
+import { buildMockRecordInput } from '@mindbutter/server/test-utils/build-mock-record-input';
+import { callMcp } from '@mindbutter/server/test-utils/call-mcp';
 import { startTestServer } from '@mindbutter/server/test-utils/start-test-server';
+import { z } from 'zod';
 import { buildRecordJSON } from './test-utils/build-record-json.ts';
 import { parseWritten } from './test-utils/parse-written.ts';
 import { runTestCLI } from './test-utils/run-test-cli.ts';
@@ -111,9 +114,16 @@ test('it tells the caller to start mindbutter serve when the daemon is down', as
 
 test('it attaches the transcript place of an MCP write through the post-tool-use hook', async () => {
   const ctx = await setupTest();
-  const recorded = await ctx.run(['decisions', 'record', '--input', ctx.record]);
 
-  const written = parseWritten(recorded.stdout);
+  // The response is the daemon's own MCP answer, not one the test invents.
+  const response = await callMcp({
+    url: ctx.url,
+    method: 'tools/call',
+    params: {
+      name: 'mindbutter_decisions_record',
+      arguments: buildMockRecordInput({ sessionID: ctx.session }),
+    },
+  });
 
   const hook = await ctx.run(
     ['hook', 'post-tool-use'],
@@ -121,11 +131,15 @@ test('it attaches the transcript place of an MCP write through the post-tool-use
       tool_name: 'mcp__mindbutter__mindbutter_decisions_record',
       tool_use_id: 'toolu_01',
       transcript_path: '/home/ada/.claude/projects/kite/s1.jsonl',
-      tool_response: { structuredContent: { kind: 'recorded', ...written } },
+      tool_response: response,
     }),
   );
 
-  const read = await ctx.run(['decisions', 'get', written.decisionID]);
+  const decisionID = z
+    .object({ structuredContent: z.object({ decisionID: z.string() }) })
+    .parse(response).structuredContent.decisionID;
+
+  const read = await ctx.run(['decisions', 'get', decisionID]);
 
   expect([hook.exitCode, hook.stdout]).toStrictEqual([0, '{}\n']);
 

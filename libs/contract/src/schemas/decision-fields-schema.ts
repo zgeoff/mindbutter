@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { holdsSchema } from './holds-schema.ts';
 
-const oneLine = /^[^\r\n]*$/u;
+// Every character that starts a new line: LF, VT, FF, CR, NEL, and the line and paragraph separators.
+const oneLine = /^[^\n\v\f\r\u0085\u2028\u2029]*$/u;
 
 const rejectedSchema = z.object({
   option: z.string().min(1).describe('An option the owner turned down.'),

@@ -57,3 +57,33 @@ test('it names the list command, with the flags the CLI takes, when it drops lin
     'mindbutter decisions list --cwd /home/ada/src/kite --session-i-d s1',
   );
 });
+
+test('it keeps the index within the limit when the folder path is long', () => {
+  const decisions = Array.from({ length: 120 }, (_, number) => ({
+    summary: buildMockDecisionSummary({ decisionID: `dec_${number}`, title: 'x'.repeat(100) }),
+    rung: 'repo' as const,
+  }));
+
+  const index = buildIndex(
+    { cwd: `/${'a'.repeat(500)}`, sessionID: 's1' },
+    buildMockWhere(),
+    decisions,
+  );
+
+  expect(index.text.length).toBeLessThanOrEqual(10_000);
+});
+
+test('it quotes a folder with a space in the list command', () => {
+  const decisions = Array.from({ length: 400 }, (_, number) => ({
+    summary: buildMockDecisionSummary({ decisionID: `dec_${number}`, title: 'x'.repeat(60) }),
+    rung: 'repo' as const,
+  }));
+
+  const index = buildIndex(
+    { cwd: "/tmp/Client's Work", sessionID: 's1' },
+    buildMockWhere(),
+    decisions,
+  );
+
+  expect(index.text).toContain(`--cwd '/tmp/Client'\\''s Work' --session-i-d s1`);
+});

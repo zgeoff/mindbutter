@@ -1,7 +1,7 @@
 import { join } from 'node:path';
+import { parseDaemonPort } from '@mindbutter/contract';
 import { z } from 'zod';
 import type { ConfigResult } from '../types.ts';
-import { parseDaemonPort } from './parse-daemon-port.ts';
 
 const envSchema = z.object({
   MINDBUTTER_DB: z.string().min(1).optional(),

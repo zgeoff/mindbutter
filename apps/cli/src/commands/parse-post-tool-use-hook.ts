@@ -13,7 +13,10 @@ export type PostToolUseOutcome =
   | { readonly kind: 'skip'; readonly reason: string }
   | { readonly kind: 'unreadable'; readonly message: string };
 
-const WRITE_TOOL = /(?:^|__)mindbutter_decisions_(?:record|correct|retract)$/u;
+// The MCP server must be mindbutter's own: named `mindbutter`, or a plugin's `..._mindbutter`.
+// Another server's tool of the same name must not attach its transcript as a source.
+const WRITE_TOOL =
+  /^mcp__(?:[\w-]+_)?mindbutter__mindbutter_decisions_(?:record|correct|retract)$/u;
 
 const hookSchema = z.object({
   tool_name: z.string(),

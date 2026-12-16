@@ -1,10 +1,16 @@
 import { expect, test } from 'bun:test';
+import { readdirSync, readlinkSync } from 'node:fs';
+import { join } from 'node:path';
 import type { contract } from '@mindbutter/contract';
 import { ORPCError, createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import type { ContractRouterClient } from '@orpc/contract';
+import { createTempDir } from '@zgeoff/testing/fs';
+import { z } from 'zod';
+import { startServer } from './start-server.ts';
 import { buildMockRecordInput } from './test-utils/build-mock-record-input.ts';
 import { callMcp } from './test-utils/call-mcp.ts';
+import { openSplitRequest } from './test-utils/open-split-request.ts';
 import { postToServer } from './test-utils/post-to-server.ts';
 import { startTestServer } from './test-utils/start-test-server.ts';
 
@@ -190,10 +196,11 @@ test('it searches the recorded decisions by a word of their title', async () => 
     query: 'release',
   });
 
-  expect(found).toMatchObject({
-    searchMode: 'keyword',
-    hits: [{ title: input.title, holdsHere: true }],
-  });
+  expect([
+    found.searchMode,
+    found.unencoded,
+    found.hits.map((hit) => [hit.title, hit.holdsHere]),
+  ]).toStrictEqual(['keyword', 0, [[input.title, true]]]);
 });
 
 test('it refuses a request that carries an Origin header', async () => {
@@ -240,17 +247,19 @@ test('it serves as MCP tools every procedure but attachSource', async () => {
   const ctx = await setupTest();
   const result = await callMcp({ url: ctx.url, method: 'tools/list', params: {} });
 
-  expect(result).toMatchObject({
-    tools: [
-      { name: 'mindbutter_decisions_record' },
-      { name: 'mindbutter_decisions_correct' },
-      { name: 'mindbutter_decisions_retract' },
-      { name: 'mindbutter_decisions_get' },
-      { name: 'mindbutter_decisions_list' },
-      { name: 'mindbutter_decisions_search' },
-      { name: 'mindbutter_decisions_index' },
-    ],
-  });
+  const toolSchema = z.object({ name: z.string() });
+  const listed = z.object({ tools: z.array(toolSchema) }).parse(result);
+  const names = listed.tools.map((tool) => tool.name);
+
+  expect(names).toStrictEqual([
+    'mindbutter_decisions_record',
+    'mindbutter_decisions_correct',
+    'mindbutter_decisions_retract',
+    'mindbutter_decisions_get',
+    'mindbutter_decisions_list',
+    'mindbutter_decisions_search',
+    'mindbutter_decisions_index',
+  ]);
 });
 
 test('it records a decision through the MCP record tool', async () => {
@@ -275,4 +284,64 @@ test('it stops by refusing connections', async () => {
   );
 
   expect(answer).toBeInstanceOf(Error);
+});
+
+test('it answers a call whose body is still arriving when it is told to stop', async () => {
+  const ctx = await setupTest();
+
+  const request = await openSplitRequest({
+    port: ctx.port,
+    path: '/rpc/decisions/list',
+    body: { json: {} },
+  });
+
+  const stopped = ctx.server.stop();
+
+  const statusLine = await request.finish();
+
+  await stopped;
+
+  expect(statusLine).toBe('HTTP/1.1 200 OK');
+});
+
+test('it closes the database when the port is taken', async () => {
+  const ctx = await setupTest();
+
+  const folder = createTempDir('mindbutter-test-taken');
+  const dbPath = join(folder.path, 'data', 'taken.db');
+
+  const refused = await startServer({ port: ctx.port, dbPath }, { writeLog: () => {} }).catch(
+    (error: unknown) => error,
+  );
+
+  const open = readdirSync('/proc/self/fd').filter((fd) => {
+    try {
+      return readlinkSync(`/proc/self/fd/${fd}`).startsWith(dbPath);
+    } catch {
+      return false;
+    }
+  });
+
+  expect([refused instanceof Error, open]).toStrictEqual([true, []]);
+});
+
+test('it searches the recorded decisions by a word of their decision text', async () => {
+  const ctx = await setupTest();
+
+  const input = buildMockRecordInput({
+    title: 'Color choice',
+    decision: 'Use teal in the footer',
+    triggers: [],
+    ownerWords: 'Pick the colors.',
+  });
+
+  await ctx.client.decisions.record(input);
+
+  const found = await ctx.client.decisions.search({
+    cwd: input.cwd,
+    sessionID: input.sessionID,
+    query: 'teal',
+  });
+
+  expect(found.hits.map((hit) => hit.title)).toStrictEqual(['Color choice']);
 });

@@ -1,4 +1,4 @@
-import { parseDaemonPort } from '@mindbutter/server';
+import { parseDaemonPort } from '@mindbutter/contract';
 import { runContractCLI } from '@zgeoff/orpc-cli';
 import type { ExitCode } from '@zgeoff/orpc-cli';
 import { buildCLIConfig } from './build-cli-config.ts';

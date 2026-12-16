@@ -11,7 +11,12 @@ export function pickRequestRefusal(headers: RequestHeaders, port: number): strin
     return 'The daemon refuses a request that carries an Origin header, because only a web page sends one.';
   }
 
+  // A client leaves the port out of the Host header when it is the HTTP default, 80.
   const allowed = [`127.0.0.1:${port}`, `localhost:${port}`];
+
+  if (port === 80) {
+    allowed.push('127.0.0.1', 'localhost');
+  }
 
   if (headers.host === null || !allowed.includes(headers.host.toLowerCase())) {
     return `The daemon serves only a Host of 127.0.0.1 or localhost on port ${port}.`;

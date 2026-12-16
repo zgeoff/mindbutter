@@ -33,14 +33,14 @@ export const errors = {
   noRepo: {
     NO_REPO: {
       message:
-        'The decision holds on a repo or a branch, but `cwd` is not in a git repo. Pass the folder of the repo, or hold on session or everywhere.',
+        'The decision holds on a repo or a branch, but `cwd` is not in a git repo. When you record, pass the folder of the repo, or hold on session or everywhere. When you correct, `cwd` is the folder the decision was first written from, so set `changes.holds` to session or everywhere, or fix its place in `changes.where`.',
       data: z.object({ cwd: z.string() }),
     },
   },
   noBranch: {
     NO_BRANCH: {
       message:
-        'The decision holds on a branch, but the repo is on a detached HEAD. Check out a branch, or hold on repo, session or everywhere.',
+        'The decision holds on a branch, but the repo is on a detached HEAD. When you record, check out a branch, or hold on repo, session or everywhere. When you correct, `cwd` is the folder the decision was first written from, so set `changes.holds` to repo, session or everywhere, or fix its place in `changes.where`.',
       data: z.object({ cwd: z.string() }),
     },
   },

@@ -6,11 +6,14 @@ interface KeywordQuery {
   readonly place: Where;
   readonly limit: number;
   readonly states?: readonly State[] | undefined;
+
+  // The decision text and reason of each decision's latest version, by decision ID.
+  readonly texts?: ReadonlyMap<string, string> | undefined;
 }
 
-// Ranks the decisions that mention a word of the query in their title, trigger phrases or the
-// start of the owner's message, most words first and then newest first. A decision that doesn't
-// hold at the place still ranks, with `holdsHere` false.
+// Ranks the decisions that mention a word of the query in their title, trigger phrases, the start
+// of the owner's message, or the text and reason, most words first and then newest first. A
+// decision that doesn't hold at the place still ranks, with `holdsHere` false.
 export function collectKeywordHits(
   latest: readonly LatestVersion[],
   query: KeywordQuery,
@@ -30,7 +33,12 @@ export function collectKeywordHits(
     (entry) => {
       const version = byID.get(entry.summary.decisionID);
 
-      const text = [entry.summary.title, ...(version?.triggers ?? []), version?.ownerWords ?? '']
+      const text = [
+        entry.summary.title,
+        ...(version?.triggers ?? []),
+        version?.ownerWords ?? '',
+        query.texts?.get(entry.summary.decisionID) ?? '',
+      ]
         .join(' ')
         .toLowerCase();
 

@@ -2,9 +2,6 @@ import type { DecisionSummary, Holds, IndexResult, Place, Where } from '../types
 
 // The index's character limit, as decision 0007 sets it.
 const INDEX_LIMIT = 10_000;
-
-// Room kept for the count line.
-const COUNT_LINE_RESERVE = 300;
 const RUNGS: readonly Holds[] = ['session', 'branch', 'repo', 'everywhere'];
 
 interface IndexedDecision {
@@ -31,13 +28,15 @@ export function buildIndex(
     .toSorted((left, right) => RUNGS.indexOf(left.rung) - RUNGS.indexOf(right.rung))
     .map((entry) => `- ${entry.summary.decisionID} [${entry.rung}] ${entry.summary.title}`);
 
+  // Room for the longest count line, which says every decision was left out.
+  const reserve = buildCountLine(place, 0, lines.length).length + 1;
   let used = header.join('\n').length;
   const shown: string[] = [];
 
   for (const line of lines) {
     const next = used + line.length + 1;
 
-    if (next > INDEX_LIMIT - COUNT_LINE_RESERVE) {
+    if (next > INDEX_LIMIT - reserve) {
       break;
     }
 
@@ -47,11 +46,18 @@ export function buildIndex(
   }
 
   const dropped = lines.length - shown.length;
-
-  const count =
-    dropped === 0
-      ? `${shown.length} decisions shown.`
-      : `${shown.length} decisions shown, ${dropped} left out: mindbutter decisions list --cwd ${place.cwd} --session-i-d ${place.sessionID}`;
+  const count = buildCountLine(place, shown.length, dropped);
 
   return { text: [...header, ...shown, count].join('\n'), shown: shown.length, dropped };
+}
+
+function buildCountLine(place: Place, shown: number, dropped: number): string {
+  return dropped === 0
+    ? `${shown} decisions shown.`
+    : `${shown} decisions shown, ${dropped} left out: mindbutter decisions list --cwd ${quoteForShell(place.cwd)} --session-i-d ${quoteForShell(place.sessionID)}`;
+}
+
+// Quotes a value for a POSIX shell, so that the command an agent copies keeps it as one argument.
+function quoteForShell(value: string): string {
+  return /^[\w@%+=:,./-]+$/u.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`;
 }

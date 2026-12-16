@@ -190,7 +190,7 @@ mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127
 - An interceptor on the CLI's RPC link adds the CLI's working directory as `cwd` and
   `CLAUDE_CODE_SESSION_ID` as `sessionID` when the input leaves them out, for flags and `--input`
   JSON alike. It skips `list`, which the owner runs unscoped. With no
-  `CLAUDE_CODE_SESSION_ID`, as in Codex, the agent passes `--session-id` from the index header. Over
+  `CLAUDE_CODE_SESSION_ID`, as in Codex, the agent passes `--session-i-d` from the index header. Over
   MCP, the agent passes every field.
 - The MCP server registers only the procedures with tool metadata, through the registrar's filter,
   so `attachSource` and the push procedures the hooks call never become tools.

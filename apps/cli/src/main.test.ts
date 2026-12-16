@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openSplitRequest } from '@mindbutter/server/test-utils/open-split-request';
 import { postToServer } from '@mindbutter/server/test-utils/post-to-server';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { claimFreePorts, start } from '@zgeoff/testing/process';
 
-test('it stops the daemon cleanly on SIGTERM, with exit code 0', async () => {
+async function setupTest() {
   const folder = createTempDir('mindbutter-test-main');
   const port = claimFreePorts(1).take();
 
@@ -28,7 +29,29 @@ test('it stops the daemon cleanly on SIGTERM, with exit code 0', async () => {
     },
   });
 
-  const exitCode = await daemon.stop('SIGTERM');
+  return { daemon, port };
+}
 
-  expect([exitCode, daemon.output()]).toStrictEqual([0, expect.stringContaining('stopped')]);
+test('it stops the daemon cleanly on SIGTERM, with exit code 0', async () => {
+  const ctx = await setupTest();
+  const exitCode = await ctx.daemon.stop('SIGTERM');
+
+  expect([exitCode, ctx.daemon.output()]).toStrictEqual([0, expect.stringContaining('stopped')]);
+});
+
+test('it answers a call whose body is still arriving when SIGTERM comes', async () => {
+  const ctx = await setupTest();
+
+  const request = await openSplitRequest({
+    port: ctx.port,
+    path: '/rpc/decisions/list',
+    body: { json: {} },
+  });
+
+  const exited = ctx.daemon.stop('SIGTERM');
+
+  const statusLine = await request.finish();
+  const exitCode = await exited;
+
+  expect([exitCode, statusLine]).toStrictEqual([0, 'HTTP/1.1 200 OK']);
 });

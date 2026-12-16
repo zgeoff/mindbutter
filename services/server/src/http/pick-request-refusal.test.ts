@@ -29,3 +29,10 @@ test('it refuses a request with an Origin, even from localhost', () => {
 
   expect(refusal).toContain('Origin');
 });
+
+test.each([['127.0.0.1'], ['localhost'], ['127.0.0.1:80']])(
+  'it serves a request for the Host %s when the daemon listens on port 80',
+  (host) => {
+    expect(pickRequestRefusal({ host, origin: null }, 80)).toBeNull();
+  },
+);

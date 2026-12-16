@@ -4,9 +4,13 @@
   "agentGuidance": false,
   "boundaries": {
     "tags": {
-      // a client or a daemon reaches every other folder, and no service imports an app or a
-      // service. The one app edge to a service is the CLI's `mindbutter serve`, which starts the daemon
+      // a client or a daemon reaches every other folder, and no app or service imports another
       "app": {
+        "dependencies": { "allow": ["module", "adapter", "lib"] }
+      },
+      // the one client that starts a service: the CLI's `mindbutter serve` starts the daemon. Only
+      // the CLI carries this tag, so no other app can import a service, and no service imports it.
+      "daemon-host": {
         "dependencies": { "allow": ["module", "adapter", "lib", "service"] }
       },
       "service": {

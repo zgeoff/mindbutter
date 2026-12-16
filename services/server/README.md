@@ -16,7 +16,5 @@ if (config.kind === 'config') {
 }
 ```
 
-The daemon listens on `$MINDBUTTER_PORT` (default 4917), and keeps its database at `$MINDBUTTER_DB`
-or under `$XDG_DATA_HOME`. It refuses any request with an `Origin` header and any `Host` but
-`127.0.0.1` or `localhost` on its port. The design is in
-[Contract](../../docs/design/first-build/contract.md).
+The daemon refuses a request that a web page could send. The design, with its port and refusals, is
+in [Contract](../../docs/design/first-build/contract.md).

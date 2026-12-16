@@ -75,3 +75,28 @@ test.each([[''], ['not json'], ['{"tool_name":"Bash"}']])(
     expect(parsePostToolUseHook(stdin)).toMatchObject({ kind: 'unreadable' });
   },
 );
+
+test.each([['mcp__other__mindbutter_decisions_record'], ['mindbutter_decisions_record']])(
+  'it skips the tool %s, which is not of the mindbutter server',
+  (toolName) => {
+    const stdin = JSON.stringify({
+      tool_name: toolName,
+      tool_use_id: 'toolu_09',
+      transcript_path: '/t.jsonl',
+      tool_response: { decisionID: 'dec_x', version: 1 },
+    });
+
+    expect(parsePostToolUseHook(stdin)).toMatchObject({ kind: 'skip' });
+  },
+);
+
+test('it attaches the source of a write through the mindbutter server of a plugin', () => {
+  const stdin = JSON.stringify({
+    tool_name: 'mcp__plugin_mindbutter_mindbutter__mindbutter_decisions_record',
+    tool_use_id: 'toolu_10',
+    transcript_path: '/t.jsonl',
+    tool_response: { decisionID: 'dec_x', version: 1 },
+  });
+
+  expect(parsePostToolUseHook(stdin)).toMatchObject({ kind: 'attach' });
+});

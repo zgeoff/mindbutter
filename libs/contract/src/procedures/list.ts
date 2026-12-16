@@ -20,8 +20,8 @@ const holds = holdsSchema
     'List only decisions on this rung. With cwd and sessionID, the rung the index shows a decision on; without, the rung it is stored on.',
   );
 
-const since = z
-  .string()
+const since = z.iso
+  .datetime()
   .optional()
   .describe(
     'List only decisions recorded at or after this time, as ISO 8601 in UTC, such as 2026-12-01T00:00:00Z.',

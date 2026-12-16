@@ -60,3 +60,16 @@ test('it cuts the hits at the limit', () => {
 
   expect(hits).toHaveLength(1);
 });
+
+test('it matches a word of the decision text', () => {
+  const latest = [buildMockLatestVersion({ decisionID: 'dec_a', title: 'Color choice' })];
+
+  const hits = collectKeywordHits(latest, {
+    query: 'teal',
+    place: buildMockWhere(),
+    limit: 10,
+    texts: new Map([['dec_a', 'Use teal in the footer']]),
+  });
+
+  expect(hits.map((hit) => hit.decisionID)).toStrictEqual(['dec_a']);
+});

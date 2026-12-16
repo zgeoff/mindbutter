@@ -105,7 +105,7 @@ built.
   session rung matches before the index part is built.
 - **Assumes Claude Code sets `CLAUDE_CODE_SESSION_ID` in the Bash tool's environment.** Its
   changelog says so from version 2.1.132. The builder runs `echo $CLAUDE_CODE_SESSION_ID` from a
-  session. When it's empty, the CLI requires `--session-id`.
+  session. When it's empty, the CLI requires `--session-i-d`.
 - **Assumes Codex's `SessionStart` hook sends `session_id` and `cwd`, and adds the hook's
   `additionalContext` to the context.** Its hooks docs say so. The builder runs the hook once in
   Codex. When the context doesn't show the index, the first build serves Claude Code only, and the

@@ -20,7 +20,10 @@ const meta = mcp.tool({
 const changes = decisionFieldsSchema
   .extend({ where: whereSchema })
   .partial()
-  .refine((value) => Object.keys(value).length > 0, 'Give at least one field to change.')
+  .refine(
+    (value) => Object.values(value).some((field) => field !== undefined),
+    'Give at least one field to change.',
+  )
   .describe('The fields to change, each with its new value. Give at least one.');
 
 const reason = z

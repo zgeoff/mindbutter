@@ -68,8 +68,14 @@ export async function startServer(config: ServerConfig, deps: ServerDeps): Promi
     },
   });
 
-  // Elysia sets reusePort by default, which lets a second daemon bind the same port and share the database.
-  app.listen({ hostname: '127.0.0.1', port: config.port, reusePort: false });
+  try {
+    // Elysia sets reusePort by default, which lets a second daemon bind the same port and share the database.
+    app.listen({ hostname: '127.0.0.1', port: config.port, reusePort: false });
+  } catch (error) {
+    await sqlite.close();
+
+    throw error;
+  }
 
   logger.info('mindbutter serve listens on 127.0.0.1:{port} with the database {dbPath}', {
     port: config.port,
@@ -80,7 +86,9 @@ export async function startServer(config: ServerConfig, deps: ServerDeps): Promi
     stopping = true;
 
     await Promise.all(inFlight);
-    await app.stop(true);
+
+    // Not forced: a forced stop can cut off the reply of a call that has just finished.
+    await app.stop();
     await sqlite.close();
 
     logger.info('mindbutter serve stopped');
