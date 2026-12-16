@@ -15,6 +15,7 @@ if (started.kind === 'started') {
 - `bun run models` at the repo root downloads the model and tokenizer files into the model folder
   and checks each against its pinned SHA-256. The folder is `$MINDBUTTER_MODEL_DIR`, or
   `mindbutter/models/mdbr-leaf-ir` under `$XDG_DATA_HOME` (default `~/.local/share`).
+  `resolveModelDir` returns `null` only when none of those variables and no `$HOME` is set.
 - `startONNXEncoder` checks the same checksums before it loads the model. It never throws for a
   missing or damaged file: it returns `unavailable` with the reason.
 - Each text runs through the model alone, because the int8 graph quantizes a batch by its largest
