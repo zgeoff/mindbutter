@@ -67,6 +67,33 @@ test('it skips a command that runs the mindbutter CLI, which holds the decision 
   expect(texts).toStrictEqual([]);
 });
 
+test.each([
+  ['an argv array', ['mindbutter', 'decisions', 'record', '--triggers', 'changelog entry']],
+  ['an argv array with a full path', ['/usr/local/bin/mindbutter', 'pushes', 'list']],
+])('it skips a Codex shell call that runs the mindbutter CLI as %s', (_name, command) => {
+  const texts = collectAgentTexts(
+    buildCodexRecord({
+      type: 'function_call',
+      name: 'shell',
+      arguments: JSON.stringify({ command, workdir: '/home/ada/src/kite' }),
+    }),
+  );
+
+  expect(texts).toStrictEqual([]);
+});
+
+test('it reads a Codex shell call whose argv array only names a file called mindbutter decisions', () => {
+  const texts = collectAgentTexts(
+    buildCodexRecord({
+      type: 'function_call',
+      name: 'shell',
+      arguments: JSON.stringify({ command: ['cat', 'mindbutter', 'decisions.md'] }),
+    }),
+  );
+
+  expect(texts).toStrictEqual(['cat', 'mindbutter', 'decisions.md']);
+});
+
 test('it reads the text of a Codex assistant message', () => {
   const texts = collectAgentTexts(
     buildCodexRecord({

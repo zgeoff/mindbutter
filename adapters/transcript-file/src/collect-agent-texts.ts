@@ -56,8 +56,9 @@ const OWN_COMMAND = /\bmindbutter\s+(?:decisions|pushes)(?=\s|$)/u;
 
 function collectInputText(input: unknown): string[] {
   const strings = collectStrings(input, 0);
+  const commands = [...strings, ...collectArgvLines(input, 0)];
 
-  return strings.some((text) => OWN_COMMAND.test(text)) ? [] : strings;
+  return commands.some((text) => OWN_COMMAND.test(text)) ? [] : strings;
 }
 
 const MAX_DEPTH = 6;
@@ -77,6 +78,26 @@ function collectStrings(value: unknown, depth: number): string[] {
 
   if (isRecord(value)) {
     return Object.values(value).flatMap((item) => collectStrings(item, depth + 1));
+  }
+
+  return [];
+}
+
+// Each array of strings in the input as one line, as Codex's shell tool takes its command as an
+// argv array such as `["mindbutter", "decisions", "record"]`.
+function collectArgvLines(value: unknown, depth: number): string[] {
+  if (depth >= MAX_DEPTH) {
+    return [];
+  }
+
+  if (Array.isArray(value)) {
+    const own = value.every((item: unknown) => typeof item === 'string') ? [value.join(' ')] : [];
+
+    return [...own, ...value.flatMap((item: unknown) => collectArgvLines(item, depth + 1))];
+  }
+
+  if (isRecord(value)) {
+    return Object.values(value).flatMap((item) => collectArgvLines(item, depth + 1));
   }
 
   return [];
