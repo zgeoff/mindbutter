@@ -1,0 +1,29 @@
+{
+  "name": "@mindbutter/encoder-onnx",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Encodes text as vectors with the mdbr-leaf-ir model on onnxruntime-node",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/mindbutter.git",
+    "directory": "adapters/encoder-onnx"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils/*": "./src/test-utils/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast"
+  },
+  "dependencies": {
+    "@huggingface/tokenizers": "catalog:",
+    "@mindbutter/decisions": "workspace:*",
+    "onnxruntime-node": "catalog:",
+    "tiny-invariant": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}
