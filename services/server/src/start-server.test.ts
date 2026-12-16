@@ -5,6 +5,7 @@ import { configureSync, getLogger, resetSync } from '@logtape/logtape';
 import type { contract } from '@mindbutter/contract';
 import { buildMockStoredVersion } from '@mindbutter/decisions/test-utils/build-mock-stored-version';
 import { createSQLiteStore } from '@mindbutter/store-sqlite';
+import { buildAssistantLine } from '@mindbutter/transcript-file/test-utils/build-assistant-line';
 import { ORPCError, createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import type { ContractRouterClient } from '@orpc/contract';
@@ -20,11 +21,22 @@ import { startTestServer } from './test-utils/start-test-server.ts';
 async function setupTest() {
   const started = await startTestServer();
 
+  const folder = createTempDir('mindbutter-test-transcript');
+  const transcriptPath = join(folder.path, 'session.jsonl');
+
   const rpcLink = new RPCLink({ origin: started.url, url: '/rpc' });
 
   const client: ContractRouterClient<typeof contract> = createORPCClient(rpcLink);
 
-  return { ...started, client };
+  const check = {
+    sessionID: buildMockRecordInput().sessionID,
+    cwd: buildMockRecordInput().cwd,
+    transcriptPath,
+    moment: 'tool' as const,
+    prompt: null,
+  };
+
+  return { ...started, client, check, transcriptPath };
 }
 
 test('it records a decision over RPC and reads it back', async () => {
@@ -258,7 +270,7 @@ test('it answers the MCP initialize call a client sends first', async () => {
   expect(result).toMatchObject({ serverInfo: { name: 'mindbutter' } });
 });
 
-test('it serves as MCP tools every procedure but attachSource', async () => {
+test('it serves as MCP tools the procedures with tool metadata, and no hook procedure', async () => {
   const ctx = await setupTest();
   const result = await callMcp({ url: ctx.url, method: 'tools/list', params: {} });
 
@@ -274,6 +286,7 @@ test('it serves as MCP tools every procedure but attachSource', async () => {
     'mindbutter_decisions_list',
     'mindbutter_decisions_search',
     'mindbutter_decisions_index',
+    'mindbutter_pushes_list',
   ]);
 });
 
@@ -473,4 +486,83 @@ test('it keeps logging to the sinks its caller set after a second start fails', 
   await ctx.server.stop();
 
   expect(messages).toContain('mindbutter serve stopped');
+});
+
+test('it pushes a decision whose phrase the agent wrote, then none again once it was delivered', async () => {
+  const ctx = await setupTest();
+
+  const input = buildMockRecordInput({ triggers: ['changelog entry'] });
+
+  await ctx.client.decisions.record(input);
+
+  await Bun.write(
+    ctx.transcriptPath,
+    buildAssistantLine('I will add a changelog entries section.'),
+  );
+
+  const first = await ctx.client.pushes.check(ctx.check);
+
+  await ctx.client.pushes.delivered({ checkID: first.checkID });
+
+  await Bun.write(
+    ctx.transcriptPath,
+    buildAssistantLine('I will add a changelog entries section.') +
+      buildAssistantLine('One more changelog entry.'),
+  );
+
+  const second = await ctx.client.pushes.check(ctx.check);
+
+  expect([first.pushed.length, first.context, second]).toStrictEqual([
+    1,
+    expect.stringContaining('Release notes name each change a user can see'),
+    { checkID: expect.any(String), context: null, pushed: [] },
+  ]);
+});
+
+test('it pushes a delivered decision again after the session starts again', async () => {
+  const ctx = await setupTest();
+
+  const input = buildMockRecordInput({ triggers: ['changelog entry'] });
+
+  await ctx.client.decisions.record(input);
+  await Bun.write(ctx.transcriptPath, buildAssistantLine('A changelog entry.'));
+
+  const first = await ctx.client.pushes.check(ctx.check);
+
+  await ctx.client.pushes.delivered({ checkID: first.checkID });
+  await ctx.client.pushes.sessionStarted({ sessionID: input.sessionID });
+
+  await Bun.write(
+    ctx.transcriptPath,
+    buildAssistantLine('A changelog entry.') + buildAssistantLine('Another changelog entry.'),
+  );
+
+  const second = await ctx.client.pushes.check(ctx.check);
+
+  expect(second.pushed).toStrictEqual(first.pushed);
+});
+
+test('it lists the push log over RPC and over MCP, with the excerpt of the match', async () => {
+  const ctx = await setupTest();
+
+  const input = buildMockRecordInput({ triggers: ['changelog entry'] });
+
+  await ctx.client.decisions.record(input);
+  await Bun.write(ctx.transcriptPath, buildAssistantLine('A changelog entry.'));
+
+  const checked = await ctx.client.pushes.check(ctx.check);
+  const listed = await ctx.client.pushes.list({ sessionID: input.sessionID });
+
+  const mcp = await callMcp({
+    url: ctx.url,
+    method: 'tools/call',
+    params: { name: 'mindbutter_pushes_list', arguments: { matchedOnly: true } },
+  });
+
+  expect(listed.checks[0]).toMatchObject({
+    checkID: checked.checkID,
+    matches: [{ phrase: 'changelog entry', excerpt: 'A changelog entry.', outcome: 'prepared' }],
+  });
+
+  expect(mcp).toMatchObject({ structuredContent: { checks: [{ checkID: checked.checkID }] } });
 });

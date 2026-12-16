@@ -1,10 +1,12 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { createDecisions } from '@mindbutter/decisions';
+import { createPush } from '@mindbutter/push';
 import { createSQLiteStore } from '@mindbutter/store-sqlite';
+import { createFileTranscript } from '@mindbutter/transcript-file';
 import { createGitWorkspace } from '@mindbutter/workspace-git';
 import { systemClock } from '@zgeoff/std';
-import { buildDecisionIDSource } from './build-decision-id-source.ts';
+import { buildIDSource } from './build-id-source.ts';
 import { createApp } from './http/create-app.ts';
 import { createRouter } from './router/create-router.ts';
 import type { ServerConfig, ServerDeps, ServerHandle } from './types.ts';
@@ -21,16 +23,24 @@ export async function startServer(config: ServerConfig, deps: ServerDeps): Promi
 
   const sqlite = await createSQLiteStore(config.dbPath, deps.logger.getChild('store'));
 
+  const workspace = createGitWorkspace({
+    logger: deps.logger.getChild('workspace'),
+    clock: systemClock,
+  });
+
   const decisions = createDecisions({
     store: sqlite.store,
-    workspace: createGitWorkspace({
-      logger: deps.logger.getChild('workspace'),
-      clock: systemClock,
-    }),
+    workspace,
     clock: systemClock,
-    newDecisionID: buildDecisionIDSource((bytes) => {
-      crypto.getRandomValues(bytes);
-    }),
+    newDecisionID: buildIDSource('dec_', fillRandomBytes),
+  });
+
+  const push = createPush({
+    store: sqlite.pushStore,
+    transcript: createFileTranscript(),
+    workspace,
+    clock: systemClock,
+    newCheckID: buildIDSource('chk_', fillRandomBytes),
   });
 
   let stopping = false;
@@ -38,7 +48,7 @@ export async function startServer(config: ServerConfig, deps: ServerDeps): Promi
   const inFlight = new Set<Promise<void>>();
 
   const app = createApp({
-    router: createRouter(decisions),
+    router: createRouter(decisions, push),
     port: config.port,
     version: VERSION,
     isStopping: () => stopping,
@@ -90,4 +100,8 @@ export async function startServer(config: ServerConfig, deps: ServerDeps): Promi
       return stopped;
     },
   };
+}
+
+function fillRandomBytes(bytes: Uint8Array): void {
+  crypto.getRandomValues(bytes);
 }
