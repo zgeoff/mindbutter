@@ -18,6 +18,7 @@ import { readChecks } from './read-checks.ts';
 import { readHistory } from './read-history.ts';
 import { readMatchesSinceStart } from './read-matches-since-start.ts';
 import { readPhraseSpan } from './read-phrase-span.ts';
+import { readSelfWrittenKeys } from './read-self-written-keys.ts';
 import { readStems } from './read-stems.ts';
 
 export interface SQLitePushStore {
@@ -161,7 +162,13 @@ function commitCheck(
 
       const sinceStart = await readMatchesSinceStart(connection, check.sessionID);
 
-      const taken = collectTakenKeys(sinceStart, guard.inFlightSinceMs);
+      const selfWritten = await readSelfWrittenKeys(
+        connection,
+        check.sessionID,
+        check.matches.filter((match) => match.outcome === 'prepared'),
+      );
+
+      const taken = collectTakenKeys(sinceStart, guard.inFlightSinceMs).union(selfWritten);
 
       const matches = check.matches.map((match): LoggedMatch =>
         match.outcome === 'prepared' && taken.has(buildVersionKey(match.decisionID, match.version))

@@ -1,5 +1,9 @@
 import { expect } from 'bun:test';
 import type { DecisionStore } from '@mindbutter/decisions';
+import { buildCountingIDSource } from '@mindbutter/decisions/test-utils/build-counting-id-source';
+import { buildDecisionSeeder } from '@mindbutter/decisions/test-utils/build-decision-seeder';
+import { buildStubWorkspace } from '@mindbutter/decisions/test-utils/build-stub-workspace';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import type { LoggedMatch, PushStore } from '../types.ts';
 import { buildMockCommitGuard } from './build-mock-commit-guard.ts';
 import { buildMockLoggedCheck } from './build-mock-logged-check.ts';
@@ -17,6 +21,7 @@ type ContractCase = readonly [title: string, check: (harness: PushStoreHarness) 
 const SESSION = 'session-1';
 const PATH = '/home/ada/.claude/projects/kite/session-1.jsonl';
 const MINUTE_MS = 60 * 1000;
+const WRITTEN_AT_MS = 1_780_000_000_000;
 
 // The checks that every PushStore adapter passes, the in-memory fake and store-sqlite alike: the
 // matching cases, then the log's. Each adapter's test runs every case on a store that holds no
@@ -347,6 +352,90 @@ export function resolvePushStoreContract(): ContractCase[] {
       },
     ],
     [
+      'logs a match already-pushed for a version its session wrote, when the session has no start',
+      async (harness) => {
+        await seedDecisionOf(harness, SESSION);
+
+        const committed = await harness.pushStore.commitCheck(
+          buildMockLoggedCheck({
+            sessionID: SESSION,
+            source: { transcriptPath: PATH, from: 0, to: 120 },
+            matches: [buildMatch('dec_1', 'prepared')],
+          }),
+          buildMockCommitGuard(),
+        );
+
+        expect(committed).toStrictEqual({
+          kind: 'committed',
+          matches: [buildMatch('dec_1', 'already-pushed')],
+        });
+      },
+    ],
+    [
+      'logs a match already-pushed for a version its session wrote since its last start',
+      async (harness) => {
+        await harness.pushStore.markSessionStart(SESSION, WRITTEN_AT_MS - MINUTE_MS);
+
+        await seedDecisionOf(harness, SESSION);
+
+        const committed = await harness.pushStore.commitCheck(
+          buildMockLoggedCheck({
+            sessionID: SESSION,
+            source: { transcriptPath: PATH, from: 0, to: 120 },
+            matches: [buildMatch('dec_1', 'prepared')],
+          }),
+          buildMockCommitGuard(),
+        );
+
+        expect(committed).toStrictEqual({
+          kind: 'committed',
+          matches: [buildMatch('dec_1', 'already-pushed')],
+        });
+      },
+    ],
+    [
+      'prepares a match for a version its session wrote before its last start',
+      async (harness) => {
+        await seedDecisionOf(harness, SESSION);
+
+        await harness.pushStore.markSessionStart(SESSION, WRITTEN_AT_MS + MINUTE_MS);
+
+        const committed = await harness.pushStore.commitCheck(
+          buildMockLoggedCheck({
+            sessionID: SESSION,
+            source: { transcriptPath: PATH, from: 0, to: 120 },
+            matches: [buildMatch('dec_1', 'prepared')],
+          }),
+          buildMockCommitGuard(),
+        );
+
+        expect(committed).toStrictEqual({
+          kind: 'committed',
+          matches: [buildMatch('dec_1', 'prepared')],
+        });
+      },
+    ],
+    [
+      'prepares a match for a version another session wrote',
+      async (harness) => {
+        await seedDecisionOf(harness, 'session-2');
+
+        const committed = await harness.pushStore.commitCheck(
+          buildMockLoggedCheck({
+            sessionID: SESSION,
+            source: { transcriptPath: PATH, from: 0, to: 120 },
+            matches: [buildMatch('dec_1', 'prepared')],
+          }),
+          buildMockCommitGuard(),
+        );
+
+        expect(committed).toStrictEqual({
+          kind: 'committed',
+          matches: [buildMatch('dec_1', 'prepared')],
+        });
+      },
+    ],
+    [
       'reads the checks newest first, cut at the limit',
       async (harness) => {
         for (const [index, atMs] of [3000, 1000, 2000].entries()) {
@@ -408,4 +497,18 @@ export function resolvePushStoreContract(): ContractCase[] {
 
 function buildMatch(decisionID: string, outcome: LoggedMatch['outcome'], version = 1): LoggedMatch {
   return { decisionID, version, phrase: 'release notes', outcome };
+}
+
+// Records dec_1 at WRITTEN_AT_MS, written by the session.
+async function seedDecisionOf(harness: PushStoreHarness, sessionID: string): Promise<void> {
+  const seed = buildDecisionSeeder({
+    store: harness.decisionStore,
+    workspace: buildStubWorkspace({
+      '/home/ada/src/kite': { kind: 'repo', repo: 'github.com/acme/kite', branch: 'retry-queue' },
+    }),
+    clock: createFakeClock({ startMs: WRITTEN_AT_MS }),
+    newDecisionID: buildCountingIDSource(),
+  });
+
+  await seed.decision({ sessionID });
 }

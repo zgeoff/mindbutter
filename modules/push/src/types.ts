@@ -143,8 +143,9 @@ export interface PushStore {
   // `preparedSinceMs`.
   readonly readHistory: (sessionID: string, preparedSinceMs: number) => Promise<PushHistory>;
 
-  // Writes the check, its matches and the cursor at `check.source.to` in one transaction, and returns
-  // the matches as written, as `guard` says. A check with no source moves no cursor.
+  // Writes the check, its matches and the cursor at `check.source.to` in one transaction. Returns the
+  // matches as written: `already-pushed` as `guard` says, or for a version the session wrote since
+  // its last start, or ever with no start. A check with no source moves no cursor.
   readonly commitCheck: (check: LoggedCheck, guard: CommitGuard) => Promise<CommitResult>;
 
   // Turns the `prepared` matches of the check into `pushed`. Changes nothing for an unknown check.
