@@ -294,3 +294,21 @@ test('it keeps the limit when the folder path is too long for a count line on ev
     last: `--cwd ${cwd} --session-i-d s1`,
   });
 });
+
+test('it tells the agent how to list dropped decisions when even the shared flags are too long', () => {
+  const cwd = `/${Array.from({ length: 14 }, () => "'".repeat(200)).join('/')}`;
+  const entries = buildMockIndexedDecisions('session', 100, 100);
+  const index = buildIndex({ cwd, sessionID: 's1' }, buildMockWhere(), entries, 10_000);
+
+  expect(index).toStrictEqual({
+    text: [
+      "mindbutter: the owner's decisions that hold here. This session's ID is s1.",
+      'Before you ask the owner something or decide for them, check this list and search mindbutter.',
+      'Record each decision the owner makes with mindbutter_decisions_record.',
+      '- 100 more: mindbutter decisions list --holds session (add the flags on the last line)',
+      'Run from the folder where this session started. Add --session-i-d with your session ID.',
+    ].join('\n'),
+    shown: 0,
+    dropped: 100,
+  });
+});

@@ -47,7 +47,7 @@ const exitCode = await runMindbutter({
   fetch: (url, init) => fetch(url, init),
   waitForStopSignal,
   readLocalIndex: (place) => startLocalIndex(process.env, place),
-  startTimer,
+  startTimer: (deadlineMs) => startTimer(Math.max(0, deadlineMs - performance.now())),
 });
 
 process.exitCode = exitCode;

@@ -37,6 +37,8 @@ async function setupTest() {
 
   // Runs the entry point's `hook session-start` as the agent does, and times its exit.
   const runHook = async (run: HookRun) => {
+    const startedAt = performance.now();
+
     const child = Bun.spawn(['bun', 'src/main.ts', 'hook', 'session-start'], {
       cwd: fileURLToPath(new URL('..', import.meta.url)),
       env: {
@@ -53,8 +55,6 @@ async function setupTest() {
     child.stdin.write(JSON.stringify({ session_id: 's1', cwd: folder.path }));
 
     await (run.closeStdin ? child.stdin.end() : child.stdin.flush());
-
-    const startedAt = performance.now();
 
     const exitCode = await child.exited;
 
@@ -110,7 +110,7 @@ test('it exits inside the hook time limit when the caller holds stdin open', asy
   const ctx = await setupTest();
   const hook = await ctx.runHook({ port: claimFreePorts(1).take(), closeStdin: false });
 
-  expect([hook.exitCode, hook.elapsedMs < 1000, hook.stdout]).toStrictEqual([
+  expect([hook.exitCode, hook.elapsedMs < 550, hook.stdout]).toStrictEqual([
     0,
     true,
     expect.stringContaining('mindbutter is unavailable: it did not answer within 500 ms.'),
@@ -129,7 +129,7 @@ test('it exits inside the hook time limit when the daemon never answers', async 
 
   await daemon.stop(true);
 
-  expect([hook.exitCode, hook.elapsedMs < 1500, hook.stdout]).toStrictEqual([
+  expect([hook.exitCode, hook.elapsedMs < 550, hook.stdout]).toStrictEqual([
     0,
     true,
     expect.stringContaining(String.raw`Everywhere\n(none)`),

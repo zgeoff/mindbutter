@@ -68,14 +68,14 @@ interface HookPlace {
 }
 
 // The daemon gets the first part of the time, and the database file the rest.
-const DAEMON_LIMIT_MS = 250;
+const DAEMON_DEADLINE_MS = 300;
 
 async function readFromDaemonOrFile(
   deps: HookDeps,
   client: Client,
   place: HookPlace,
 ): Promise<Read> {
-  const daemonTimer = deps.startTimer(DAEMON_LIMIT_MS);
+  const daemonTimer = deps.startTimer(DAEMON_DEADLINE_MS);
 
   const daemon = await Promise.race([
     readFromDaemon(client, place),

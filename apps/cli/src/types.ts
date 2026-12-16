@@ -26,8 +26,8 @@ export interface CLIDeps {
   // down. It reads the file and never creates or migrates it.
   readonly readLocalIndex: (place: Place) => Promise<string>;
 
-  // Starts a timer that `cancel` stops, so a pending timer never holds the process open.
-  readonly startTimer: (delayMs: number) => Timer;
+  // Starts a cancellable timer for a deadline measured in milliseconds from CLI startup.
+  readonly startTimer: (deadlineMs: number) => Timer;
 }
 
 export interface Timer {

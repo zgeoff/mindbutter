@@ -21,7 +21,7 @@ export function buildIndex(
     `mindbutter: the owner's decisions that hold here. This session's ID is ${place.sessionID}.`,
     'Before you ask the owner something or decide for them, check this list and search mindbutter.',
     'Record each decision the owner makes with mindbutter_decisions_record.',
-  ];
+  ] as const;
 
   const sections = RUNGS.flatMap((rung) => {
     const heading = buildHeading(rung, where);
@@ -56,6 +56,25 @@ export function buildIndex(
 
   const total = sections.reduce((sum, section) => sum + section.lines.length, 0);
   const shown = kept.reduce((sum, count) => sum + count, 0);
+
+  if (text.length > limit) {
+    const counts = sections
+      .filter((section) => section.lines.length > 0)
+      .map((section) => buildCountLine(place, section, 0, true));
+
+    const body = [
+      ...header.slice(1),
+      ...counts,
+      'Run from the folder where this session started. Add --session-i-d with your session ID.',
+    ].join('\n');
+
+    const heading =
+      header[0].length + 1 + body.length <= limit
+        ? header[0]
+        : "mindbutter: the owner's decisions that hold here.";
+
+    return { text: [heading, body].join('\n').slice(0, limit), shown: 0, dropped: total };
+  }
 
   return { text, shown, dropped: total - shown };
 }
