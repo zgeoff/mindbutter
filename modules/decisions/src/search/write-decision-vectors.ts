@@ -1,17 +1,28 @@
 import type { DecisionID, DecisionsDeps, SemanticSearch } from '../types.ts';
 import { toStoredVector } from './to-stored-vector.ts';
 
+export interface VectorWrites {
+  // The decisions whose vectors were stored by the deadline.
+  readonly reached: DecisionID[];
+
+  // The decisions whose last batch finished after the deadline. Their vectors are stored for later
+  // searches, but the search that set the deadline didn't reach them.
+  readonly late: DecisionID[];
+}
+
 // Encodes the latest version of each decision and stores its vectors, one decision at a time, until
-// the clock reaches `deadlineAtMs`. A decision that the deadline cuts off stores nothing, and one
-// that the encoder fails on is reported and skipped. Returns how many decisions it wrote.
+// the clock reaches `deadlineAtMs`. A decision that the deadline cuts off between batches stores
+// nothing, and one that the encoder fails on is reported and skipped.
 export async function writeDecisionVectors(
   deps: DecisionsDeps,
   semantic: SemanticSearch,
   decisionIDs: readonly DecisionID[],
   deadlineAtMs: number,
-): Promise<number> {
+): Promise<VectorWrites> {
+  const writes: VectorWrites = { reached: [], late: [] };
+
   if (decisionIDs.length === 0) {
-    return 0;
+    return writes;
   }
 
   const texts = await deps.store.readTexts(decisionIDs);
@@ -21,8 +32,6 @@ export async function writeDecisionVectors(
   const ordered = texts.toSorted(
     (left, right) => (order.get(left.decisionID) ?? 0) - (order.get(right.decisionID) ?? 0),
   );
-
-  let written = 0;
 
   for (const entry of ordered) {
     if (deps.clock.now() >= deadlineAtMs) {
@@ -45,13 +54,13 @@ export async function writeDecisionVectors(
         encoded.map((vector) => toStoredVector(vector)),
       );
 
-      written += 1;
+      (deps.clock.now() > deadlineAtMs ? writes.late : writes.reached).push(entry.decisionID);
     } catch (error) {
       semantic.onError(error);
     }
   }
 
-  return written;
+  return writes;
 }
 
 const CHUNKS_PER_BATCH = 8;

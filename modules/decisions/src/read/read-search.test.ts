@@ -343,6 +343,41 @@ test('it does not store a decision that finishes encoding after the 2 seconds ar
   expect([result.unencoded, vectors.length]).toStrictEqual([1, 0]);
 });
 
+test('it ranks by keywords and counts as unencoded a decision that finishes encoding after the 2 seconds are up', async () => {
+  const ctx = setupTest();
+
+  await ctx.keywordOnly.record(buildMockVehicleRecordInput());
+
+  const slow = buildFakeEncoder({
+    synonyms: { cars: 'vehicle' },
+    onText: () => {
+      ctx.clock.advance(2001);
+    },
+  });
+
+  const result = await ctx.withEncoder(slow).readSearch({ place: buildMockPlace(), query: 'cars' });
+
+  expect(result).toStrictEqual({ searchMode: 'hybrid', unencoded: 1, hits: [] });
+});
+
+test('it keeps the vectors of a decision that finishes encoding after the 2 seconds are up', async () => {
+  const ctx = setupTest();
+
+  await ctx.keywordOnly.record(buildMockVehicleRecordInput());
+
+  const slow = buildFakeEncoder({
+    onText: () => {
+      ctx.clock.advance(2001);
+    },
+  });
+
+  await ctx.withEncoder(slow).readSearch({ place: buildMockPlace(), query: 'cars' });
+
+  const vectors = await ctx.store.readVectors();
+
+  expect(vectors).toBeArrayOfSize(1);
+});
+
 test('it goes on to the next decision when the encoder fails on one', async () => {
   const ctx = setupTest();
 

@@ -34,14 +34,21 @@ export async function readVectorRanking(
 
   const pending = collectPendingEncodes(search.candidates, before).slice(0, ENCODES_PER_SEARCH);
 
-  const written = await writeDecisionVectors(
+  const writes = await writeDecisionVectors(
     deps,
     semantic,
     pending,
     startedAtMs + ENCODE_BUDGET_MS,
   );
 
-  const stored = written === 0 ? before : await deps.store.readVectors();
+  const late = new Set(writes.late);
+
+  // A decision encoded after the deadline keeps its vectors for the next search, but this search
+  // ranks it by keywords only and counts it as unencoded.
+  const stored = (
+    writes.reached.length + writes.late.length === 0 ? before : await deps.store.readVectors()
+  ).filter((entry) => !late.has(entry.decisionID));
+
   const unencoded = collectPendingEncodes(search.candidates, stored).length;
 
   const queryVector = await encodeQuery(semantic, search.query);
