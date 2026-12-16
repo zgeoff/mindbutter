@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openSplitRequest } from '@mindbutter/server/test-utils/open-split-request';
 import { postToServer } from '@mindbutter/server/test-utils/post-to-server';
+import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { claimFreePorts, start } from '@zgeoff/testing/process';
 
@@ -42,7 +43,7 @@ test('it stops the daemon cleanly on SIGTERM, with exit code 0 and its stop logg
   ]);
 });
 
-test('it answers a call whose body is still arriving when SIGTERM comes', async () => {
+test('it answers a call whose body is still arriving after SIGTERM makes it refuse new calls', async () => {
   const ctx = await setupTest();
 
   const request = await openSplitRequest({
@@ -52,6 +53,15 @@ test('it answers a call whose body is still arriving when SIGTERM comes', async 
   });
 
   const exited = ctx.daemon.stop('SIGTERM');
+
+  await waitFor(async () => {
+    const answer = await postToServer({
+      url: `http://127.0.0.1:${ctx.port}/rpc/decisions/list`,
+      body: { json: {} },
+    });
+
+    expect(answer.status).toBe(503);
+  });
 
   const statusLine = await request.finish();
   const exitCode = await exited;

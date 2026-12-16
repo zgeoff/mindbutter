@@ -191,7 +191,7 @@ test('it searches the recorded decisions by a word of their title', async () => 
 
   const input = buildMockRecordInput();
 
-  await ctx.client.decisions.record(input);
+  const written = await ctx.client.decisions.record(input);
 
   const found = await ctx.client.decisions.search({
     cwd: input.cwd,
@@ -199,11 +199,23 @@ test('it searches the recorded decisions by a word of their title', async () => 
     query: 'release',
   });
 
-  expect([
-    found.searchMode,
-    found.unencoded,
-    found.hits.map((hit) => [hit.title, hit.holdsHere]),
-  ]).toStrictEqual(['keyword', 0, [[input.title, true]]]);
+  expect(found).toStrictEqual({
+    searchMode: 'keyword',
+    unencoded: 0,
+    hits: [
+      {
+        decisionID: written.decisionID,
+        title: input.title,
+        holds: 'everywhere',
+        where: { repo: null, branch: null, sessionID: input.sessionID },
+        state: 'current',
+        version: 1,
+        recordedAt: expect.any(String),
+        holdsHere: true,
+        snippet: input.title,
+      },
+    ],
+  });
 });
 
 test('it refuses a request that carries an Origin header', async () => {
@@ -339,7 +351,7 @@ test('it searches the recorded decisions by a word of their decision text', asyn
     ownerWords: 'Pick the colors.',
   });
 
-  await ctx.client.decisions.record(input);
+  const written = await ctx.client.decisions.record(input);
 
   const found = await ctx.client.decisions.search({
     cwd: input.cwd,
@@ -347,7 +359,23 @@ test('it searches the recorded decisions by a word of their decision text', asyn
     query: 'teal',
   });
 
-  expect(found.hits.map((hit) => hit.title)).toStrictEqual(['Color choice']);
+  expect(found).toStrictEqual({
+    searchMode: 'keyword',
+    unencoded: 0,
+    hits: [
+      {
+        decisionID: written.decisionID,
+        title: 'Color choice',
+        holds: 'everywhere',
+        where: { repo: null, branch: null, sessionID: input.sessionID },
+        state: 'current',
+        version: 1,
+        recordedAt: expect.any(String),
+        holdsHere: true,
+        snippet: 'Color choice',
+      },
+    ],
+  });
 });
 
 test.each([
