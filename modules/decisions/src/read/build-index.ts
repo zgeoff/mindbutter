@@ -1,64 +1,139 @@
 import type { DecisionSummary, Holds, IndexResult, Place, Where } from '../types.ts';
 
-// The index's character limit, as decision 0007 sets it.
-const INDEX_LIMIT = 10_000;
-const RUNGS: readonly Holds[] = ['session', 'branch', 'repo', 'everywhere'];
-
 interface IndexedDecision {
   readonly summary: DecisionSummary;
   readonly rung: Holds;
 }
 
-// Builds a plain index: a header that carries the session ID to copy into each write, then one line
-// per decision that holds here, narrowest rung first, in a flat list. Lines that don't
-// fit in the limit are dropped, and the count line says how many.
+// The rungs in the order the index lists them.
+const RUNGS: readonly Holds[] = ['everywhere', 'repo', 'branch', 'session'];
+
+// Builds the index text: a header, then a section for each rung that holds at the place, widest
+// first and newest decision first. Past `limit` characters it drops the oldest line of the rung with
+// the most lines, and a rung that lost lines ends with a count line naming the command that lists them.
 export function buildIndex(
   place: Place,
   where: Where,
   decisions: readonly IndexedDecision[],
+  limit: number,
 ): IndexResult {
   const header = [
     `mindbutter: the owner's decisions that hold here. This session's ID is ${place.sessionID}.`,
     'Before you ask the owner something or decide for them, check this list and search mindbutter.',
     'Record each decision the owner makes with mindbutter_decisions_record.',
-    `Repo: ${where.repo ?? 'none'}. Branch: ${where.branch ?? 'none'}.`,
   ];
 
-  const lines = decisions
-    .toSorted((left, right) => RUNGS.indexOf(left.rung) - RUNGS.indexOf(right.rung))
-    .map((entry) => `- ${entry.summary.decisionID} [${entry.rung}] ${entry.summary.title}`);
+  const sections = RUNGS.flatMap((rung) => {
+    const heading = buildHeading(rung, where);
 
-  // A first guess that leaves room for a count line with one digit shown, then fewer lines until the
-  // whole text fits, because the count line grows with the digits of both counts.
-  const reserve = buildCountLine(place, 0, lines.length).length + 1;
-  let used = header.join('\n').length;
-  let shown = 0;
+    return heading === null ? [] : [buildSection(rung, heading, decisions)];
+  });
 
-  for (const line of lines) {
-    const next = used + line.length + 1;
+  const kept = sections.map((section) => section.lines.length);
+  const headerLength = header.reduce((sum, line) => sum + line.length + 1, 0);
 
-    if (next > INDEX_LIMIT - reserve) {
+  while (headerLength + measureSections(place, sections, kept) - 1 > limit) {
+    const index = pickLargestSection(kept);
+
+    if (index === null) {
       break;
     }
 
-    shown += 1;
-    used = next;
+    kept[index] = (kept[index] ?? 1) - 1;
   }
 
-  let text = renderIndex(place, header, lines, shown);
+  const text = [
+    ...header,
+    ...sections.flatMap((section, index) => renderSection(place, section, kept[index] ?? 0)),
+  ].join('\n');
 
-  while (text.length > INDEX_LIMIT && shown > 0) {
-    shown -= 1;
-    text = renderIndex(place, header, lines, shown);
-  }
+  const total = sections.reduce((sum, section) => sum + section.lines.length, 0);
+  const shown = kept.reduce((sum, count) => sum + count, 0);
 
-  return { text, shown, dropped: lines.length - shown };
+  return { text, shown, dropped: total - shown };
 }
 
-function buildCountLine(place: Place, shown: number, dropped: number): string {
-  return dropped === 0
-    ? `${shown} decisions shown.`
-    : `${shown} decisions shown, ${dropped} left out: mindbutter decisions list --cwd ${quoteForShell(place.cwd)} --session-i-d ${quoteForShell(place.sessionID)}`;
+// The heading of a rung, or null when the rung can't hold at this place: a folder outside a git
+// repo has no repo or branch, and a detached HEAD has no branch.
+function buildHeading(rung: Holds, where: Where): string | null {
+  if (rung === 'everywhere') {
+    return 'Everywhere';
+  }
+
+  if (rung === 'session') {
+    return 'This session';
+  }
+
+  if (rung === 'repo') {
+    return where.repo === null ? null : `This repo (${where.repo})`;
+  }
+
+  return where.repo === null || where.branch === null ? null : `This branch (${where.branch})`;
+}
+
+interface Section {
+  readonly rung: Holds;
+  readonly heading: string;
+
+  // Newest first.
+  readonly lines: readonly string[];
+
+  // `prefix[count]` is the length of the first `count` lines, each with its line break.
+  readonly prefix: readonly number[];
+}
+
+function buildSection(
+  rung: Holds,
+  heading: string,
+  decisions: readonly IndexedDecision[],
+): Section {
+  const lines = decisions
+    .filter((entry) => entry.rung === rung)
+    .toSorted(
+      (left, right) =>
+        right.summary.recordedAt.localeCompare(left.summary.recordedAt) ||
+        left.summary.decisionID.localeCompare(right.summary.decisionID),
+    )
+    .map((entry) => `- ${entry.summary.decisionID} ${entry.summary.title}`);
+
+  const prefix = [0];
+
+  for (const line of lines) {
+    prefix.push((prefix.at(-1) ?? 0) + line.length + 1);
+  }
+
+  return { rung, heading, lines, prefix };
+}
+
+// The length of every section, each line with its line break.
+function measureSections(
+  place: Place,
+  sections: readonly Section[],
+  kept: readonly number[],
+): number {
+  return sections.reduce(
+    (sum, section, index) =>
+      sum + section.heading.length + 1 + measureBody(place, section, kept[index] ?? 0),
+    0,
+  );
+}
+
+const NONE_LINE = '(none)';
+
+function measureBody(place: Place, section: Section, count: number): number {
+  if (section.lines.length === 0) {
+    return NONE_LINE.length + 1;
+  }
+
+  const countLine = count < section.lines.length ? buildCountLine(place, section, count) : null;
+
+  return (section.prefix[count] ?? 0) + (countLine === null ? 0 : countLine.length + 1);
+}
+
+function buildCountLine(place: Place, section: Section, count: number): string {
+  const left = section.lines.length - count;
+
+  return `- ${left} more: mindbutter decisions list --holds ${section.rung} --cwd ${quoteForShell(place.cwd)} --session-i-d ${quoteForShell(place.sessionID)}`;
 }
 
 // Quotes a value for a POSIX shell, so that the command an agent copies keeps it as one argument.
@@ -66,13 +141,27 @@ function quoteForShell(value: string): string {
   return /^[\w@%+=:,./-]+$/u.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
-function renderIndex(
-  place: Place,
-  header: readonly string[],
-  lines: readonly string[],
-  shown: number,
-): string {
-  const count = buildCountLine(place, shown, lines.length - shown);
+// The section with the most lines, the widest on a tie, or null when every section is empty.
+function pickLargestSection(kept: readonly number[]): number | null {
+  let best: number | null = null;
 
-  return [...header, ...lines.slice(0, shown), count].join('\n');
+  for (const [index, count] of kept.entries()) {
+    if (count > 0 && (best === null || count > (kept[best] ?? 0))) {
+      best = index;
+    }
+  }
+
+  return best;
+}
+
+function renderSection(place: Place, section: Section, count: number): string[] {
+  if (section.lines.length === 0) {
+    return [section.heading, NONE_LINE];
+  }
+
+  const lines = section.lines.slice(0, count);
+
+  return count < section.lines.length
+    ? [section.heading, ...lines, buildCountLine(place, section, count)]
+    : [section.heading, ...lines];
 }
