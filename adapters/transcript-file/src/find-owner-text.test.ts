@@ -50,13 +50,38 @@ test('it reads no message that the tool marks as its own', () => {
   expect(text).toBeNull();
 });
 
-test('it reads a Codex user message', () => {
+test('it reads a Codex prompt that a user_message event carries', () => {
   const text = findOwnerText({
-    type: 'response_item',
-    payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'write it' }] },
+    type: 'event_msg',
+    payload: { type: 'user_message', message: 'write the release notes' },
   });
 
-  expect(text).toBe('write it');
+  expect(text).toBe('write the release notes');
+});
+
+test('it reads a Codex prompt that an item_completed event carries', () => {
+  const text = findOwnerText({
+    type: 'event_msg',
+    payload: {
+      type: 'item_completed',
+      item: { type: 'UserMessage', content: [{ type: 'text', text: 'write the release notes' }] },
+    },
+  });
+
+  expect(text).toBe('write the release notes');
+});
+
+test('it reads no owner text from a Codex user message that carries injected instructions', () => {
+  const text = findOwnerText({
+    type: 'response_item',
+    payload: {
+      type: 'message',
+      role: 'user',
+      content: [{ type: 'input_text', text: '# AGENTS.md instructions for /home/ada/src/kite' }],
+    },
+  });
+
+  expect(text).toBeNull();
 });
 
 test.each([
@@ -64,6 +89,16 @@ test.each([
   [
     'a Codex assistant message',
     { type: 'response_item', payload: { type: 'message', role: 'assistant', content: [] } },
+  ],
+  [
+    'a Codex item_completed event of an agent message',
+    {
+      type: 'event_msg',
+      payload: {
+        type: 'item_completed',
+        item: { type: 'AgentMessage', content: [{ type: 'text', text: 'done' }] },
+      },
+    },
   ],
   ['an empty message', { type: 'user', message: { role: 'user', content: '  ' } }],
   ['null', null],
