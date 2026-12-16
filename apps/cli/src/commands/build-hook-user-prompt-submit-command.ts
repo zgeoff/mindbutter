@@ -23,10 +23,6 @@ export function buildHookUserPromptSubmitCommand(deps: HookDeps): ExtraCommand<t
           return { kind: 'failed', reason: outcome.message };
         }
 
-        if (outcome.kind === 'skip') {
-          return { kind: 'answered', output: {}, human: 'No transcript to check.' };
-        }
-
         return callPushCheck(deps, context.client, 'user-prompt-submit', {
           event: 'UserPromptSubmit',
           check: outcome.check,

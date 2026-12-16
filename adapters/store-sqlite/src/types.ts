@@ -34,9 +34,10 @@ export interface StoreTables {
     readonly session_id: string;
     readonly cwd: string;
     readonly moment: string;
-    readonly transcript_path: string;
-    readonly from_offset: number;
-    readonly to_offset: number;
+    readonly transcript_path: string | null;
+    readonly from_offset: number | null;
+    readonly to_offset: number | null;
+    readonly prompt_offset: number | null;
     readonly at: number;
   };
   readonly push_matches: {

@@ -84,7 +84,7 @@ interface PushCheck {
   sessionID: string;
   cwd: string;
   moment: 'prompt' | 'tool';
-  source: { transcriptPath: string; from: number; to: number }; // byte range of the text checked
+  source: { transcriptPath: string; from: number; to: number } | null; // the byte range checked
   matches: {
     decisionID: DecisionID;
     version: number;
@@ -100,17 +100,23 @@ The push module declares its own port, which store-sqlite implements on the same
 ```ts
 // push module
 interface PushStore {
-  // current decisions that `rungAt` places at `where`, each with its ID, version, title, decision,
-  // why and the phrases that match a text; a decision in `alsoDecisionIDs` that holds there is kept
-  // with no phrases when nothing matched
+  // current decisions that `rungAt` places at `where`, each with its ID, version, the word count
+  // of each phrase that matches a text as the matcher stems it, and the phrases; a decision in
+  // `alsoDecisionIDs` that holds there is kept with no phrases when nothing matched
   matchTriggers(texts: string[], where: Where, alsoDecisionIDs: DecisionID[]): Promise<TriggerMatch[]>;
+  // the title, decision and why of each of these versions that is still current
+  readDecisionTexts(versions: PushedVersion[]): Promise<DecisionText[]>;
+  // where the matcher finds `phrase` in the first text that holds it, or null
+  readPhraseSpan(texts: string[], phrase: string): Promise<PhraseSpan | null>;
   readCursor(sessionID: string, transcriptPath: string): Promise<number>;
-  // the versions delivered since the session's last start, and the matches left `prepared` in the
-  // last 10 minutes whose version no check delivered, one for each decision
-  readHistory(sessionID: string, nowMs: number): Promise<PushHistory>;
-  // writes the check, its matches and the cursor at `check.to` in one transaction;
-  // { kind: 'cursor-moved' } when the cursor is no longer `expectedCursor`, and writes nothing
-  commitCheck(check: LoggedCheck, expectedCursor: number): Promise<CommitResult>;
+  // the versions delivered since the session's last start, and the matches left `prepared` since
+  // `preparedSinceMs` whose version no check delivered, one for each decision
+  readHistory(sessionID: string, preparedSinceMs: number): Promise<PushHistory>;
+  // writes the check, its matches and the cursor at `check.source.to` in one transaction;
+  // { kind: 'cursor-moved' } when the cursor is no longer `guard.expectedCursor`, and writes
+  // nothing; a match is written `already-pushed` when another check of the session prepared its
+  // version since `guard.inFlightSinceMs`, or a hook delivered it since the session's last start
+  commitCheck(check: LoggedCheck, guard: CommitGuard): Promise<CommitResult>;
   markDelivered(checkID: string): Promise<void>;
   markSessionStart(sessionID: string, atMs: number): Promise<void>;
   readChecks(query: PushListQuery): Promise<LoggedCheck[]>;
@@ -118,11 +124,10 @@ interface PushStore {
 
 interface Transcript {
   // the agent's text and each tool input from the byte offset to the last complete line, at most
-  // 64 KiB; with `to`, that range
+  // 64 KiB, and the file's size; with `to`, that range
   readAgentText(path: string, from: number, to?: number): Promise<TranscriptRead>;
-  // the first message of the owner's that starts at or after the offset, or null; with `to`, the
-  // last message of the owner's that starts in that range
-  readOwnerMessage(path: string, from: number, to?: number): Promise<string | null>;
+  // the first message of the owner's that starts at or after the offset, or null
+  readOwnerMessage(path: string, from: number): Promise<string | null>;
 }
 // adapters: transcript-file reads Claude Code's and Codex's transcript formats
 ```
@@ -132,8 +137,10 @@ The tables:
 ```text
 push_checks
   id            text      -- the primary key
-  session_id, cwd, moment, transcript_path  text
-  from_offset, to_offset  integer
+  session_id, cwd, moment  text
+  transcript_path  text   -- null for a prompt check with no transcript
+  from_offset, to_offset  integer  -- null with no transcript
+  prompt_offset integer   -- on a prompt check with a transcript, where the owner's message goes in
   at            integer   -- epoch milliseconds
 push_matches
   check_id      text      -- with decision_id, the primary key
@@ -146,6 +153,7 @@ push_cursors
 push_session_starts
   session_id    text
   at            integer
+  after_check   integer   -- the last push_checks row written before the start
 ```
 
 ## Constraints
@@ -177,9 +185,15 @@ push_session_starts
   never saw goes out again. The next check in the session also pushes each match left `prepared`
   in the last 10 minutes, within the cap.
 - The log keeps no copy of the text checked. It keeps the transcript path and byte range, and
-  `pushes.list` reads each excerpt from the transcript, or returns `null` when the file is gone. The
-  owner's message is read as the first message of the owner's after the range, or, when none
-  follows, as the last one in the range.
+  `pushes.list` reads each excerpt from the transcript, or returns `null` when the file is gone. A
+  prompt check records the transcript's size when it read it, because Claude Code writes the
+  owner's message after the hook runs. `pushes.list` reads the owner's message as the first one at
+  or after that offset.
+- A match prepared less than a second ago may still be on its way to the agent, so only an older one
+  goes out again. A check of the same session that prepares the same version within that second logs
+  it `already-pushed`.
+- A session start counts from the last check written before it, by row order, so a check and a start
+  in the same millisecond keep their order.
 - A hook that gets no answer from the daemon within 1 second pushes nothing, appends one line to
   `$XDG_STATE_HOME/mindbutter/hook.log`, and exits 0.
 - `pushes.check` returns within 200 ms with 10,000 decisions in the store, reading at most 64 KiB of
@@ -192,7 +206,8 @@ push_session_starts
 - `decision_search` indexes each decision's trigger phrases too.
 - A tool input that runs the `mindbutter decisions` or `mindbutter pushes` command, and the input of
   an MCP tool of mindbutter's, is never checked, so a decision just recorded isn't pushed back.
-- A hook that gives no transcript path checks nothing and logs nothing.
+- A prompt hook that gives no transcript path checks the owner's message alone, with no cursor, and
+  logs the check with no source. A tool hook with no transcript path checks nothing.
 
 ## Designer's calls and assumptions
 

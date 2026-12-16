@@ -36,7 +36,8 @@ database file itself and prints the index, and every other hook pushes nothing.
 The daemon listens on `$MINDBUTTER_PORT` (default 4917) and keeps its database at `$MINDBUTTER_DB`,
 or under `$XDG_DATA_HOME`, and the database path must be absolute. Set the same variables where the
 hooks run when you change either. When a hook sends no `transcript_path`, as Codex may, the write
-keeps no transcript link, and the push hooks check nothing.
+keeps no transcript link, the prompt hook checks the owner's message alone, and the tool hook checks
+nothing.
 
 Each hook answers within 1 second and always exits 0. When it can't answer, it pushes nothing and
 appends one line to `mindbutter/hook.log` under `$XDG_STATE_HOME` (default `~/.local/state`).

@@ -4,8 +4,7 @@ import { buildExcerpt } from './build-excerpt.ts';
 const DEFAULT_LIMIT = 50;
 
 // Reads the log, newest check first, and adds to each match the excerpt of the transcript around its
-// phrase, or null when the transcript is gone. The owner's message of a prompt check is the first
-// after the range the check read, or the last in the range when none follows.
+// phrase, or null when the transcript is gone.
 export async function listPushes(
   deps: PushDeps,
   input: ListInput,
@@ -38,33 +37,33 @@ async function readPushCheck(deps: PushDeps, check: LoggedCheck): Promise<PushCh
     sessionID: check.sessionID,
     cwd: check.cwd,
     moment: check.moment,
-    source: { transcriptPath: check.transcriptPath, from: check.from, to: check.to },
+    source: check.source,
     matches: await readMatches(deps, check, texts),
   };
 }
 
-// The text the check read, or null when it matched nothing or the file is gone.
+// The text the check read, or null when it matched nothing, had no transcript, or the file is gone.
+// A prompt check's owner message is the first one at or after where the check found the
+// transcript's end, so a later prompt never takes its place.
 async function readCheckedTexts(deps: PushDeps, check: LoggedCheck): Promise<string[] | null> {
-  if (check.matches.length === 0) {
+  if (check.matches.length === 0 || check.source === null) {
     return null;
   }
 
-  const read = await deps.transcript.readAgentText(check.transcriptPath, check.from, check.to);
+  const read = await deps.transcript.readAgentText(
+    check.source.transcriptPath,
+    check.source.from,
+    check.source.to,
+  );
 
   if (read.kind === 'missing') {
     return null;
   }
 
-  if (check.moment === 'tool') {
-    return [...read.texts];
-  }
-
-  const after = await deps.transcript.readOwnerMessage(check.transcriptPath, check.to);
-
   const owner =
-    after === null
-      ? await deps.transcript.readOwnerMessage(check.transcriptPath, check.from, check.to)
-      : after;
+    check.promptAt === null
+      ? null
+      : await deps.transcript.readOwnerMessage(check.source.transcriptPath, check.promptAt);
 
   return owner === null ? [...read.texts] : [owner, ...read.texts];
 }

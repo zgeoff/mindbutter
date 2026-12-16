@@ -3,7 +3,6 @@ import type { PushCheckCall } from '../hooks/types.ts';
 
 export type UserPromptSubmitOutcome =
   | { readonly kind: 'check'; readonly check: PushCheckCall }
-  | { readonly kind: 'skip' }
   | { readonly kind: 'unreadable'; readonly message: string };
 
 const hookSchema = z.object({
@@ -14,8 +13,8 @@ const hookSchema = z.object({
 });
 
 // Reads the JSON that a UserPromptSubmit hook gets on stdin: the session, its folder and transcript,
-// and the owner's message. It becomes the input of a push check on the prompt moment, or a skip when
-// the hook gives no transcript path.
+// and the owner's message. It becomes the input of a push check on the prompt moment. With no
+// transcript path, as Codex may send, the check reads the owner's message alone.
 export function parseUserPromptSubmitHook(stdin: string): UserPromptSubmitOutcome {
   const parsed = hookSchema.safeParse(parseJSON(stdin));
 
@@ -29,16 +28,12 @@ export function parseUserPromptSubmitHook(stdin: string): UserPromptSubmitOutcom
 
   const transcriptPath = parsed.data.transcript_path ?? '';
 
-  if (transcriptPath === '') {
-    return { kind: 'skip' };
-  }
-
   return {
     kind: 'check',
     check: {
       sessionID: parsed.data.session_id,
       cwd: parsed.data.cwd,
-      transcriptPath,
+      transcriptPath: transcriptPath === '' ? null : transcriptPath,
       moment: 'prompt',
       prompt: parsed.data.prompt,
     },

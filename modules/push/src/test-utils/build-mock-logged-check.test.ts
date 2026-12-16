@@ -8,9 +8,8 @@ test('it builds a default check that read the first 120 bytes and matched nothin
     sessionID: expect.any(String),
     cwd: '/home/ada/src/kite',
     moment: 'tool',
-    transcriptPath: expect.any(String),
-    from: 0,
-    to: 120,
+    source: { transcriptPath: expect.any(String), from: 0, to: 120 },
+    promptAt: null,
     matches: [],
   });
 });

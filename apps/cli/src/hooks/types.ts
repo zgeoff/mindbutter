@@ -12,7 +12,7 @@ export type Client = ExtraCommandContext<typeof contract>['client'];
 export interface PushCheckCall {
   readonly sessionID: string;
   readonly cwd: string;
-  readonly transcriptPath: string;
+  readonly transcriptPath: string | null;
   readonly moment: 'prompt' | 'tool';
   readonly prompt: string | null;
 }

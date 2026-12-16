@@ -41,6 +41,9 @@ test.each([
   ['a null transcript path', '{"session_id":"s1","cwd":"/c","transcript_path":null,"prompt":"p"}'],
   ['no transcript path', '{"session_id":"s1","cwd":"/c","prompt":"p"}'],
   ['an empty transcript path', '{"session_id":"s1","cwd":"/c","transcript_path":"","prompt":"p"}'],
-])('it skips an input with %s', (_name, stdin) => {
-  expect(parseUserPromptSubmitHook(stdin)).toStrictEqual({ kind: 'skip' });
+])('it checks the message alone for an input with %s', (_name, stdin) => {
+  expect(parseUserPromptSubmitHook(stdin)).toStrictEqual({
+    kind: 'check',
+    check: { sessionID: 's1', cwd: '/c', transcriptPath: null, moment: 'prompt', prompt: 'p' },
+  });
 });

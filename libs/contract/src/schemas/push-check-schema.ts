@@ -29,6 +29,9 @@ export const pushCheckSchema = z.object({
       from: z.number().int(),
       to: z.number().int(),
     })
-    .describe('The byte range of the transcript that the check read.'),
+    .nullable()
+    .describe(
+      'The byte range of the transcript that the check read, or null for a prompt check with no transcript.',
+    ),
   matches: z.array(matchSchema).describe('Empty when nothing matched.'),
 });

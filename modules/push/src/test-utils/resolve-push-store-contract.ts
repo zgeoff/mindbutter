@@ -3,6 +3,7 @@ import type { DecisionStore } from '@mindbutter/decisions';
 import type { LoggedMatch, PushStore } from '../types.ts';
 import { buildMockCommitGuard } from './build-mock-commit-guard.ts';
 import { buildMockLoggedCheck } from './build-mock-logged-check.ts';
+import { resolvePushGuardContract } from './resolve-push-guard-contract.ts';
 import { resolvePushMatchContract } from './resolve-push-match-contract.ts';
 
 // The decisions a PushStore reads, and the store on them.
@@ -23,6 +24,7 @@ const MINUTE_MS = 60 * 1000;
 export function resolvePushStoreContract(): ContractCase[] {
   return [
     ...resolvePushMatchContract(),
+    ...resolvePushGuardContract(),
     [
       'reads cursor 0 for a session and transcript with no check',
       async (harness) => {
@@ -35,7 +37,10 @@ export function resolvePushStoreContract(): ContractCase[] {
       'moves the cursor of the session and transcript to the end of a committed check',
       async (harness) => {
         const committed = await harness.pushStore.commitCheck(
-          buildMockLoggedCheck({ sessionID: SESSION, transcriptPath: PATH, from: 0, to: 300 }),
+          buildMockLoggedCheck({
+            sessionID: SESSION,
+            source: { transcriptPath: PATH, from: 0, to: 300 },
+          }),
           buildMockCommitGuard(),
         );
 
@@ -55,7 +60,10 @@ export function resolvePushStoreContract(): ContractCase[] {
       'writes nothing for a check whose cursor moved',
       async (harness) => {
         await harness.pushStore.commitCheck(
-          buildMockLoggedCheck({ sessionID: SESSION, transcriptPath: PATH, to: 300 }),
+          buildMockLoggedCheck({
+            sessionID: SESSION,
+            source: { transcriptPath: PATH, from: 0, to: 300 },
+          }),
           buildMockCommitGuard(),
         );
 
@@ -63,9 +71,7 @@ export function resolvePushStoreContract(): ContractCase[] {
           buildMockLoggedCheck({
             checkID: 'chk_stale',
             sessionID: SESSION,
-            transcriptPath: PATH,
-            from: 0,
-            to: 500,
+            source: { transcriptPath: PATH, from: 0, to: 500 },
           }),
           buildMockCommitGuard(),
         );
@@ -84,7 +90,7 @@ export function resolvePushStoreContract(): ContractCase[] {
       async (harness) => {
         const check = buildMockLoggedCheck({
           sessionID: SESSION,
-          transcriptPath: PATH,
+          source: { transcriptPath: PATH, from: 0, to: 120 },
           matches: [buildMatch('dec_1', 'prepared'), buildMatch('dec_2', 'over-cap', 3)],
         });
 
@@ -96,12 +102,42 @@ export function resolvePushStoreContract(): ContractCase[] {
       },
     ],
     [
+      'commits a prompt check with no transcript and moves no cursor, and keeps a prompt offset',
+      async (harness) => {
+        const none = buildMockLoggedCheck({
+          checkID: 'chk_none',
+          sessionID: SESSION,
+          moment: 'prompt',
+          source: null,
+          matches: [buildMatch('dec_1', 'prepared')],
+        });
+
+        const withOffset = buildMockLoggedCheck({
+          checkID: 'chk_offset',
+          sessionID: SESSION,
+          moment: 'prompt',
+          source: { transcriptPath: PATH, from: 0, to: 300 },
+          promptAt: 340,
+        });
+
+        await harness.pushStore.commitCheck(none, buildMockCommitGuard({ expectedCursor: null }));
+        await harness.pushStore.commitCheck(withOffset, buildMockCommitGuard());
+
+        const checks = await harness.pushStore.readChecks({ limit: 10 });
+
+        expect([checks, await harness.pushStore.readCursor(SESSION, PATH)]).toStrictEqual([
+          [withOffset, none],
+          300,
+        ]);
+      },
+    ],
+    [
       'turns the prepared matches of a delivered check into pushed, and leaves the other outcomes',
       async (harness) => {
         await harness.pushStore.commitCheck(
           buildMockLoggedCheck({
             sessionID: SESSION,
-            transcriptPath: PATH,
+            source: { transcriptPath: PATH, from: 0, to: 120 },
             matches: [
               buildMatch('dec_1', 'prepared'),
               buildMatch('dec_2', 'already-pushed'),
@@ -138,9 +174,8 @@ export function resolvePushStoreContract(): ContractCase[] {
         await harness.pushStore.commitCheck(
           buildMockLoggedCheck({
             sessionID: SESSION,
-            transcriptPath: PATH,
+            source: { transcriptPath: PATH, from: 0, to: 10 },
             atMs: 1000,
-            to: 10,
             matches: [buildMatch('dec_1', 'prepared')],
           }),
           buildMockCommitGuard(),
@@ -168,9 +203,8 @@ export function resolvePushStoreContract(): ContractCase[] {
         await harness.pushStore.commitCheck(
           buildMockLoggedCheck({
             sessionID: SESSION,
-            transcriptPath: PATH,
+            source: { transcriptPath: PATH, from: 0, to: 10 },
             atMs: 1500,
-            to: 10,
             matches: [buildMatch('dec_1', 'prepared')],
           }),
           buildMockCommitGuard(),
@@ -189,9 +223,8 @@ export function resolvePushStoreContract(): ContractCase[] {
         await harness.pushStore.commitCheck(
           buildMockLoggedCheck({
             sessionID: SESSION,
-            transcriptPath: PATH,
+            source: { transcriptPath: PATH, from: 0, to: 10 },
             atMs: 1500,
-            to: 10,
             matches: [buildMatch('dec_1', 'prepared')],
           }),
           buildMockCommitGuard(),
@@ -211,7 +244,7 @@ export function resolvePushStoreContract(): ContractCase[] {
         await harness.pushStore.commitCheck(
           buildMockLoggedCheck({
             sessionID: 'session-2',
-            transcriptPath: PATH,
+            source: { transcriptPath: PATH, from: 0, to: 120 },
             matches: [buildMatch('dec_1', 'prepared')],
           }),
           buildMockCommitGuard(),
@@ -230,9 +263,8 @@ export function resolvePushStoreContract(): ContractCase[] {
         await harness.pushStore.commitCheck(
           buildMockLoggedCheck({
             sessionID: SESSION,
-            transcriptPath: PATH,
+            source: { transcriptPath: PATH, from: 0, to: 10 },
             atMs: 1_000_000,
-            to: 10,
             matches: [buildMatch('dec_1', 'prepared')],
           }),
           buildMockCommitGuard(),
@@ -254,9 +286,8 @@ export function resolvePushStoreContract(): ContractCase[] {
           buildMockLoggedCheck({
             checkID: 'chk_first',
             sessionID: SESSION,
-            transcriptPath: PATH,
+            source: { transcriptPath: PATH, from: 0, to: 10 },
             atMs: 1_000_000,
-            to: 10,
             matches: [buildMatch('dec_1', 'prepared')],
           }),
           buildMockCommitGuard(),
@@ -266,10 +297,8 @@ export function resolvePushStoreContract(): ContractCase[] {
           buildMockLoggedCheck({
             checkID: 'chk_second',
             sessionID: SESSION,
-            transcriptPath: PATH,
+            source: { transcriptPath: PATH, from: 10, to: 20 },
             atMs: 1_000_000 + MINUTE_MS,
-            from: 10,
-            to: 20,
             matches: [buildMatch('dec_1', 'prepared')],
           }),
           buildMockCommitGuard({ expectedCursor: 10 }),
@@ -292,9 +321,8 @@ export function resolvePushStoreContract(): ContractCase[] {
           buildMockLoggedCheck({
             checkID: 'chk_first',
             sessionID: SESSION,
-            transcriptPath: PATH,
+            source: { transcriptPath: PATH, from: 0, to: 10 },
             atMs: 1_000_000,
-            to: 10,
             matches: [{ ...buildMatch('dec_1', 'prepared'), phrase: 'older phrase' }],
           }),
           buildMockCommitGuard(),
@@ -304,10 +332,8 @@ export function resolvePushStoreContract(): ContractCase[] {
           buildMockLoggedCheck({
             checkID: 'chk_second',
             sessionID: SESSION,
-            transcriptPath: PATH,
+            source: { transcriptPath: PATH, from: 10, to: 20 },
             atMs: 1_000_000 + MINUTE_MS,
-            from: 10,
-            to: 20,
             matches: [{ ...buildMatch('dec_1', 'prepared'), phrase: 'newer phrase' }],
           }),
           buildMockCommitGuard({ expectedCursor: 10 }),
@@ -321,117 +347,6 @@ export function resolvePushStoreContract(): ContractCase[] {
       },
     ],
     [
-      'logs a match already-pushed when another check of the session prepared it since the guard time',
-      async (harness) => {
-        await harness.pushStore.commitCheck(
-          buildMockLoggedCheck({
-            checkID: 'chk_rival',
-            sessionID: SESSION,
-            transcriptPath: '/subagent.jsonl',
-            atMs: 1_000_000,
-            matches: [buildMatch('dec_1', 'prepared'), buildMatch('dec_2', 'prepared')],
-          }),
-          buildMockCommitGuard(),
-        );
-
-        const committed = await harness.pushStore.commitCheck(
-          buildMockLoggedCheck({
-            checkID: 'chk_late',
-            sessionID: SESSION,
-            transcriptPath: PATH,
-            atMs: 1_000_500,
-            matches: [buildMatch('dec_1', 'prepared'), buildMatch('dec_3', 'prepared')],
-          }),
-          buildMockCommitGuard({ inFlightSinceMs: 999_500 }),
-        );
-
-        const [late] = await harness.pushStore.readChecks({ limit: 1 });
-
-        expect([committed, late?.matches]).toStrictEqual([
-          {
-            kind: 'committed',
-            matches: [buildMatch('dec_1', 'already-pushed'), buildMatch('dec_3', 'prepared')],
-          },
-          [buildMatch('dec_1', 'already-pushed'), buildMatch('dec_3', 'prepared')],
-        ]);
-      },
-    ],
-    [
-      'prepares a match again that another check prepared before the guard time, or for another session',
-      async (harness) => {
-        await harness.pushStore.commitCheck(
-          buildMockLoggedCheck({
-            checkID: 'chk_old',
-            sessionID: SESSION,
-            transcriptPath: '/subagent.jsonl',
-            atMs: 1_000_000,
-            matches: [buildMatch('dec_1', 'prepared')],
-          }),
-          buildMockCommitGuard(),
-        );
-
-        await harness.pushStore.commitCheck(
-          buildMockLoggedCheck({
-            checkID: 'chk_other',
-            sessionID: 'session-2',
-            transcriptPath: PATH,
-            atMs: 1_002_000,
-            matches: [buildMatch('dec_2', 'prepared')],
-          }),
-          buildMockCommitGuard(),
-        );
-
-        const committed = await harness.pushStore.commitCheck(
-          buildMockLoggedCheck({
-            checkID: 'chk_new',
-            sessionID: SESSION,
-            transcriptPath: PATH,
-            atMs: 1_002_000,
-            matches: [buildMatch('dec_1', 'prepared'), buildMatch('dec_2', 'prepared')],
-          }),
-          buildMockCommitGuard({ inFlightSinceMs: 1_001_000 }),
-        );
-
-        expect(committed).toStrictEqual({
-          kind: 'committed',
-          matches: [buildMatch('dec_1', 'prepared'), buildMatch('dec_2', 'prepared')],
-        });
-      },
-    ],
-    [
-      'logs a match already-pushed when a hook reported its version printed since the session start',
-      async (harness) => {
-        await harness.pushStore.commitCheck(
-          buildMockLoggedCheck({
-            checkID: 'chk_first',
-            sessionID: SESSION,
-            transcriptPath: '/subagent.jsonl',
-            atMs: 1_000_000,
-            matches: [buildMatch('dec_1', 'prepared')],
-          }),
-          buildMockCommitGuard(),
-        );
-
-        await harness.pushStore.markDelivered('chk_first');
-
-        const committed = await harness.pushStore.commitCheck(
-          buildMockLoggedCheck({
-            checkID: 'chk_second',
-            sessionID: SESSION,
-            transcriptPath: PATH,
-            atMs: 5_000_000,
-            matches: [buildMatch('dec_1', 'prepared')],
-          }),
-          buildMockCommitGuard(),
-        );
-
-        expect(committed).toStrictEqual({
-          kind: 'committed',
-          matches: [buildMatch('dec_1', 'already-pushed')],
-        });
-      },
-    ],
-    [
       'reads the checks newest first, cut at the limit',
       async (harness) => {
         for (const [index, atMs] of [3000, 1000, 2000].entries()) {
@@ -439,10 +354,8 @@ export function resolvePushStoreContract(): ContractCase[] {
             buildMockLoggedCheck({
               checkID: `chk_${index}`,
               sessionID: SESSION,
-              transcriptPath: PATH,
+              source: { transcriptPath: PATH, from: index * 10, to: (index + 1) * 10 },
               atMs,
-              from: index * 10,
-              to: (index + 1) * 10,
             }),
             buildMockCommitGuard({ expectedCursor: index * 10 }),
           );
@@ -460,7 +373,7 @@ export function resolvePushStoreContract(): ContractCase[] {
           buildMockLoggedCheck({
             checkID: 'chk_a',
             sessionID: 'session-a',
-            transcriptPath: PATH,
+            source: { transcriptPath: PATH, from: 0, to: 120 },
             atMs: 1000,
             matches: [buildMatch('dec_1', 'pushed')],
           }),
@@ -471,7 +384,7 @@ export function resolvePushStoreContract(): ContractCase[] {
           buildMockLoggedCheck({
             checkID: 'chk_b',
             sessionID: 'session-b',
-            transcriptPath: PATH,
+            source: { transcriptPath: PATH, from: 0, to: 120 },
             atMs: 2000,
             matches: [],
           }),

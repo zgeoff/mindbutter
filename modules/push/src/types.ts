@@ -75,18 +75,28 @@ export interface LoggedCheck {
   readonly sessionID: string;
   readonly cwd: string;
   readonly moment: Moment;
-  readonly transcriptPath: string;
 
-  // The byte range of the transcript the check read.
+  // The transcript and the byte range of it that the check read, or null for a prompt check that
+  // had no transcript.
+  readonly source: TranscriptRange | null;
+
+  // On a prompt check with a transcript, the byte offset the owner's message goes in at: the
+  // transcript's size when the check read it, as the tool writes the message after the hook.
+  readonly promptAt: number | null;
+  readonly matches: readonly LoggedMatch[];
+}
+
+export interface TranscriptRange {
+  readonly transcriptPath: string;
   readonly from: number;
   readonly to: number;
-  readonly matches: readonly LoggedMatch[];
 }
 
 // What a commit checks inside its transaction.
 export interface CommitGuard {
-  // The cursor the check read from. The commit writes nothing when the cursor has moved since.
-  readonly expectedCursor: number;
+  // The cursor the check read from. The commit writes nothing when the cursor has moved since. Null
+  // for a check with no transcript, which has no cursor.
+  readonly expectedCursor: number | null;
 
   // A match the check would log `prepared` is logged `already-pushed` when another check of the
   // session logged the same version `prepared` at or after this time, or a hook reported it printed
@@ -133,8 +143,8 @@ export interface PushStore {
   // `preparedSinceMs`.
   readonly readHistory: (sessionID: string, preparedSinceMs: number) => Promise<PushHistory>;
 
-  // Writes the check, its matches and the cursor at `check.to` in one transaction, and returns the
-  // matches as written, as `guard` says.
+  // Writes the check, its matches and the cursor at `check.source.to` in one transaction, and returns
+  // the matches as written, as `guard` says. A check with no source moves no cursor.
   readonly commitCheck: (check: LoggedCheck, guard: CommitGuard) => Promise<CommitResult>;
 
   // Turns the `prepared` matches of the check into `pushed`. Changes nothing for an unknown check.
@@ -157,6 +167,9 @@ export type TranscriptRead =
       // The byte range that the texts came from.
       readonly from: number;
       readonly to: number;
+
+      // The file's size when it was read.
+      readonly size: number;
     }
   | { readonly kind: 'missing' };
 
@@ -167,9 +180,9 @@ export interface Transcript {
   // range and never past it.
   readonly readAgentText: (path: string, from: number, to?: number) => Promise<TranscriptRead>;
 
-  // The first message of the owner's that starts at or after the byte offset, or null. With `to`,
-  // the last message of the owner's that starts in that range, or null.
-  readonly readOwnerMessage: (path: string, from: number, to?: number) => Promise<string | null>;
+  // The first message of the owner's that starts at or after the byte offset, within 64 KiB, or
+  // null.
+  readonly readOwnerMessage: (path: string, from: number) => Promise<string | null>;
 }
 
 export interface PushDeps {
@@ -181,7 +194,8 @@ export interface PushDeps {
 }
 
 export interface CheckInput extends Place {
-  readonly transcriptPath: string;
+  // Null when the tool gave none: a prompt check then checks the owner's message alone.
+  readonly transcriptPath: string | null;
   readonly moment: Moment;
 
   // The owner's message, on the 'prompt' moment.
@@ -214,11 +228,7 @@ export interface PushCheck {
   readonly sessionID: string;
   readonly cwd: string;
   readonly moment: Moment;
-  readonly source: {
-    readonly transcriptPath: string;
-    readonly from: number;
-    readonly to: number;
-  };
+  readonly source: TranscriptRange | null;
   readonly matches: readonly {
     readonly decisionID: DecisionID;
     readonly version: number;

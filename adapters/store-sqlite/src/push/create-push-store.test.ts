@@ -98,7 +98,14 @@ test('it keeps the cursor and the log after the database is opened again', async
   const ctx = await setupTest();
 
   await ctx.pushStore.commitCheck(
-    buildMockLoggedCheck({ sessionID: 's1', to: 300 }),
+    buildMockLoggedCheck({
+      sessionID: 's1',
+      source: {
+        transcriptPath: '/home/ada/.claude/projects/kite/6c1e0b9a.jsonl',
+        from: 0,
+        to: 300,
+      },
+    }),
     buildMockCommitGuard(),
   );
 
@@ -117,19 +124,36 @@ test('it keeps the cursor and the log after the database is opened again', async
 });
 
 test.each([
+  ['a check of an unknown moment', "('c', 's', '/', 'turn', 'p', 0, 1, NULL, 1)", /CHECK/u],
+  ['a check that ends before it starts', "('c', 's', '/', 'tool', 'p', 5, 1, NULL, 1)", /CHECK/u],
   [
-    'a check of an unknown moment',
-    "INSERT INTO push_checks VALUES ('c', 's', '/', 'turn', 'p', 0, 1, 1)",
+    'a check with a path and no range',
+    "('c', 's', '/', 'tool', 'p', NULL, NULL, NULL, 1)",
+    /CHECK/u,
   ],
   [
-    'a check that ends before it starts',
-    "INSERT INTO push_checks VALUES ('c', 's', '/', 'tool', 'p', 5, 1, 1)",
+    'a prompt check with a transcript and no prompt offset',
+    "('c', 's', '/', 'prompt', 'p', 0, 1, NULL, 1)",
+    /CHECK/u,
   ],
-  [
-    'a match of an unknown check',
-    "INSERT INTO push_matches VALUES ('none', 'dec_1', 1, 'p', 'pushed')",
-  ],
-])('it refuses %s', async (_name, statement) => {
+  ['a tool check with a prompt offset', "('c', 's', '/', 'tool', 'p', 0, 1, 1, 1)", /CHECK/u],
+])('it refuses %s', async (_name, values, error) => {
+  const ctx = await setupTest();
+
+  const raw = new Database(ctx.path);
+
+  onTestFinished(() => {
+    raw.close();
+  });
+
+  expect(() =>
+    raw.run(
+      `INSERT INTO push_checks (id, session_id, cwd, moment, transcript_path, from_offset, to_offset, prompt_offset, at) VALUES ${values}`,
+    ),
+  ).toThrow(error);
+});
+
+test('it refuses a match of an unknown check', async () => {
   const ctx = await setupTest();
 
   const raw = new Database(ctx.path);
@@ -140,7 +164,9 @@ test.each([
     raw.close();
   });
 
-  expect(() => raw.run(statement)).toThrow();
+  expect(() =>
+    raw.run("INSERT INTO push_matches VALUES ('none', 'dec_1', 1, 'p', 'pushed')"),
+  ).toThrow(/FOREIGN KEY/u);
 });
 
 test('it counts the words of a phrase as SQLite tokenizes them, a decomposed accent included', async () => {

@@ -4,7 +4,13 @@ import { decisionIDSchema } from '../../schemas/decision-id-schema.ts';
 import { placeSchema } from '../../schemas/place-schema.ts';
 
 const input = placeSchema.extend({
-  transcriptPath: z.string().min(1).describe("The path of the session's transcript file."),
+  transcriptPath: z
+    .string()
+    .min(1)
+    .nullable()
+    .describe(
+      "The path of the session's transcript file, or null when the tool gave none: a prompt check then checks the owner's message alone.",
+    ),
   moment: z
     .enum(['prompt', 'tool'])
     .describe("'prompt' when the owner has just sent a message, 'tool' after a tool call."),

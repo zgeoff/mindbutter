@@ -1192,29 +1192,36 @@
                   "type": "string"
                 },
                 "source": {
-                  "additionalProperties": false,
-                  "description": "The byte range of the transcript that the check read.",
-                  "properties": {
-                    "from": {
-                      "maximum": 9007199254740991,
-                      "minimum": -9007199254740991,
-                      "type": "integer"
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "from": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "to": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "transcriptPath": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "transcriptPath",
+                        "from",
+                        "to"
+                      ],
+                      "type": "object"
                     },
-                    "to": {
-                      "maximum": 9007199254740991,
-                      "minimum": -9007199254740991,
-                      "type": "integer"
-                    },
-                    "transcriptPath": {
-                      "type": "string"
+                    {
+                      "type": "null"
                     }
-                  },
-                  "required": [
-                    "transcriptPath",
-                    "from",
-                    "to"
                   ],
-                  "type": "object"
+                  "description": "The byte range of the transcript that the check read, or null for a prompt check with no transcript."
                 }
               },
               "required": [

@@ -41,10 +41,12 @@ function setupTest() {
     newCheckID: () => ids().replace('dec_', 'chk_'),
   };
 
+  const transcriptPath = '/home/ada/.claude/projects/kite/s1.jsonl';
+
   const input: CheckInput = {
     sessionID: 's1',
     cwd: '/home/ada/src/kite',
-    transcriptPath: '/home/ada/.claude/projects/kite/s1.jsonl',
+    transcriptPath,
     moment: 'tool',
     prompt: null,
   };
@@ -54,6 +56,7 @@ function setupTest() {
     reads,
     calls: stub.calls,
     input,
+    transcriptPath,
     decisions: createDecisions(decisionDeps),
     seed: buildDecisionSeeder(decisionDeps),
   };
@@ -62,7 +65,7 @@ function setupTest() {
 test('it pushes a decision whose phrase the agent wrote since the cursor', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(["I'll add a changelog entry."]);
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(["I'll add a changelog entry."]);
 
   await ctx.seed.decision({ triggers: ['changelog entry'] });
 
@@ -80,13 +83,13 @@ test('it pushes a decision whose phrase the agent wrote since the cursor', async
 test('it pushes nothing when no phrase matched, and still logs the check and moves the cursor', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['Reading the files.'], { to: 80 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['Reading the files.'], { to: 80 });
 
   await ctx.seed.decision({ triggers: ['changelog entry'] });
 
   const result = await checkPush(ctx, ctx.input);
   const logged = await ctx.store.readChecks({ limit: 10 });
-  const cursor = await ctx.store.readCursor('s1', ctx.input.transcriptPath);
+  const cursor = await ctx.store.readCursor('s1', ctx.transcriptPath);
 
   expect([result, cursor, logged[0]?.matches]).toStrictEqual([
     { checkID: 'chk_1', context: null, pushed: [] },
@@ -98,7 +101,7 @@ test('it pushes nothing when no phrase matched, and still logs the check and mov
 test('it reads from the session cursor', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['a'], { to: 80 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['a'], { to: 80 });
 
   await checkPush(ctx, ctx.input);
   await checkPush(ctx, ctx.input);
@@ -109,7 +112,7 @@ test('it reads from the session cursor', async () => {
 test('it checks the owner message on the prompt moment only', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead([]);
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead([]);
 
   await ctx.seed.decision({ triggers: ['changelog entry'] });
 
@@ -127,9 +130,7 @@ test('it checks the owner message on the prompt moment only', async () => {
 test('it checks the agent text with the owner message on the prompt moment', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead([
-    'Shall I write the release notes?',
-  ]);
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['Shall I write the release notes?']);
 
   await ctx.seed.decision({ triggers: ['release notes'] });
 
@@ -155,7 +156,7 @@ test('it checks only the owner message when the transcript is missing', async ()
 test('it logs prepared and does not push the same decision again once delivered', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
 
   await ctx.seed.decision();
 
@@ -178,7 +179,7 @@ test('it logs prepared and does not push the same decision again once delivered'
 test('it pushes a match again when its first push was never delivered, and settles once delivered', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
 
   await ctx.seed.decision();
 
@@ -205,13 +206,13 @@ test('it pushes a match again when its first push was never delivered, and settl
 test('it pushes a prepared match again with no new text, within 10 minutes', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
 
   await ctx.seed.decision();
 
   await checkPush(ctx, ctx.input);
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead([], { from: 10, to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead([], { from: 10, to: 10 });
 
   ctx.clock.advance(9 * 60_000);
 
@@ -223,13 +224,13 @@ test('it pushes a prepared match again with no new text, within 10 minutes', asy
 test('it does not push a prepared match again after 10 minutes', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
 
   await ctx.seed.decision();
 
   const first = await checkPush(ctx, ctx.input);
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead([], { from: 10, to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead([], { from: 10, to: 10 });
 
   ctx.clock.advance(11 * 60_000);
 
@@ -241,7 +242,7 @@ test('it does not push a prepared match again after 10 minutes', async () => {
 test('it pushes a delivered decision again after the session starts again', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
 
   await ctx.seed.decision();
 
@@ -263,7 +264,7 @@ test('it pushes a delivered decision again after the session starts again', asyn
 test('it pushes a corrected version after the old one was delivered', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
 
   const written = await ctx.seed.decision();
   const first = await checkPush(ctx, ctx.input);
@@ -292,7 +293,7 @@ test('it pushes a corrected version after the old one was delivered', async () =
 test('it reads again from the new cursor when the cursor moved under the check', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
 
   await ctx.seed.decision();
 
@@ -319,7 +320,7 @@ test('it reads again from the new cursor when the cursor moved under the check',
 test('it pushes nothing after three attempts whose cursor moved each time', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
 
   await ctx.seed.decision();
 
@@ -339,7 +340,7 @@ test('it pushes nothing after three attempts whose cursor moved each time', asyn
 test('it checks a decision at the place of the caller only', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
 
   await ctx.seed.decision({ holds: 'session', sessionID: 'another-session' });
 
@@ -351,7 +352,7 @@ test('it checks a decision at the place of the caller only', async () => {
 test('it leaves the matches that a rival check prepared when its own cursor moved', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
 
   await ctx.seed.decision({ triggers: ['release notes'] });
 
@@ -371,15 +372,13 @@ test('it leaves the matches that a rival check prepared when its own cursor move
           checkID: 'chk_rival',
           atMs: ctx.clock.now(),
           sessionID: ctx.input.sessionID,
-          transcriptPath: ctx.input.transcriptPath,
-          from: 0,
-          to: 10,
+          source: { transcriptPath: ctx.transcriptPath, from: 0, to: 10 },
           matches: [buildMockLoggedMatch({ outcome: 'prepared', phrase: 'release notes' })],
         }),
         buildMockCommitGuard(),
       );
 
-      ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead([], { from: 10, to: 20 });
+      ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead([], { from: 10, to: 20 });
 
       return { kind: 'cursor-moved' } as const;
     },
@@ -393,13 +392,13 @@ test('it leaves the matches that a rival check prepared when its own cursor move
 test('it pushes a prepared match again at a next check more than a second later', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
 
   await ctx.seed.decision({ triggers: ['release notes'] });
 
   await checkPush(ctx, ctx.input);
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead([], { from: 10, to: 20 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead([], { from: 10, to: 20 });
 
   ctx.clock.advance(1001);
 
@@ -411,13 +410,13 @@ test('it pushes a prepared match again at a next check more than a second later'
 test('it does not push again, with no new text, a match another check prepared within the last second', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
 
   await ctx.seed.decision({ triggers: ['release notes'] });
 
   const first = await checkPush(ctx, ctx.input);
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead([], { from: 10, to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead([], { from: 10, to: 10 });
 
   ctx.clock.advance(900);
 
@@ -429,7 +428,7 @@ test('it does not push again, with no new text, a match another check prepared w
 test('it does not push a match that a check of a subagent transcript of the session prepared within the last second', async () => {
   const ctx = setupTest();
 
-  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
 
   ctx.reads['/home/ada/.claude/projects/kite/s1/agent-1.jsonl'] = buildMockTranscriptRead(
     ['the release notes'],
@@ -452,4 +451,40 @@ test('it does not push a match that a check of a subagent transcript of the sess
     { checkID: 'chk_2', context: null, pushed: [] },
     ['already-pushed', 'prepared'],
   ]);
+});
+
+test('it checks the owner message alone, with no cursor, when the hook gave no transcript', async () => {
+  const ctx = setupTest();
+
+  await ctx.seed.decision({ triggers: ['changelog entry'] });
+
+  const result = await checkPush(ctx, {
+    ...ctx.input,
+    transcriptPath: null,
+    moment: 'prompt',
+    prompt: 'add a changelog entry',
+  });
+
+  const logged = await ctx.store.readChecks({ limit: 1 });
+
+  expect([
+    result.pushed,
+    logged.map((check) => [check.source, check.promptAt]),
+    ctx.calls,
+  ]).toStrictEqual([['dec_1'], [[null, null]], []]);
+});
+
+test('it records the transcript size on a prompt check, where the owner message goes in', async () => {
+  const ctx = setupTest();
+
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['Shall I go on?'], {
+    to: 120,
+    size: 140,
+  });
+
+  await checkPush(ctx, { ...ctx.input, moment: 'prompt', prompt: 'yes, go on' });
+
+  const logged = await ctx.store.readChecks({ limit: 1 });
+
+  expect(logged.map((check) => check.promptAt)).toStrictEqual([140]);
 });

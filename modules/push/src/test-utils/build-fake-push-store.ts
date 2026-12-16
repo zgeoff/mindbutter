@@ -53,9 +53,10 @@ export function buildFakePushStore(decisions: Pick<DecisionStore, 'readSnapshot'
         collectHistory(collectSinceStart(checks, starts, sessionID), preparedSinceMs),
       ),
     commitCheck: (check, guard) => {
-      const key = buildCursorKey(check.sessionID, check.transcriptPath);
+      const key =
+        check.source === null ? null : buildCursorKey(check.sessionID, check.source.transcriptPath);
 
-      if ((cursors.get(key) ?? 0) !== guard.expectedCursor) {
+      if (key !== null && (cursors.get(key) ?? 0) !== guard.expectedCursor) {
         return Promise.resolve({ kind: 'cursor-moved' });
       }
 
@@ -72,7 +73,10 @@ export function buildFakePushStore(decisions: Pick<DecisionStore, 'readSnapshot'
       };
 
       checks.push(written);
-      cursors.set(key, check.to);
+
+      if (key !== null && check.source !== null) {
+        cursors.set(key, check.source.to);
+      }
 
       return Promise.resolve({ kind: 'committed', matches: structuredClone(written.matches) });
     },

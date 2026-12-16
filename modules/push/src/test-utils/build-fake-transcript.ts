@@ -55,17 +55,11 @@ export function buildFakeTranscript() {
         texts: read.filter((line) => line.kind === 'agent').map((line) => line.text),
         from: read[0]?.from ?? end,
         to: read.at(-1)?.to ?? end,
+        size,
       } satisfies TranscriptRead);
     },
-    readOwnerMessage: (path, from, to) => {
+    readOwnerMessage: (path, from) => {
       const owners = (files.get(path) ?? []).filter((line) => line.kind === 'owner');
-
-      if (to !== undefined) {
-        const inRange = owners.filter((line) => line.from >= from && line.from < to);
-
-        return Promise.resolve(inRange.at(-1)?.text ?? null);
-      }
-
       const after = owners.find((line) => line.from >= from && line.from < from + READ_LIMIT_BYTES);
 
       return Promise.resolve(after?.text ?? null);

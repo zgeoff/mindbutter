@@ -8,11 +8,10 @@ interface ReadCall {
 
 // A transcript that answers from a map of path to read, and says 'missing' for any other path. It
 // ignores the offsets and records each call, so a test sees which offsets the module asked for. It
-// answers the owner's message after an offset from `owners`, and the one in a range from `inRange`.
+// answers the owner's message of a path from `owners`, whatever the offset.
 export function buildStubTranscript(
   reads: Readonly<Record<string, TranscriptRead>>,
   owners: Readonly<Record<string, string>> = {},
-  inRange: Readonly<Record<string, string>> = {},
 ) {
   const calls: ReadCall[] = [];
 
@@ -22,8 +21,7 @@ export function buildStubTranscript(
 
       return Promise.resolve(reads[path] ?? { kind: 'missing' });
     },
-    readOwnerMessage: (path, _from, to) =>
-      Promise.resolve((to === undefined ? owners : inRange)[path] ?? null),
+    readOwnerMessage: (path) => Promise.resolve(owners[path] ?? null),
   };
 
   return { transcript, calls };

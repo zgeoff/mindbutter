@@ -35,6 +35,7 @@ export function resolveTranscriptContract(): ContractCase[] {
           texts: ['second'],
           from: second.from,
           to: second.to,
+          size: second.to,
         });
       },
     ],
@@ -51,6 +52,7 @@ export function resolveTranscriptContract(): ContractCase[] {
           texts: ['I will add it'],
           from: 0,
           to: reply.to,
+          size: reply.to,
         });
       },
     ],
@@ -58,12 +60,16 @@ export function resolveTranscriptContract(): ContractCase[] {
       'reads only the range it is given',
       async (harness) => {
         const first = await harness.appendAgentText('first');
-
-        await harness.appendAgentText('second');
-
+        const second = await harness.appendAgentText('second');
         const read = await harness.transcript.readAgentText(harness.path, first.from, first.to);
 
-        expect(read).toStrictEqual({ kind: 'read', texts: ['first'], from: 0, to: first.to });
+        expect(read).toStrictEqual({
+          kind: 'read',
+          texts: ['first'],
+          from: 0,
+          to: first.to,
+          size: second.to,
+        });
       },
     ],
     [
@@ -79,6 +85,7 @@ export function resolveTranscriptContract(): ContractCase[] {
           texts: ['the last line'],
           from: last.from,
           to: last.to,
+          size: last.to,
         });
       },
     ],
@@ -88,7 +95,13 @@ export function resolveTranscriptContract(): ContractCase[] {
         const line = await harness.appendAgentText('only');
         const read = await harness.transcript.readAgentText(harness.path, line.to + 500);
 
-        expect(read).toStrictEqual({ kind: 'read', texts: ['only'], from: 0, to: line.to });
+        expect(read).toStrictEqual({
+          kind: 'read',
+          texts: ['only'],
+          from: 0,
+          to: line.to,
+          size: line.to,
+        });
       },
     ],
     [

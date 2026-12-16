@@ -64,9 +64,11 @@ export async function readChecks(
     sessionID: check.session_id,
     cwd: check.cwd,
     moment: momentSchema.parse(check.moment),
-    transcriptPath: check.transcript_path,
-    from: check.from_offset,
-    to: check.to_offset,
+    source:
+      check.transcript_path === null || check.from_offset === null || check.to_offset === null
+        ? null
+        : { transcriptPath: check.transcript_path, from: check.from_offset, to: check.to_offset },
+    promptAt: check.prompt_offset,
     matches: matchRows
       .filter((row) => row.check_id === check.id)
       .map((row): LoggedMatch => ({

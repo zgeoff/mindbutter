@@ -123,7 +123,7 @@ test('it pushes nothing, logs one line and exits 0 when the daemon does not answ
   ]);
 });
 
-test('it checks nothing and logs nothing when the hook gives no transcript path', async () => {
+test('it checks the owner message alone when the hook gives no transcript path', async () => {
   const ctx = await setupTest();
 
   const hook = await ctx.run(
@@ -131,11 +131,20 @@ test('it checks nothing and logs nothing when the hook gives no transcript path'
       session_id: 's1',
       cwd: '/tmp',
       transcript_path: null,
-      prompt: 'a changelog entry',
+      prompt: 'add a changelog entry',
     }),
   );
 
-  expect([hook.exitCode, hook.stdout, hook.hookLog]).toStrictEqual([0, '{}\n', []]);
+  expect([hook.exitCode, hook.stdoutJSON, hook.hookLog]).toStrictEqual([
+    0,
+    {
+      hookSpecificOutput: {
+        hookEventName: 'UserPromptSubmit',
+        additionalContext: expect.stringContaining('(matched "changelog entry")'),
+      },
+    },
+    [],
+  ]);
 });
 
 test.each([[''], ['not json'], ['{"session_id":"s1"}']])(

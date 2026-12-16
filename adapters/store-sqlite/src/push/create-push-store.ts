@@ -137,14 +137,17 @@ function commitCheck(
     await sql`BEGIN IMMEDIATE`.execute(connection);
 
     try {
-      const held = await connection
-        .selectFrom('push_cursors')
-        .select('offset')
-        .where('session_id', '=', check.sessionID)
-        .where('transcript_path', '=', check.transcriptPath)
-        .executeTakeFirst();
+      const held =
+        check.source === null
+          ? undefined
+          : await connection
+              .selectFrom('push_cursors')
+              .select('offset')
+              .where('session_id', '=', check.sessionID)
+              .where('transcript_path', '=', check.source.transcriptPath)
+              .executeTakeFirst();
 
-      if ((held?.offset ?? 0) !== guard.expectedCursor) {
+      if (check.source !== null && (held?.offset ?? 0) !== guard.expectedCursor) {
         await sql`ROLLBACK`.execute(connection);
 
         logger.info('The push log refused check {checkID}: its cursor moved.', {
@@ -171,9 +174,10 @@ function commitCheck(
           session_id: check.sessionID,
           cwd: check.cwd,
           moment: check.moment,
-          transcript_path: check.transcriptPath,
-          from_offset: check.from,
-          to_offset: check.to,
+          transcript_path: check.source?.transcriptPath ?? null,
+          from_offset: check.source?.from ?? null,
+          to_offset: check.source?.to ?? null,
+          prompt_offset: check.promptAt,
           at: check.atMs,
         })
         .execute();
@@ -187,17 +191,21 @@ function commitCheck(
         )})
       `.execute(connection);
 
-      await connection
-        .insertInto('push_cursors')
-        .values({
-          session_id: check.sessionID,
-          transcript_path: check.transcriptPath,
-          offset: check.to,
-        })
-        .onConflict((conflict) =>
-          conflict.columns(['session_id', 'transcript_path']).doUpdateSet({ offset: check.to }),
-        )
-        .execute();
+      if (check.source !== null) {
+        const offset = check.source.to;
+
+        await connection
+          .insertInto('push_cursors')
+          .values({
+            session_id: check.sessionID,
+            transcript_path: check.source.transcriptPath,
+            offset,
+          })
+          .onConflict((conflict) =>
+            conflict.columns(['session_id', 'transcript_path']).doUpdateSet({ offset }),
+          )
+          .execute();
+      }
 
       await sql`COMMIT`.execute(connection);
 

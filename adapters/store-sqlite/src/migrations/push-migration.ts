@@ -6,15 +6,21 @@ import type { Migration } from 'kysely/migration';
 // transcript, and the times a session started. Times are ms since the epoch and offsets are bytes.
 // A decision ID has no foreign key, and the log keeps no copy of the text it checked.
 const statements = [
+  // A prompt check with no transcript has no path and no range. `prompt_offset` is where the owner's
+  // message goes in, on a prompt check with a transcript.
   sql`CREATE TABLE push_checks (
     id text NOT NULL PRIMARY KEY,
     session_id text NOT NULL,
     cwd text NOT NULL,
     moment text NOT NULL CHECK (moment IN ('prompt', 'tool')),
-    transcript_path text NOT NULL,
-    from_offset integer NOT NULL CHECK (from_offset >= 0),
-    to_offset integer NOT NULL CHECK (to_offset >= from_offset),
-    at integer NOT NULL
+    transcript_path text,
+    from_offset integer CHECK (from_offset >= 0),
+    to_offset integer CHECK (to_offset >= from_offset),
+    prompt_offset integer CHECK (prompt_offset >= 0),
+    at integer NOT NULL,
+    CHECK ((transcript_path IS NULL) = (from_offset IS NULL)),
+    CHECK ((transcript_path IS NULL) = (to_offset IS NULL)),
+    CHECK ((moment = 'prompt' AND transcript_path IS NOT NULL) = (prompt_offset IS NOT NULL))
   ) STRICT`,
 
   sql`CREATE INDEX push_checks_by_session ON push_checks (session_id, at)`,

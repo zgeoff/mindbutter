@@ -49,6 +49,7 @@ test('it reads the text of every line from the offset, and the offset it ended o
     texts: ['first', 'second'],
     from: 0,
     to: Buffer.byteLength(buildAssistantLine('first') + buildAssistantLine('second')),
+    size: Buffer.byteLength(buildAssistantLine('first') + buildAssistantLine('second')),
   });
 });
 
@@ -129,6 +130,7 @@ test('it moves past a line longer than 64 KiB, so the cursor advances', async ()
     texts: [],
     from: Buffer.byteLength(huge),
     to: Buffer.byteLength(huge),
+    size: Buffer.byteLength(huge),
   });
 });
 
@@ -163,6 +165,7 @@ test('it reads the fixed range it was given, and never past it', async () => {
     texts: ['first'],
     from: 0,
     to: Buffer.byteLength(first),
+    size: Buffer.byteLength(first + buildAssistantLine('second')),
   });
 });
 
@@ -202,20 +205,4 @@ test('it reads nothing for a fixed range that ends past a file that was replaced
   const read = await ctx.transcript.readAgentText(ctx.path, 0, 5000);
 
   expect(read).toStrictEqual({ kind: 'missing' });
-});
-
-test('it reads the last owner message that starts inside a fixed range', async () => {
-  const ctx = setupTest();
-  const first = buildOwnerLine('an earlier message');
-  const second = buildOwnerLine('add a changelog entry');
-
-  writeFileSync(ctx.path, first + buildAssistantLine('a reply') + second + buildOwnerLine('later'));
-
-  const message = await ctx.transcript.readOwnerMessage(
-    ctx.path,
-    0,
-    Buffer.byteLength(first + buildAssistantLine('a reply') + second),
-  );
-
-  expect(message).toBe('add a changelog entry');
 });

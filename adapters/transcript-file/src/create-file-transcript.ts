@@ -26,17 +26,10 @@ export function createFileTranscript(): Transcript {
         texts: collected.lines.flatMap((line) => collectAgentTexts(parseLine(line))),
         from: collected.from,
         to: collected.to,
+        size: collected.size,
       } satisfies TranscriptRead;
     },
-    readOwnerMessage: async (path, from, to) => {
-      if (to !== undefined) {
-        const collected = await readLines(path, from, to, true);
-
-        const texts = (collected?.lines ?? []).map((line) => findOwnerText(parseLine(line)));
-
-        return texts.findLast((text) => text !== null) ?? null;
-      }
-
+    readOwnerMessage: async (path, from) => {
       const collected = await readLines(path, from, from + READ_LIMIT_BYTES, false);
 
       for (const line of collected?.lines ?? []) {
@@ -59,7 +52,7 @@ async function readLines(
   from: number,
   to: number | undefined,
   isFixed: boolean,
-): Promise<CollectedLines | null> {
+): Promise<(CollectedLines & { readonly size: number }) | null> {
   const size = await readFileSize(path);
 
   if (size === null || (isFixed && to !== undefined && to > size)) {
@@ -70,7 +63,7 @@ async function readLines(
 
   const bytes = await readBytes(path, plan.readFrom, plan.end);
 
-  return bytes === null ? null : collectLines(bytes, plan);
+  return bytes === null ? null : { ...collectLines(bytes, plan), size };
 }
 
 async function readFileSize(path: string): Promise<number | null> {
