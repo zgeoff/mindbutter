@@ -52,7 +52,7 @@ async function setupTest() {
       stderr: 'pipe',
     });
 
-    child.stdin.write(JSON.stringify({ session_id: 's1', cwd: folder.path }));
+    void child.stdin.write(JSON.stringify({ session_id: 's1', cwd: folder.path }));
 
     await (run.closeStdin ? child.stdin.end() : child.stdin.flush());
 
