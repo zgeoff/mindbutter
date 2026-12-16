@@ -6,20 +6,20 @@ const tableNamesSchema = z.array(z.object({ name: z.string() }));
 const columnsSchema = z.array(
   z.object({
     name: z.string(),
-    type: z.enum(['TEXT', 'INTEGER']),
+    type: z.enum(['TEXT', 'INTEGER', 'BLOB']),
     notnull: z.literal([0, 1]),
   }),
 );
 
 // Migrates an empty store in memory and writes the TypeScript text of every table it holds, as
-// Kysely reads and writes them.
+// Kysely reads and writes them. The FTS5 table and its shadow tables are read and written in SQL.
 export async function readTableTypes(): Promise<string> {
   const sqlite = await openStoreDatabase(':memory:');
 
   try {
     const tableRows = sqlite
       .query(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'kysely_%' AND name NOT LIKE 'sqlite_%' ORDER BY rowid",
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'kysely_%' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'decision_search%' ORDER BY rowid",
       )
       .all();
 
@@ -40,7 +40,7 @@ interface TableColumns {
   readonly columns: z.output<typeof columnsSchema>;
 }
 
-const columnTypes = { TEXT: 'string', INTEGER: 'number' } as const;
+const columnTypes = { TEXT: 'string', INTEGER: 'number', BLOB: 'Uint8Array' } as const;
 
 function buildTableTypes(tables: readonly TableColumns[]): string {
   const lines = tables.flatMap((table) => [

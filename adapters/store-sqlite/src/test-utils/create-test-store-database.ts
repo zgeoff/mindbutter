@@ -12,7 +12,7 @@ export async function createTestStoreDatabase(): Promise<string> {
   const template = await readTemplate({
     name: 'mindbutter-store',
     root: packageRoot,
-    inputs: ['src/migrations/**', 'src/open-store-database.ts'],
+    inputs: ['src/migrations/**', 'src/search/**', 'src/open-store-database.ts'],
     write: async (directory) => {
       const sqlite = await openStoreDatabase(join(directory, 'store.db'));
 

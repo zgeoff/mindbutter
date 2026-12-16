@@ -14,6 +14,10 @@ const emptyStore: DecisionStore = {
   readDecision: () => Promise.resolve([]),
   readLatest: () => Promise.resolve([]),
   attachSource: refuseWrite,
+  readKeywordMatches: () => Promise.resolve([]),
+  readTexts: () => Promise.resolve([]),
+  readVectors: () => Promise.resolve([]),
+  writeVectors: refuseWrite,
 };
 
 // The composition root of a hook that builds the index without the daemon: it opens the database
