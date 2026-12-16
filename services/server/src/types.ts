@@ -1,3 +1,5 @@
+import type { Logger } from '@logtape/logtape';
+
 export interface ServerConfig {
   // The port to listen on, at 127.0.0.1.
   readonly port: number;
@@ -7,8 +9,8 @@ export interface ServerConfig {
 }
 
 export interface ServerDeps {
-  // Writes one formatted log line to the daemon's log.
-  readonly writeLog: (text: string) => void;
+  // The logger the daemon logs under, with a child for each part. The entry point sets its sinks.
+  readonly logger: Logger;
 }
 
 export interface ServerHandle {

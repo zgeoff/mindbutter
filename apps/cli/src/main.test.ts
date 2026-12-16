@@ -32,11 +32,14 @@ async function setupTest() {
   return { daemon, port };
 }
 
-test('it stops the daemon cleanly on SIGTERM, with exit code 0', async () => {
+test('it stops the daemon cleanly on SIGTERM, with exit code 0 and its stop logged', async () => {
   const ctx = await setupTest();
   const exitCode = await ctx.daemon.stop('SIGTERM');
 
-  expect([exitCode, ctx.daemon.output()]).toStrictEqual([0, expect.stringContaining('stopped')]);
+  expect([exitCode, ctx.daemon.output()]).toStrictEqual([
+    0,
+    expect.stringContaining('mindbutter serve stopped'),
+  ]);
 });
 
 test('it answers a call whose body is still arriving when SIGTERM comes', async () => {

@@ -14,7 +14,6 @@ interface TestCLIRun {
 export async function runTestCLI(run: TestCLIRun) {
   const stdout: string[] = [];
   const stderr: string[] = [];
-  const logs: string[] = [];
 
   const exitCode = await runMindbutter({
     argv: run.argv,
@@ -32,9 +31,6 @@ export async function runTestCLI(run: TestCLIRun) {
     readStdin: () => Promise.resolve(run.stdin ?? ''),
     fetch: (url, init) => fetch(url, init),
     waitForStopSignal: run.waitForStopSignal ?? (() => Promise.resolve()),
-    writeLog: (text) => {
-      logs.push(text);
-    },
   });
 
   return {
@@ -43,7 +39,6 @@ export async function runTestCLI(run: TestCLIRun) {
     stderr: stderr.join(''),
     stdoutJSON: parseJSON(stdout.join('')),
     stderrJSON: parseJSON(stderr.join('')),
-    logs,
   };
 }
 

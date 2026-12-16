@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readdirSync, readlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { getLogger } from '@logtape/logtape';
+import { configureSync, getLogger, resetSync } from '@logtape/logtape';
 import type { contract } from '@mindbutter/contract';
 import { buildMockStoredVersion } from '@mindbutter/decisions/test-utils/build-mock-stored-version';
 import { createSQLiteStore } from '@mindbutter/store-sqlite';
@@ -313,9 +313,10 @@ test('it closes the database when the port is taken', async () => {
   const folder = createTempDir('mindbutter-test-taken');
   const dbPath = join(folder.path, 'data', 'taken.db');
 
-  const refused = await startServer({ port: ctx.port, dbPath }, { writeLog: () => {} }).catch(
-    (error: unknown) => error,
-  );
+  const refused = await startServer(
+    { port: ctx.port, dbPath },
+    { logger: getLogger(['mindbutter']) },
+  ).catch((error: unknown) => error);
 
   const open = readdirSync('/proc/self/fd').filter((fd) => {
     try {
@@ -411,3 +412,37 @@ test.each([
     });
   },
 );
+
+test('it keeps logging to the sinks its caller set after a second start fails', async () => {
+  const messages: string[] = [];
+
+  configureSync({
+    reset: true,
+    sinks: {
+      records: (record) => {
+        messages.push(record.message.join(''));
+      },
+    },
+    loggers: [
+      { category: 'mindbutter', sinks: ['records'], lowestLevel: 'info' },
+      { category: ['logtape', 'meta'], sinks: [] },
+    ],
+  });
+
+  onTestFinished(() => {
+    resetSync();
+  });
+
+  const ctx = await setupTest();
+
+  const folder = createTempDir('mindbutter-test-second');
+
+  await startServer(
+    { port: ctx.port, dbPath: join(folder.path, 'second.db') },
+    { logger: getLogger(['mindbutter']) },
+  ).catch((error: unknown) => error);
+
+  await ctx.server.stop();
+
+  expect(messages).toContain('mindbutter serve stopped');
+});

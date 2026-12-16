@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
+import { configureSync, defaultTextFormatter } from '@logtape/logtape';
 import { runMindbutter } from './run-mindbutter.ts';
 
-// The entry point owns `process`: it hands the environment, the streams and the stop signal to the
-// CLI, and sets the exit code. It listens for SIGTERM and SIGINT only once a command waits for them,
+// The entry point owns `process`: it sends the logs to stderr, hands the environment, the streams
+// and the stop signal to the CLI, and sets the exit code. It listens for SIGTERM and SIGINT only once a command waits for them,
 // so every other command still ends on the signal's default.
 function waitForStopSignal(): Promise<void> {
   const signal = Promise.withResolvers<void>();
@@ -12,6 +13,18 @@ function waitForStopSignal(): Promise<void> {
 
   return signal.promise;
 }
+
+configureSync({
+  sinks: {
+    stderr: (record) => {
+      process.stderr.write(defaultTextFormatter(record));
+    },
+  },
+  loggers: [
+    { category: ['mindbutter'], sinks: ['stderr'], lowestLevel: 'info' },
+    { category: ['logtape', 'meta'], sinks: [], lowestLevel: 'warning' },
+  ],
+});
 
 process.exitCode = await runMindbutter({
   argv: process.argv.slice(2),
@@ -29,7 +42,4 @@ process.exitCode = await runMindbutter({
   readStdin: () => Bun.stdin.text(),
   fetch: (url, init) => fetch(url, init),
   waitForStopSignal,
-  writeLog: (text) => {
-    process.stderr.write(text);
-  },
 });

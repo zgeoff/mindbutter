@@ -10,9 +10,7 @@ import type { CLIDeps } from './types.ts';
 
 // The CLI's shape: one command for each procedure of the contract but the hidden `attachSource`,
 // and the two commands no procedure backs.
-export function buildCLIConfig(
-  deps: Pick<CLIDeps, 'env' | 'readStdin' | 'waitForStopSignal' | 'writeLog'>,
-) {
+export function buildCLIConfig(deps: Pick<CLIDeps, 'env' | 'readStdin' | 'waitForStopSignal'>) {
   return {
     name: 'mindbutter',
     contract,

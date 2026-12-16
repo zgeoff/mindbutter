@@ -8,9 +8,6 @@ test('it matches the committed snapshot, which `bun run render` writes', () => {
     env: {},
     readStdin: () => Promise.resolve(''),
     waitForStopSignal: () => Promise.resolve(),
-    writeLog: (text) => {
-      process.stderr.write(text);
-    },
   });
 
   expect(

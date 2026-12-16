@@ -1,16 +1,16 @@
 **@mindbutter/server** is the mindbutter daemon: it serves the contract over RPC at `/rpc` and over
 MCP at `/mcp` on 127.0.0.1, in front of the decisions module and its SQLite store. `startServer` is
-its composition root.
+its composition root. It logs under the logger you pass, and never sets where logs go: configure
+LogTape's sinks once, in the entry point.
 
 ```ts
+import { getLogger } from '@logtape/logtape';
 import { parseServerConfig, startServer } from '@mindbutter/server';
 
 const config = parseServerConfig(process.env);
 
 if (config.kind === 'config') {
-  const server = await startServer(config.config, {
-    writeLog: (text) => process.stderr.write(text),
-  });
+  const server = await startServer(config.config, { logger: getLogger(['mindbutter']) });
 
   await server.stop();
 }

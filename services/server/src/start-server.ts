@@ -1,6 +1,5 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { configureSync, defaultTextFormatter, getLogger } from '@logtape/logtape';
 import { createDecisions } from '@mindbutter/decisions';
 import { createSQLiteStore } from '@mindbutter/store-sqlite';
 import { createGitWorkspace } from '@mindbutter/workspace-git';
@@ -13,32 +12,19 @@ import type { ServerConfig, ServerDeps, ServerHandle } from './types.ts';
 const VERSION = '0.0.1';
 
 // The daemon's composition root: it builds every adapter, creates and migrates the database, and
-// listens at 127.0.0.1 on the config's port. `stop()` refuses new calls, finishes those in flight,
-// and closes the database.
+// listens at 127.0.0.1 on the config's port. It never sets log sinks; the entry point does. `stop()`
+// refuses new calls, finishes those in flight, and closes the database.
 export async function startServer(config: ServerConfig, deps: ServerDeps): Promise<ServerHandle> {
-  configureSync({
-    reset: true,
-    sinks: {
-      daemon: (record) => {
-        deps.writeLog(defaultTextFormatter(record));
-      },
-    },
-    loggers: [
-      { category: ['mindbutter'], sinks: ['daemon'], lowestLevel: 'info' },
-      { category: ['logtape', 'meta'], sinks: [], lowestLevel: 'warning' },
-    ],
-  });
-
-  const logger = getLogger(['mindbutter', 'server']);
+  const logger = deps.logger.getChild('server');
 
   await mkdir(dirname(config.dbPath), { recursive: true });
 
-  const sqlite = await createSQLiteStore(config.dbPath, getLogger(['mindbutter', 'store']));
+  const sqlite = await createSQLiteStore(config.dbPath, deps.logger.getChild('store'));
 
   const decisions = createDecisions({
     store: sqlite.store,
     workspace: createGitWorkspace({
-      logger: getLogger(['mindbutter', 'workspace']),
+      logger: deps.logger.getChild('workspace'),
       clock: systemClock,
     }),
     clock: systemClock,

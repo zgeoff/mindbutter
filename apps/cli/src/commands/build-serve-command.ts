@@ -1,3 +1,4 @@
+import { getLogger } from '@logtape/logtape';
 import type { contract } from '@mindbutter/contract';
 import { parseServerConfig, startServer } from '@mindbutter/server';
 import type { ServerConfig, ServerHandle } from '@mindbutter/server';
@@ -5,8 +6,9 @@ import type { ExtraCommand } from '@zgeoff/orpc-cli';
 import type { CLIDeps } from '../types.ts';
 
 // `mindbutter serve`: runs the daemon until the process is asked to stop, then stops it cleanly.
+// The daemon logs to the sinks the entry point set.
 export function buildServeCommand(
-  deps: Pick<CLIDeps, 'env' | 'waitForStopSignal' | 'writeLog'>,
+  deps: Pick<CLIDeps, 'env' | 'waitForStopSignal'>,
 ): ExtraCommand<typeof contract> {
   return {
     description:
@@ -19,7 +21,7 @@ export function buildServeCommand(
         return { kind: 'usage', message: config.message };
       }
 
-      const started = await startOrRefuse(config.config, deps.writeLog);
+      const started = await startOrRefuse(config.config);
 
       if (started.kind === 'refused') {
         return { kind: 'unavailable', message: started.message };
@@ -39,12 +41,12 @@ type Started =
   | { readonly kind: 'started'; readonly server: ServerHandle }
   | { readonly kind: 'refused'; readonly message: string };
 
-async function startOrRefuse(
-  config: ServerConfig,
-  writeLog: (text: string) => void,
-): Promise<Started> {
+async function startOrRefuse(config: ServerConfig): Promise<Started> {
   try {
-    return { kind: 'started', server: await startServer(config, { writeLog }) };
+    return {
+      kind: 'started',
+      server: await startServer(config, { logger: getLogger(['mindbutter']) }),
+    };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
 

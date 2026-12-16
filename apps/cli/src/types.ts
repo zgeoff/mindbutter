@@ -20,7 +20,4 @@ export interface CLIDeps {
 
   // Resolves when the process is asked to stop, such as by SIGTERM.
   readonly waitForStopSignal: () => Promise<void>;
-
-  // Writes one formatted log line of the daemon to stderr.
-  readonly writeLog: (text: string) => void;
 }
