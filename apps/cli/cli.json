@@ -73,7 +73,7 @@
           "type": "string"
         },
         {
-          "description": "Pass true to correct a retracted decision, which makes it current again.",
+          "description": "Pass true to correct a retracted decision. It becomes current, or replaced while a decision that isn't retracted lists it in `replaces`.",
           "field": "restore",
           "flag": "restore",
           "fromFile": false,

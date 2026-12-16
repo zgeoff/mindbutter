@@ -654,7 +654,7 @@
                     "description": "Why the record changes, such as \"The owner said this holds in every repo.\""
                   },
                   "restore": {
-                    "description": "Pass true to correct a retracted decision, which makes it current again.",
+                    "description": "Pass true to correct a retracted decision. It becomes current, or replaced while a decision that isn't retracted lists it in `replaces`.",
                     "type": "boolean",
                     "const": true
                   }
@@ -709,7 +709,7 @@
             }
           },
           "400": {
-            "description": "The decision is retracted. To make it current again, correct it with `restore` set to true., The decision has a newer version. Read it with mindbutter_decisions_get, then write again with `latestVersion` set to the current one., A decision in `replaces` holds in more places than this one covers. Replace only decisions that hold where this one holds, or widen this decision with `holds`., The replacement links would make a decision replace itself. Remove one of the IDs in `replaces`., The decision holds on a repo or a branch, but `cwd` is not in a git repo. When you record, pass the folder of the repo, or hold on session or everywhere. When you correct, `cwd` is the folder the decision was first written from, so set `changes.holds` to session or everywhere, or fix its place in `changes.where`., The decision holds on a branch, but the repo is on a detached HEAD. When you record, check out a branch, or hold on repo, session or everywhere. When you correct, `cwd` is the folder the decision was first written from, so set `changes.holds` to repo, session or everywhere, or fix its place in `changes.where`.",
+            "description": "The decision is retracted. To withdraw the retraction, correct it with `restore` set to true: it becomes current, or replaced while a decision that isn't retracted lists it in `replaces`., The decision has a newer version. Read it with mindbutter_decisions_get, then write again with `latestVersion` set to the current one., A decision in `replaces` holds in more places than this one covers. Replace only decisions that hold where this one holds, or widen this decision with `holds`., The replacement links would make a decision replace itself. Remove one of the IDs in `replaces`., The decision holds on a repo or a branch, but `cwd` is not in a git repo. When you record, pass the folder of the repo, or hold on session or everywhere. When you correct, `cwd` is the folder the decision was first written from, so set `changes.holds` to session or everywhere, or fix its place in `changes.where`., The decision holds on a branch, but the repo is on a detached HEAD. When you record, check out a branch, or hold on repo, session or everywhere. When you correct, `cwd` is the folder the decision was first written from, so set `changes.holds` to repo, session or everywhere, or fix its place in `changes.where`.",
             "content": {
               "application/json": {
                 "schema": {

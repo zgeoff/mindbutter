@@ -94,7 +94,7 @@ type CorrectInput = Writer & {
   // At least one field; `replaces` replaces the whole list; `where` fixes where the decision holds.
   changes: Partial<DecisionFields & { where: Decision['where'] }>;
   reason: string; // not empty
-  restore?: true; // required to correct a retracted decision, which makes it current again
+  restore?: true; // required to correct a retracted decision, which then becomes current, or replaced while a decision that isn't retracted lists it
 };
 type RetractInput = Writer & { decisionID: DecisionID; latestVersion: number; reason: string };
 type Written = { kind: 'recorded' | 'corrected' | 'retracted'; decisionID: DecisionID; version: number };

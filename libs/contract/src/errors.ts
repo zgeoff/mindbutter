@@ -20,7 +20,7 @@ export const errors = {
   retracted: {
     RETRACTED: {
       message:
-        'The decision is retracted. To make it current again, correct it with `restore` set to true.',
+        "The decision is retracted. To withdraw the retraction, correct it with `restore` set to true: it becomes current, or replaced while a decision that isn't retracted lists it in `replaces`.",
       data: z.object({ decisionID: z.string() }),
     },
   },

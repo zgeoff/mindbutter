@@ -83,7 +83,8 @@ export type CorrectInput = Writer & {
   readonly changes: Partial<DecisionFields & { readonly where: Where }>;
   readonly reason: string;
 
-  // Required to correct a retracted decision, which makes it current again.
+  // Required to correct a retracted decision. It becomes current, or replaced while a decision that
+  // isn't retracted lists it in `replaces`.
   readonly restore?: true;
 };
 
