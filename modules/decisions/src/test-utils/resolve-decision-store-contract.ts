@@ -123,13 +123,13 @@ export function resolveDecisionStoreContract(): ContractCase[] {
 
         expect(
           latest
+            .toSorted((first, second) => first.decisionID.localeCompare(second.decisionID))
             .map((version) => [
               version.decisionID,
               version.version,
               version.title,
               version.recordedAt,
-            ])
-            .toSorted(),
+            ]),
         ).toStrictEqual([
           ['dec_a', 2, 'Corrected title', '2026-12-01T09:00:00.000Z'],
           ['dec_b', 1, buildMockStoredVersion().title, writer.writtenAt],
