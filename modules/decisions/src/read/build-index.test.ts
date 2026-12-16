@@ -87,3 +87,25 @@ test('it quotes a folder with a space in the list command', () => {
 
   expect(index.text).toContain(`--cwd '/tmp/Client'\\''s Work' --session-i-d s1`);
 });
+
+test('it keeps the index within the limit when a long path meets two-digit counts', () => {
+  const decisions = Array.from({ length: 86 }, (_, number) => ({
+    summary: buildMockDecisionSummary({
+      decisionID: `dec_${String(number).padStart(4, '0')}`,
+      title: 'x'.repeat(97),
+    }),
+    rung: 'repo' as const,
+  }));
+
+  const index = buildIndex(
+    { cwd: `/${'a'.repeat(813)}`, sessionID: 's1' },
+    buildMockWhere(),
+    decisions,
+  );
+
+  expect({
+    fits: index.text.length <= 10_000,
+    shown: index.shown,
+    dropped: index.dropped,
+  }).toStrictEqual({ fits: true, shown: 75, dropped: 11 });
+});

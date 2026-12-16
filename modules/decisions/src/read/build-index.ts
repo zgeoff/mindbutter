@@ -28,10 +28,11 @@ export function buildIndex(
     .toSorted((left, right) => RUNGS.indexOf(left.rung) - RUNGS.indexOf(right.rung))
     .map((entry) => `- ${entry.summary.decisionID} [${entry.rung}] ${entry.summary.title}`);
 
-  // Room for the longest count line, which says every decision was left out.
+  // A first guess that leaves room for a count line with one digit shown, then fewer lines until the
+  // whole text fits, because the count line grows with the digits of both counts.
   const reserve = buildCountLine(place, 0, lines.length).length + 1;
   let used = header.join('\n').length;
-  const shown: string[] = [];
+  let shown = 0;
 
   for (const line of lines) {
     const next = used + line.length + 1;
@@ -40,15 +41,18 @@ export function buildIndex(
       break;
     }
 
-    shown.push(line);
-
+    shown += 1;
     used = next;
   }
 
-  const dropped = lines.length - shown.length;
-  const count = buildCountLine(place, shown.length, dropped);
+  let text = renderIndex(place, header, lines, shown);
 
-  return { text: [...header, ...shown, count].join('\n'), shown: shown.length, dropped };
+  while (text.length > INDEX_LIMIT && shown > 0) {
+    shown -= 1;
+    text = renderIndex(place, header, lines, shown);
+  }
+
+  return { text, shown, dropped: lines.length - shown };
 }
 
 function buildCountLine(place: Place, shown: number, dropped: number): string {
@@ -60,4 +64,15 @@ function buildCountLine(place: Place, shown: number, dropped: number): string {
 // Quotes a value for a POSIX shell, so that the command an agent copies keeps it as one argument.
 function quoteForShell(value: string): string {
   return /^[\w@%+=:,./-]+$/u.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`;
+}
+
+function renderIndex(
+  place: Place,
+  header: readonly string[],
+  lines: readonly string[],
+  shown: number,
+): string {
+  const count = buildCountLine(place, shown, lines.length - shown);
+
+  return [...header, ...lines.slice(0, shown), count].join('\n');
 }
