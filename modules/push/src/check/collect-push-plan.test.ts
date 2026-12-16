@@ -1,0 +1,129 @@
+import { expect, test } from 'bun:test';
+import { buildMockTriggerMatch } from '../test-utils/build-mock-trigger-match.ts';
+import { collectPushPlan } from './collect-push-plan.ts';
+
+test('it prepares a matched decision with its longest phrase', () => {
+  const plan = collectPushPlan(
+    [buildMockTriggerMatch({ phrases: ['notes', 'release notes', 'a b'] })],
+    { delivered: [], prepared: [] },
+  );
+
+  expect(plan.map((entry) => [entry.match.decisionID, entry.phrase, entry.outcome])).toStrictEqual([
+    ['dec_mock0001', 'release notes', 'prepared'],
+  ]);
+});
+
+test('it takes the first phrase the decision lists when two have as many words', () => {
+  const plan = collectPushPlan([buildMockTriggerMatch({ phrases: ['beta', 'alpha'] })], {
+    delivered: [],
+    prepared: [],
+  });
+
+  expect(plan[0]?.phrase).toBe('beta');
+});
+
+test('it prepares at most 3, those with the most words first and then the newest', () => {
+  const plan = collectPushPlan(
+    [
+      buildMockTriggerMatch({
+        decisionID: 'dec_a',
+        phrases: ['one'],
+        recordedAt: '2026-12-01T00:00:00Z',
+      }),
+      buildMockTriggerMatch({
+        decisionID: 'dec_b',
+        phrases: ['one'],
+        recordedAt: '2026-12-03T00:00:00Z',
+      }),
+      buildMockTriggerMatch({
+        decisionID: 'dec_c',
+        phrases: ['one two'],
+        recordedAt: '2026-12-01T00:00:00Z',
+      }),
+      buildMockTriggerMatch({
+        decisionID: 'dec_d',
+        phrases: ['one'],
+        recordedAt: '2026-12-02T00:00:00Z',
+      }),
+    ],
+    { delivered: [], prepared: [] },
+  );
+
+  expect(plan.map((entry) => [entry.match.decisionID, entry.phrase, entry.outcome])).toStrictEqual([
+    ['dec_c', 'one two', 'prepared'],
+    ['dec_b', 'one', 'prepared'],
+    ['dec_d', 'one', 'prepared'],
+    ['dec_a', 'one', 'over-cap'],
+  ]);
+});
+
+test('it breaks a tie of words and time by decision ID', () => {
+  const plan = collectPushPlan(
+    [
+      buildMockTriggerMatch({ decisionID: 'dec_b', phrases: ['one'] }),
+      buildMockTriggerMatch({ decisionID: 'dec_a', phrases: ['one'] }),
+    ],
+    { delivered: [], prepared: [] },
+  );
+
+  expect(plan.map((entry) => entry.match.decisionID)).toStrictEqual(['dec_a', 'dec_b']);
+});
+
+test('it skips a decision whose current version was delivered, and logs it already pushed', () => {
+  const plan = collectPushPlan([buildMockTriggerMatch({ version: 2 })], {
+    delivered: [{ decisionID: 'dec_mock0001', version: 2 }],
+    prepared: [],
+  });
+
+  expect(plan.map((entry) => [entry.match.decisionID, entry.phrase, entry.outcome])).toStrictEqual([
+    ['dec_mock0001', 'release notes', 'already-pushed'],
+  ]);
+});
+
+test('it pushes a decision again when only an older version was delivered', () => {
+  const plan = collectPushPlan([buildMockTriggerMatch({ version: 2 })], {
+    delivered: [{ decisionID: 'dec_mock0001', version: 1 }],
+    prepared: [],
+  });
+
+  expect(plan[0]?.outcome).toBe('prepared');
+});
+
+test('it leaves an already-pushed decision out of the cap', () => {
+  const plan = collectPushPlan(
+    [
+      buildMockTriggerMatch({ decisionID: 'dec_a' }),
+      buildMockTriggerMatch({ decisionID: 'dec_b' }),
+      buildMockTriggerMatch({ decisionID: 'dec_c' }),
+      buildMockTriggerMatch({ decisionID: 'dec_d' }),
+    ],
+    { delivered: [{ decisionID: 'dec_a', version: 1 }], prepared: [] },
+  );
+
+  expect(plan.map((entry) => entry.outcome)).toStrictEqual([
+    'prepared',
+    'prepared',
+    'prepared',
+    'already-pushed',
+  ]);
+});
+
+test('it pushes again a prepared match that matched nothing this time, with its old phrase', () => {
+  const plan = collectPushPlan([buildMockTriggerMatch({ phrases: [] })], {
+    delivered: [],
+    prepared: [{ decisionID: 'dec_mock0001', version: 1, phrase: 'changelog entry' }],
+  });
+
+  expect(plan.map((entry) => [entry.match.decisionID, entry.phrase, entry.outcome])).toStrictEqual([
+    ['dec_mock0001', 'changelog entry', 'prepared'],
+  ]);
+});
+
+test('it drops a decision with no phrase from this check or the history', () => {
+  const plan = collectPushPlan([buildMockTriggerMatch({ phrases: [] })], {
+    delivered: [],
+    prepared: [],
+  });
+
+  expect(plan).toStrictEqual([]);
+});

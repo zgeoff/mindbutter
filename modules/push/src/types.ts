@@ -1,0 +1,193 @@
+import type { DecisionID, Place, Where, Workspace } from '@mindbutter/decisions';
+import type { Clock } from '@zgeoff/std';
+
+export type Moment = 'prompt' | 'tool';
+
+// What became of a match. A check logs `prepared` when it commits, and `pushed` once the hook has
+// printed the push and reported it.
+export type Outcome = 'prepared' | 'pushed' | 'already-pushed' | 'over-cap';
+
+// A decision that holds at the place, with the trigger phrases that matched.
+export interface TriggerMatch {
+  readonly decisionID: DecisionID;
+  readonly version: number;
+  readonly title: string;
+  readonly decision: string;
+  readonly why: string;
+
+  // Version 1's writtenAt.
+  readonly recordedAt: string;
+
+  // The phrases that matched, in the order the decision lists them. Empty for a decision the caller
+  // asked for by ID that matched nothing this time.
+  readonly phrases: readonly string[];
+}
+
+export interface PushedVersion {
+  readonly decisionID: DecisionID;
+  readonly version: number;
+}
+
+export interface PreparedMatch extends PushedVersion {
+  readonly phrase: string;
+}
+
+// What the log holds about a session, since its last start.
+export interface PushHistory {
+  // The versions a hook reported as printed.
+  readonly delivered: readonly PushedVersion[];
+
+  // The matches left `prepared` in the last 10 minutes whose version no hook reported as printed,
+  // one for each decision, newest first.
+  readonly prepared: readonly PreparedMatch[];
+}
+
+export interface LoggedMatch extends PreparedMatch {
+  readonly outcome: Outcome;
+}
+
+// A check as the log holds it.
+export interface LoggedCheck {
+  readonly checkID: string;
+  readonly atMs: number;
+  readonly sessionID: string;
+  readonly cwd: string;
+  readonly moment: Moment;
+  readonly transcriptPath: string;
+
+  // The byte range of the transcript the check read.
+  readonly from: number;
+  readonly to: number;
+  readonly matches: readonly LoggedMatch[];
+}
+
+export type CommitResult = { readonly kind: 'committed' } | { readonly kind: 'cursor-moved' };
+
+export interface PushListQuery {
+  readonly sessionID?: string | undefined;
+  readonly decisionID?: DecisionID | undefined;
+  readonly sinceMs?: number | undefined;
+  readonly matchedOnly?: boolean | undefined;
+  readonly limit: number;
+}
+
+// The log and the matcher, on the database file the decisions share. Adapters: store-sqlite, and an
+// in-memory fake for tests.
+export interface PushStore {
+  // The current decisions that hold at `where`, each with the trigger phrases that match a text, and
+  // each decision in `alsoDecisionIDs` that holds there, matched or not. A phrase matches a text
+  // when its words appear in the text in the same order and next to each other.
+  readonly matchTriggers: (
+    texts: readonly string[],
+    where: Where,
+    alsoDecisionIDs: readonly DecisionID[],
+  ) => Promise<TriggerMatch[]>;
+
+  // 0 for a session and transcript with no cursor.
+  readonly readCursor: (sessionID: string, transcriptPath: string) => Promise<number>;
+
+  // What the session's log holds since its last start, as of `nowMs`.
+  readonly readHistory: (sessionID: string, nowMs: number) => Promise<PushHistory>;
+
+  // Writes the check, its matches and the cursor at `check.to` in one transaction, when the cursor
+  // is still `expectedCursor`. Otherwise it writes nothing.
+  readonly commitCheck: (check: LoggedCheck, expectedCursor: number) => Promise<CommitResult>;
+
+  // Turns the `prepared` matches of the check into `pushed`. Changes nothing for an unknown check.
+  readonly markDelivered: (checkID: string) => Promise<void>;
+
+  readonly markSessionStart: (sessionID: string, atMs: number) => Promise<void>;
+
+  // Newest first.
+  readonly readChecks: (query: PushListQuery) => Promise<LoggedCheck[]>;
+}
+
+export type TranscriptRead =
+  | {
+      readonly kind: 'read';
+
+      // The agent's text, each message on its own, and the text of each tool input, apart from
+      // mindbutter's own tools.
+      readonly texts: readonly string[];
+
+      // The byte range that the texts came from.
+      readonly from: number;
+      readonly to: number;
+    }
+  | { readonly kind: 'missing' };
+
+// A session's transcript file, in Claude Code's or Codex's format. Adapter: transcript-file.
+export interface Transcript {
+  // Reads from the byte offset `from` to the last complete line, at most 64 KiB: when more is
+  // waiting, it reads the last 64 KiB and ends at the end of the file. With `to`, it reads that
+  // range and never past it.
+  readonly readAgentText: (path: string, from: number, to?: number) => Promise<TranscriptRead>;
+
+  // The first message of the owner's that starts at or after the byte offset, or null.
+  readonly readOwnerMessage: (path: string, from: number) => Promise<string | null>;
+}
+
+export interface PushDeps {
+  readonly store: PushStore;
+  readonly transcript: Transcript;
+  readonly workspace: Workspace;
+  readonly clock: Pick<Clock, 'now'>;
+  readonly newCheckID: () => string;
+}
+
+export interface CheckInput extends Place {
+  readonly transcriptPath: string;
+  readonly moment: Moment;
+
+  // The owner's message, on the 'prompt' moment.
+  readonly prompt: string | null;
+}
+
+export interface CheckResult {
+  readonly checkID: string;
+
+  // The text to add to the agent's context, or null when there is nothing to push.
+  readonly context: string | null;
+  readonly pushed: readonly DecisionID[];
+}
+
+export interface ListInput {
+  readonly sessionID?: string | undefined;
+  readonly decisionID?: DecisionID | undefined;
+
+  // ISO 8601.
+  readonly since?: string | undefined;
+  readonly matchedOnly?: boolean | undefined;
+
+  // 1 to 500, 50 when left out.
+  readonly limit?: number | undefined;
+}
+
+export interface PushCheck {
+  readonly checkID: string;
+  readonly at: string;
+  readonly sessionID: string;
+  readonly cwd: string;
+  readonly moment: Moment;
+  readonly source: {
+    readonly transcriptPath: string;
+    readonly from: number;
+    readonly to: number;
+  };
+  readonly matches: readonly {
+    readonly decisionID: DecisionID;
+    readonly version: number;
+    readonly phrase: string;
+
+    // Up to 200 characters around the match, read from the transcript now.
+    readonly excerpt: string | null;
+    readonly outcome: Outcome;
+  }[];
+}
+
+export interface Push {
+  readonly check: (input: CheckInput) => Promise<CheckResult>;
+  readonly delivered: (checkID: string) => Promise<void>;
+  readonly sessionStarted: (sessionID: string) => Promise<void>;
+  readonly list: (input: ListInput) => Promise<{ readonly checks: readonly PushCheck[] }>;
+}

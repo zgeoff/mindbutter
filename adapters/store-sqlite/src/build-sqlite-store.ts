@@ -7,8 +7,10 @@ import type {
   StoreTransaction,
   StoredVersion,
 } from '@mindbutter/decisions';
+import type { PushStore } from '@mindbutter/push';
 import { buildSQLiteDialect } from '@zgeoff/kysely-bun-sqlite';
 import { Kysely, sql } from 'kysely';
+import { buildPushStore } from './push/build-push-store.ts';
 import { buildVersionRow } from './rows/build-version-row.ts';
 import { parseChange } from './rows/parse-change.ts';
 import { latestRowsSchema, parseLatestRow } from './rows/parse-latest-row.ts';
@@ -17,25 +19,25 @@ import type { StoreTables } from './types.ts';
 
 export interface SQLiteStore {
   readonly store: DecisionStore;
+  readonly pushStore: PushStore;
   readonly close: () => Promise<void>;
 }
 
-// Builds the DecisionStore on an open database. Every write transaction runs BEGIN IMMEDIATE on the
+// Builds the DecisionStore and the PushStore on an open database. Every write transaction runs BEGIN IMMEDIATE on the
 // one connection it holds, so it has the write lock before it reads. Calls on this store overlap one
 // after another, because they share that connection.
 export function buildSQLiteStore(sqlite: Database, logger: Logger): SQLiteStore {
   const db = new Kysely<StoreTables>({ dialect: buildSQLiteDialect(sqlite) });
 
-  return {
-    store: {
-      readSnapshot: (work) => runSnapshot(db, logger, work),
-      transact: (work) => runTransaction(db, logger, work),
-      readDecision: (decisionID) => readVersions(db, decisionID),
-      readLatest: () => readLatestVersions(db),
-      attachSource: async (decisionID, version, transcript) => {
-        // The append-only trigger fires before ON CONFLICT DO NOTHING would, so the insert skips a
-        // version that already has a source.
-        const inserted = await sql`
+  const store: DecisionStore = {
+    readSnapshot: (work) => runSnapshot(db, logger, work),
+    transact: (work) => runTransaction(db, logger, work),
+    readDecision: (decisionID) => readVersions(db, decisionID),
+    readLatest: () => readLatestVersions(db),
+    attachSource: async (decisionID, version, transcript) => {
+      // The append-only trigger fires before ON CONFLICT DO NOTHING would, so the insert skips a
+      // version that already has a source.
+      const inserted = await sql`
           INSERT INTO version_sources (decision_id, version, transcript_path, tool_use_id)
           SELECT ${decisionID}, ${version}, ${transcript.path}, ${transcript.toolUseID}
           WHERE NOT EXISTS (
@@ -43,11 +45,15 @@ export function buildSQLiteStore(sqlite: Database, logger: Logger): SQLiteStore 
           )
         `.execute(db);
 
-        if (inserted.numAffectedRows === 1n) {
-          logWrite(logger, { kind: 'source-attached', decisionID, version });
-        }
-      },
+      if (inserted.numAffectedRows === 1n) {
+        logWrite(logger, { kind: 'source-attached', decisionID, version });
+      }
     },
+  };
+
+  return {
+    store,
+    pushStore: buildPushStore(db, store, logger.getChild('push')),
     close: async () => {
       await db.destroy();
 

@@ -35,11 +35,23 @@
       "dependencies": {
         "@logtape/logtape": "catalog:",
         "@mindbutter/decisions": "workspace:*",
+        "@mindbutter/push": "workspace:*",
         "@zgeoff/kysely-bun-sqlite": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
+    "adapters/transcript-file": {
+      "name": "@mindbutter/transcript-file",
+      "version": "0.0.1",
+      "dependencies": {
+        "@mindbutter/push": "workspace:*",
+        "@zgeoff/std": "catalog:",
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
@@ -79,6 +91,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@mindbutter/transcript-file": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -105,6 +118,18 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "modules/push": {
+      "name": "@mindbutter/push",
+      "version": "0.0.1",
+      "dependencies": {
+        "@mindbutter/decisions": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "services/server": {
       "name": "@mindbutter/server",
       "version": "0.0.1",
@@ -112,7 +137,9 @@
         "@logtape/logtape": "catalog:",
         "@mindbutter/contract": "workspace:*",
         "@mindbutter/decisions": "workspace:*",
+        "@mindbutter/push": "workspace:*",
         "@mindbutter/store-sqlite": "workspace:*",
+        "@mindbutter/transcript-file": "workspace:*",
         "@mindbutter/workspace-git": "workspace:*",
         "@modelcontextprotocol/server": "catalog:",
         "@orpc/mcp": "catalog:",
@@ -272,9 +299,13 @@
 
     "@mindbutter/decisions": ["@mindbutter/decisions@workspace:modules/decisions"],
 
+    "@mindbutter/push": ["@mindbutter/push@workspace:modules/push"],
+
     "@mindbutter/server": ["@mindbutter/server@workspace:services/server"],
 
     "@mindbutter/store-sqlite": ["@mindbutter/store-sqlite@workspace:adapters/store-sqlite"],
+
+    "@mindbutter/transcript-file": ["@mindbutter/transcript-file@workspace:adapters/transcript-file"],
 
     "@mindbutter/workspace-git": ["@mindbutter/workspace-git@workspace:adapters/workspace-git"],
 
