@@ -1,6 +1,9 @@
 import invariant from 'tiny-invariant';
+import { buildDecisionText } from '../search/build-decision-text.ts';
 import type {
   DecisionStore,
+  DecisionVectors,
+  KeywordMatch,
   LatestVersion,
   ReadVersion,
   StoreTransaction,
@@ -19,6 +22,9 @@ interface FakeState {
 // opens, and takes no lock.
 export function buildFakeDecisionStore(): DecisionStore {
   const state: FakeState = { versions: [], writes: new Map() };
+
+  const vectors = new Map<string, DecisionVectors>();
+
   let lastTransaction: Promise<void> = Promise.resolve();
 
   return {
@@ -48,6 +54,30 @@ export function buildFakeDecisionStore(): DecisionStore {
     readLatest: () => Promise.resolve(collectLatest(state.versions)),
     attachSource: (decisionID, version, transcript) => {
       attachTranscript(state.versions, { decisionID, version }, transcript);
+
+      return Promise.resolve();
+    },
+    readKeywordMatches: (query, decisionIDs) =>
+      Promise.resolve(collectKeywordMatches(state.versions, query, decisionIDs)),
+    readTexts: (decisionIDs) =>
+      Promise.resolve(
+        collectLatestVersions(state.versions)
+          .filter((version) => decisionIDs.includes(version.decisionID))
+          .map((version) => ({
+            decisionID: version.decisionID,
+            version: version.version,
+            text: buildDecisionText(version),
+          })),
+      ),
+    readVectors: () => Promise.resolve(structuredClone([...vectors.values()])),
+    writeVectors: (decisionID, version, written) => {
+      const latest = collectLatestVersions(state.versions).find(
+        (held) => held.decisionID === decisionID,
+      );
+
+      if (latest?.version === version) {
+        vectors.set(decisionID, { decisionID, version, vectors: structuredClone([...written]) });
+      }
 
       return Promise.resolve();
     },
@@ -176,4 +206,45 @@ function attachTranscript(versions: ReadVersion[], key: VersionKey, transcript: 
   if (held.transcript === null) {
     versions[index] = { ...held, transcript: structuredClone(transcript) };
   }
+}
+
+// The decisions whose latest version has a word of the query, as FTS5 would read the words, most
+// words first and then in the order they were recorded. The snippet is the title.
+function collectKeywordMatches(
+  versions: readonly ReadVersion[],
+  query: string,
+  decisionIDs: readonly string[],
+): KeywordMatch[] {
+  const queryWords = new Set(collectWords(query));
+
+  return collectLatestVersions(versions)
+    .filter((version) => decisionIDs.includes(version.decisionID))
+    .map((version) => {
+      const words = new Set(
+        collectWords([buildDecisionText(version), ...version.triggers].join(' ')),
+      );
+
+      return { version, matched: [...queryWords].filter((word) => words.has(word)).length };
+    })
+    .filter((entry) => entry.matched > 0)
+    .toSorted((left, right) => right.matched - left.matched)
+    .map((entry) => ({ decisionID: entry.version.decisionID, snippet: entry.version.title }));
+}
+
+function collectWords(text: string): string[] {
+  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+function collectLatestVersions(versions: readonly ReadVersion[]): ReadVersion[] {
+  const latest = new Map<string, ReadVersion>();
+
+  for (const version of versions) {
+    const held = latest.get(version.decisionID);
+
+    if (held === undefined || held.version < version.version) {
+      latest.set(version.decisionID, version);
+    }
+  }
+
+  return [...latest.values()];
 }

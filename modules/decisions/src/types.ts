@@ -183,6 +183,62 @@ export interface DecisionStore {
     version: number,
     transcript: Transcript,
   ) => Promise<void>;
+
+  // Every match of the query among `decisionIDs`, best first, with no limit: the module filters and
+  // cuts. Matches the latest version's title, decision, why, rejected options and trigger phrases.
+  readonly readKeywordMatches: (
+    query: string,
+    decisionIDs: readonly DecisionID[],
+  ) => Promise<KeywordMatch[]>;
+
+  // The text that `buildDecisionText` builds from each latest version of the decisions.
+  readonly readTexts: (decisionIDs: readonly DecisionID[]) => Promise<DecisionText[]>;
+
+  // One entry for each decision that has vectors, with one vector for each chunk of its text.
+  readonly readVectors: () => Promise<DecisionVectors[]>;
+
+  // Replaces the decision's vectors when `version` is its latest version; otherwise changes nothing.
+  readonly writeVectors: (
+    decisionID: DecisionID,
+    version: number,
+    vectors: readonly Int8Array[],
+  ) => Promise<void>;
+}
+
+export interface KeywordMatch {
+  readonly decisionID: DecisionID;
+  readonly snippet: string;
+}
+
+export interface DecisionText {
+  readonly decisionID: DecisionID;
+  readonly version: number;
+  readonly text: string;
+}
+
+export interface DecisionVectors {
+  readonly decisionID: DecisionID;
+
+  // The version whose text was encoded.
+  readonly version: number;
+  readonly vectors: readonly Int8Array[];
+}
+
+export type EncodeAs = 'query' | 'document';
+
+export interface Encoder {
+  // One vector for each text, in order, each L2-normalised.
+  readonly encode: (texts: readonly string[], as: EncodeAs) => Promise<Float32Array[]>;
+
+  // Splits a text longer than the encoder reads whole into chunks it does read whole.
+  readonly splitText: (text: string) => string[];
+}
+
+export interface SemanticSearch {
+  readonly encoder: Encoder;
+
+  // Called with an error of the encoder that search or a write survives.
+  readonly onError: (error: unknown) => void;
 }
 
 export type WorkspaceRead =
@@ -201,6 +257,9 @@ export interface DecisionsDeps {
   readonly workspace: Workspace;
   readonly clock: Pick<Clock, 'now'>;
   readonly newDecisionID: DecisionIDSource;
+
+  // Absent, search ranks by keywords alone.
+  readonly semantic?: SemanticSearch;
 }
 
 export interface Decisions {
