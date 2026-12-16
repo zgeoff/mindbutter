@@ -9,13 +9,22 @@ import { pickWindow } from './pick-window.ts';
 // A check reads at most this many bytes of a transcript.
 const READ_LIMIT_BYTES = 64 * 1024;
 
+// Only `pushes list` reads the owner's message, never a hook, and Codex can inject more than 64 KiB
+// of instructions before the prompt.
+const OWNER_READ_LIMIT_BYTES = 1024 * 1024;
+
 // The Transcript port on a Claude Code or Codex transcript file, a JSON line for each record. It
 // reads from a byte offset to the last complete line, and a stretch longer than 64 KiB reads its last
 // 64 KiB.
 export function createFileTranscript(): Transcript {
   return {
     readAgentText: async (path, from, to) => {
-      const collected = await readLines(path, from, to, to !== undefined);
+      const collected = await readLines(path, {
+        from,
+        to,
+        isFixed: to !== undefined,
+        limitBytes: READ_LIMIT_BYTES,
+      });
 
       if (collected === null) {
         return { kind: 'missing' } satisfies TranscriptRead;
@@ -30,7 +39,12 @@ export function createFileTranscript(): Transcript {
       } satisfies TranscriptRead;
     },
     readOwnerMessage: async (path, from) => {
-      const collected = await readLines(path, from, from + READ_LIMIT_BYTES, false);
+      const collected = await readLines(path, {
+        from,
+        to: from + OWNER_READ_LIMIT_BYTES,
+        isFixed: false,
+        limitBytes: OWNER_READ_LIMIT_BYTES,
+      });
 
       for (const line of collected?.lines ?? []) {
         const text = findOwnerText(parseLine(line));
@@ -45,21 +59,26 @@ export function createFileTranscript(): Transcript {
   };
 }
 
+interface LinesRead {
+  readonly from: number;
+  readonly to: number | undefined;
+  readonly isFixed: boolean;
+  readonly limitBytes: number;
+}
+
 // The lines of the planned read, or null when the file is gone. A fixed range that ends past the
 // file is a range of an earlier file, replaced since, so it reads nothing.
 async function readLines(
   path: string,
-  from: number,
-  to: number | undefined,
-  isFixed: boolean,
+  read: LinesRead,
 ): Promise<(CollectedLines & { readonly size: number }) | null> {
   const size = await readFileSize(path);
 
-  if (size === null || (isFixed && to !== undefined && to > size)) {
+  if (size === null || (read.isFixed && read.to !== undefined && read.to > size)) {
     return null;
   }
 
-  const plan = pickWindow(size, { from, to }, READ_LIMIT_BYTES);
+  const plan = pickWindow(size, { from: read.from, to: read.to }, read.limitBytes);
 
   const bytes = await readBytes(path, plan.readFrom, plan.end);
 

@@ -182,7 +182,7 @@ export interface Transcript {
   // range and never past it.
   readonly readAgentText: (path: string, from: number, to?: number) => Promise<TranscriptRead>;
 
-  // The first message of the owner's that starts at or after the byte offset, within 64 KiB, or
+  // The first message of the owner's that starts at or after the byte offset, within 1 MiB, or
   // null.
   readonly readOwnerMessage: (path: string, from: number) => Promise<string | null>;
 }
