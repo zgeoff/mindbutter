@@ -14,8 +14,8 @@ is the only package that imports Kysely and `bun:sqlite`. The design is in
 - Triggers refuse every `UPDATE`, every `DELETE` and every replacing insert on `decision_versions`
   and `version_sources`, on any connection.
 - The push log lives in the same file: `push_checks`, `push_matches`, `push_cursors` and
-  `push_session_starts`. A check and its cursor move commit in one transaction, and only when the
-  cursor is still where the check started.
+  `push_session_starts`. The store commits a check and the move of its cursor in one transaction,
+  and only when the cursor is still where the check started.
 - Trigger phrases match with FTS5's porter tokenizer, in a temp table: a phrase matches when its
   stemmed words stand in a text in order and next to each other. The tokenizer remembers each phrase
   it has stemmed.

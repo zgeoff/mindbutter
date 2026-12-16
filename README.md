@@ -47,8 +47,8 @@ appends one line to `mindbutter/hook.log` under `$XDG_STATE_HOME` (default `~/.l
 
 Add the hooks to `~/.claude/settings.json`. `SessionStart` runs on a new session, a resume, a clear
 and a compaction. `UserPromptSubmit` checks the owner's message, and `PostToolUse` and
-`PostToolUseFailure` check the agent's text after each tool call. `PostToolUse` also attaches each
-mindbutter write's place in the transcript, so it has no matcher:
+`PostToolUseFailure` check the agent's text after each tool call, so neither has a matcher.
+`PostToolUse` also attaches each mindbutter write's place in the transcript:
 
 ```json
 {
@@ -80,7 +80,7 @@ mindbutter write's place in the transcript, so it has no matcher:
 ```
 
 Register the MCP server under the name `mindbutter`, because the post-tool-use hook attaches a write
-only for the tools `mcp__mindbutter__` followed by the tool's name. Claude Code reads MCP servers
+only for a tool named `mcp__mindbutter__` followed by the tool's name. Claude Code reads MCP servers
 from `~/.claude.json`, not from `settings.json`, so this command writes the entry there:
 
 ```sh
@@ -122,8 +122,8 @@ timeout = 5
 url = "http://127.0.0.1:4917/mcp"
 ```
 
-Codex has no `PostToolUseFailure` event: it runs `PostToolUse` after a failed command too. It runs a
-hook only after you trust it: open `/hooks` in Codex and trust the three hooks once.
+Codex has no `PostToolUseFailure` event: it runs `PostToolUse` after a failed command too. Codex
+runs a hook only after you trust it: open `/hooks` in Codex and trust the three hooks once.
 
 ## Checks
 
