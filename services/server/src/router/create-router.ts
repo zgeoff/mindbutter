@@ -1,0 +1,90 @@
+import { contract } from '@mindbutter/contract';
+import type { Decisions } from '@mindbutter/decisions';
+import { implement } from '@orpc/server';
+import { toExactOptional } from '@zgeoff/std';
+import { buildDecisionOutput } from './build-decision-output.ts';
+import { buildRefusalError } from './build-refusal-error.ts';
+import { resolveWrite } from './resolve-write.ts';
+
+// Wires each procedure of the contract to the decisions module. A refusal becomes a typed error
+// through one function.
+export function createRouter(decisions: Decisions) {
+  const os = implement(contract);
+
+  return os.router({
+    decisions: {
+      record: os.decisions.record.handler(async (opts) => {
+        const result = await decisions.record(opts.input);
+
+        return resolveWrite(result, opts.errors);
+      }),
+
+      correct: os.decisions.correct.handler(async (opts) => {
+        const { changes, restore, ...rest } = opts.input;
+
+        const result = await decisions.correct({
+          ...rest,
+          changes: toExactOptional(changes),
+          ...(restore === true ? { restore } : {}),
+        });
+
+        return resolveWrite(result, opts.errors);
+      }),
+
+      retract: os.decisions.retract.handler(async (opts) => {
+        const result = await decisions.retract(opts.input);
+
+        return resolveWrite(result, opts.errors);
+      }),
+
+      get: os.decisions.get.handler(async (opts) => {
+        const result = await decisions.read(opts.input.decisionID);
+
+        if (result.kind === 'not-found') {
+          throw buildRefusalError(result, opts.errors);
+        }
+
+        return buildDecisionOutput(result.decision);
+      }),
+
+      list: os.decisions.list.handler(async (opts) => {
+        const { cwd, sessionID, ...filters } = opts.input;
+
+        const result = await decisions.list({
+          ...toExactOptional(filters),
+          ...(cwd !== undefined && sessionID !== undefined ? { place: { cwd, sessionID } } : {}),
+        });
+
+        return { decisions: [...result.decisions] };
+      }),
+
+      search: os.decisions.search.handler(async (opts) => {
+        const { cwd, sessionID, ...rest } = opts.input;
+
+        const result = await decisions.readSearch({
+          ...toExactOptional(rest),
+          place: { cwd, sessionID },
+        });
+
+        return { ...result, hits: [...result.hits] };
+      }),
+
+      index: os.decisions.index.handler((opts) => decisions.readIndex(opts.input)),
+
+      attachSource: os.decisions.attachSource.handler(async (opts) => {
+        const { transcriptPath, toolUseID, ...rest } = opts.input;
+
+        const result = await decisions.attachSource({
+          ...rest,
+          transcript: { path: transcriptPath, toolUseID },
+        });
+
+        if (result.kind === 'not-found') {
+          throw buildRefusalError(result, opts.errors);
+        }
+
+        return result;
+      }),
+    },
+  });
+}

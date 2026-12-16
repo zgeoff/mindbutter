@@ -1,0 +1,41 @@
+import { expect, test } from 'bun:test';
+import { parseServerConfig } from './parse-server-config.ts';
+
+test('it defaults the port to 4917 and the database under the home folder', () => {
+  const result = parseServerConfig({ HOME: '/home/ada' });
+
+  expect(result).toStrictEqual({
+    kind: 'config',
+    config: { port: 4917, dbPath: '/home/ada/.local/share/mindbutter/mindbutter.db' },
+  });
+});
+
+test('it puts the database under XDG_DATA_HOME when it is set', () => {
+  const result = parseServerConfig({ HOME: '/home/ada', XDG_DATA_HOME: '/data' });
+
+  expect(result).toMatchObject({ config: { dbPath: '/data/mindbutter/mindbutter.db' } });
+});
+
+test('it takes the port and the database path from MINDBUTTER_PORT and MINDBUTTER_DB', () => {
+  const result = parseServerConfig({ MINDBUTTER_PORT: '5001', MINDBUTTER_DB: '/tmp/m.db' });
+
+  expect(result).toStrictEqual({ kind: 'config', config: { port: 5001, dbPath: '/tmp/m.db' } });
+});
+
+test.each([['soon'], ['0'], ['70000']])('it refuses the port %s', (port) => {
+  const result = parseServerConfig({ HOME: '/home/ada', MINDBUTTER_PORT: port });
+
+  expect(result).toMatchObject({
+    kind: 'refused',
+    message: expect.stringContaining('MINDBUTTER_PORT'),
+  });
+});
+
+test('it refuses a config with no place for the database', () => {
+  const result = parseServerConfig({});
+
+  expect(result).toMatchObject({
+    kind: 'refused',
+    message: expect.stringContaining('MINDBUTTER_DB'),
+  });
+});

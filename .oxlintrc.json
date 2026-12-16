@@ -16,7 +16,8 @@
           "domain": ["modules/**", "libs/**"],
           "store-sqlite": ["adapters/store-sqlite/**"],
           "workspace-git": ["adapters/workspace-git/**"],
-          "test-utils": ["**/src/test-utils/**"]
+          "test-utils": ["**/src/test-utils/**"],
+          "daemon-tests": ["services/server/**/*.test.ts", "services/server/src/test-utils/**"]
         },
         "edges": [
           {
@@ -63,8 +64,8 @@
             "name": "network",
             "globals": ["fetch"],
             "from": ["packages"],
-            "allow": ["adapters"],
-            "reason": "only an adapter calls an outside system"
+            "allow": ["adapters", "daemon-tests"],
+            "reason": "only an adapter calls an outside system; the daemon's tests call the daemon they start"
           }
         ],
         "unresolved": [

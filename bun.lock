@@ -122,10 +122,13 @@
         "@orpc/server": "catalog:",
         "@zgeoff/std": "catalog:",
         "elysia": "catalog:",
+        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@orpc/client": "catalog:",
+        "@orpc/contract": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
     },
