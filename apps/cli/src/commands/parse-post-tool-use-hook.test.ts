@@ -76,27 +76,32 @@ test.each([[''], ['not json'], ['{"tool_name":"Bash"}']])(
   },
 );
 
-test.each([['mcp__other__mindbutter_decisions_record'], ['mindbutter_decisions_record']])(
-  'it skips the tool %s, which is not of the mindbutter server',
-  (toolName) => {
-    const stdin = JSON.stringify({
-      tool_name: toolName,
-      tool_use_id: 'toolu_09',
-      transcript_path: '/t.jsonl',
-      tool_response: { decisionID: 'dec_x', version: 1 },
-    });
-
-    expect(parsePostToolUseHook(stdin)).toMatchObject({ kind: 'skip' });
-  },
-);
-
-test('it attaches the source of a write through the mindbutter server of a plugin', () => {
+test.each([
+  ['mcp__other__mindbutter_decisions_record'],
+  ['mcp__other_mindbutter__mindbutter_decisions_record'],
+  ['mcp__plugin_mindbutter_mindbutter__mindbutter_decisions_record'],
+  ['mindbutter_decisions_record'],
+])('it skips the tool %s, which is not of the server named mindbutter', (toolName) => {
   const stdin = JSON.stringify({
-    tool_name: 'mcp__plugin_mindbutter_mindbutter__mindbutter_decisions_record',
-    tool_use_id: 'toolu_10',
+    tool_name: toolName,
+    tool_use_id: 'toolu_09',
     transcript_path: '/t.jsonl',
     tool_response: { decisionID: 'dec_x', version: 1 },
   });
 
-  expect(parsePostToolUseHook(stdin)).toMatchObject({ kind: 'attach' });
+  expect(parsePostToolUseHook(stdin)).toMatchObject({ kind: 'skip' });
+});
+
+test('it attaches the source of a retraction through the mindbutter server', () => {
+  const stdin = JSON.stringify({
+    tool_name: 'mcp__mindbutter__mindbutter_decisions_retract',
+    tool_use_id: 'toolu_10',
+    transcript_path: '/t.jsonl',
+    tool_response: { decisionID: 'dec_x', version: 2 },
+  });
+
+  expect(parsePostToolUseHook(stdin)).toStrictEqual({
+    kind: 'attach',
+    call: { decisionID: 'dec_x', version: 2, transcriptPath: '/t.jsonl', toolUseID: 'toolu_10' },
+  });
 });
