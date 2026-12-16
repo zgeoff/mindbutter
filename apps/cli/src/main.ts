@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { configureSync, defaultTextFormatter } from '@logtape/logtape';
 import { runMindbutter } from './run-mindbutter.ts';
+import { startHookLog } from './start-hook-log.ts';
 import { startLocalIndex } from './start-local-index.ts';
 import { startTimer } from './start-timer.ts';
 
@@ -48,13 +49,14 @@ const exitCode = await runMindbutter({
   waitForStopSignal,
   readLocalIndex: (place) => startLocalIndex(process.env, place),
   startTimer: (deadlineMs) => startTimer(Math.max(0, deadlineMs - performance.now())),
+  appendHookLog: startHookLog(process.env),
 });
 
 process.exitCode = exitCode;
 
-// The session-start hook has a time limit, and work that lost its race, such as a call to a slow
-// daemon, must not hold the process past it. It ends once its output is written.
-if (argv[0] === 'hook' && argv[1] === 'session-start') {
+// A hook has a time limit, and work that lost its race, such as a call to a slow daemon, must not
+// hold the process past it. It ends once its output is written.
+if (argv[0] === 'hook') {
   await new Promise<void>((resolve) => {
     process.stdout.write('', () => {
       resolve();

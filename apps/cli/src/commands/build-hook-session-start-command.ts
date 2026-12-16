@@ -1,13 +1,16 @@
 import type { contract } from '@mindbutter/contract';
 import type { ExtraCommand, ExtraCommandContext } from '@zgeoff/orpc-cli';
-import type { CLIDeps, Timer } from '../types.ts';
+import { runBoundedCall } from '../hooks/run-bounded-call.ts';
+import type { AfterOutput, CLIDeps, Timer } from '../types.ts';
 import { parseSessionStartHook } from './parse-session-start-hook.ts';
 
-type HookDeps = Pick<CLIDeps, 'readLocalIndex' | 'readStdin' | 'startTimer'>;
+type HookDeps = Pick<CLIDeps, 'appendHookLog' | 'readLocalIndex' | 'readStdin' | 'startTimer'> & {
+  readonly afterOutput: AfterOutput;
+};
 
-// `mindbutter hook session-start`: reads a SessionStart hook's JSON on stdin and prints the index as
-// `additionalContext` JSON, which Claude Code and Codex both add to the context. It always exits 0:
-// when it can't build the index, it prints one line that says mindbutter is unavailable and why.
+// `mindbutter hook session-start`: prints the index as `additionalContext` JSON from a SessionStart
+// hook's stdin, then tells the daemon the session started. It always exits 0: when it can't build
+// the index, it prints one line that says mindbutter is unavailable and why.
 export function buildHookSessionStartCommand(deps: HookDeps): ExtraCommand<typeof contract> {
   return {
     description:
@@ -50,6 +53,9 @@ async function readWithinLimit(deps: HookDeps, client: Client): Promise<Read> {
   return read;
 }
 
+// The index hook's own limit, which the call that follows its output keeps too.
+const INDEX_LIMIT_MS = 500;
+
 async function readFromStdin(deps: HookDeps, client: Client): Promise<Read> {
   const stdin = await deps.readStdin().catch(() => '');
 
@@ -58,6 +64,12 @@ async function readFromStdin(deps: HookDeps, client: Client): Promise<Read> {
   if (outcome.kind === 'unreadable') {
     return { kind: 'failed', reason: outcome.message };
   }
+
+  deps.afterOutput(() =>
+    runBoundedCall(deps, 'session-start', INDEX_LIMIT_MS, () =>
+      client.pushes.sessionStarted({ sessionID: outcome.place.sessionID }),
+    ),
+  );
 
   return readFromDaemonOrFile(deps, client, outcome.place);
 }

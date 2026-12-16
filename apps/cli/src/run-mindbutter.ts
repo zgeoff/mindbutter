@@ -11,14 +11,15 @@ const VERSION = '0.0.1';
 const UNREACHABLE_PORT = 0;
 
 // Runs one `mindbutter` command line against the daemon, writes its result through `deps.io`, and
-// returns the exit code.
+// returns the exit code. A hook's follow-up calls run once its result is written.
 export async function runMindbutter(deps: CLIDeps): Promise<ExitCode> {
   const port = parseDaemonPort(deps.env);
-  const isSessionStartHook = deps.argv[0] === 'hook' && deps.argv[1] === 'session-start';
+  const isHook = deps.argv[0] === 'hook';
 
-  // The session-start hook exits 0 whatever the environment holds, so a bad port gives it a daemon
-  // that no call reaches, and it builds the index from the database file.
-  if (port.kind === 'refused' && !isSessionStartHook) {
+  // A hook exits 0 whatever the environment holds, so a bad port gives it a daemon that no call
+  // reaches. The session-start hook then builds the index from the database file, and every other
+  // hook pushes nothing and logs why.
+  if (port.kind === 'refused' && !isHook) {
     const error = { error: { kind: 'usage', message: port.message } };
 
     deps.io.writeStderr(`${JSON.stringify(error)}\n`);
@@ -33,13 +34,24 @@ export async function runMindbutter(deps: CLIDeps): Promise<ExitCode> {
     fetch: deps.fetch,
   });
 
+  const followUps: (() => Promise<void>)[] = [];
+
   const exitCode = await runContractCLI({
-    ...buildCLIConfig(deps),
+    ...buildCLIConfig({
+      ...deps,
+      afterOutput: (task) => {
+        followUps.push(task);
+      },
+    }),
     version: VERSION,
     argv: deps.argv,
     client,
     io: deps.io,
   });
+
+  for (const followUp of followUps) {
+    await followUp();
+  }
 
   return exitCode;
 }

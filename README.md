@@ -15,7 +15,9 @@ coding agent that needs them. It stores small decisions made inside a piece of w
 that hold everywhere. It stores decisions only, not the permissions you grant agents. The decisions
 module records, corrects, retracts and reads decisions, with a SQLite store and a git workspace
 reader behind it. A local daemon serves the decisions over RPC and MCP, and the CLI calls it. A
-`SessionStart` hook gives each session the index of the decisions that hold where it runs.
+`SessionStart` hook gives each session the index of the decisions that hold where it runs. When the
+owner speaks or the agent acts, hooks match the new text against each decision's trigger phrases and
+push a matching decision into the agent's context. `mindbutter pushes list` shows every check.
 
 ## Quick start
 
@@ -28,18 +30,23 @@ bun apps/cli/src/main.ts decisions list --human
 ## Install
 
 Install by hand, with no plugin. Put the `mindbutter` command on your path with `bun link` in
-`apps/cli`, and keep `mindbutter serve` running. The hooks work without it, but with no daemon they
-read the database file themselves and print the index only.
+`apps/cli`, and keep `mindbutter serve` running. With no daemon, the session-start hook reads the
+database file itself and prints the index, and every other hook pushes nothing.
 
 The daemon listens on `$MINDBUTTER_PORT` (default 4917) and keeps its database at `$MINDBUTTER_DB`,
 or under `$XDG_DATA_HOME`, and the database path must be absolute. Set the same variables where the
 hooks run when you change either. When a hook sends no `transcript_path`, as Codex may, the write
-keeps no transcript link.
+keeps no transcript link, and the push hooks check nothing.
+
+Each hook answers within 1 second and always exits 0. When it can't answer, it pushes nothing and
+appends one line to `mindbutter/hook.log` under `$XDG_STATE_HOME` (default `~/.local/state`).
 
 ### Claude Code
 
 Add the hooks to `~/.claude/settings.json`. `SessionStart` runs on a new session, a resume, a clear
-and a compaction, and `PostToolUse` attaches each write's place in the transcript:
+and a compaction. `UserPromptSubmit` checks the owner's message, and `PostToolUse` and
+`PostToolUseFailure` check the agent's text after each tool call. `PostToolUse` also attaches each
+mindbutter write's place in the transcript, so it has no matcher:
 
 ```json
 {
@@ -49,19 +56,30 @@ and a compaction, and `PostToolUse` attaches each write's place in the transcrip
         "hooks": [{ "type": "command", "command": "mindbutter hook session-start", "timeout": 5 }]
       }
     ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "mindbutter hook user-prompt-submit", "timeout": 5 }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
-        "matcher": "mcp__mindbutter__mindbutter_decisions_(record|correct|retract)",
-        "hooks": [{ "type": "command", "command": "mindbutter hook post-tool-use" }]
+        "hooks": [{ "type": "command", "command": "mindbutter hook post-tool-use", "timeout": 5 }]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [{ "type": "command", "command": "mindbutter hook post-tool-use", "timeout": 5 }]
       }
     ]
   }
 }
 ```
 
-Register the MCP server under the name `mindbutter`, because the `PostToolUse` matcher and the hook
-both read that name. Claude Code reads MCP servers from `~/.claude.json`, not from `settings.json`,
-so this command writes the entry there:
+Register the MCP server under the name `mindbutter`, because the post-tool-use hook attaches a write
+only for the tools `mcp__mindbutter__` followed by the tool's name. Claude Code reads MCP servers
+from `~/.claude.json`, not from `settings.json`, so this command writes the entry there:
 
 ```sh
 claude mcp add --transport http --scope user mindbutter http://127.0.0.1:4917/mcp
@@ -84,18 +102,26 @@ command = "mindbutter hook session-start"
 additionalContextLimit = 4000
 timeout = 5
 
+[[hooks.UserPromptSubmit]]
+
+[[hooks.UserPromptSubmit.hooks]]
+type = "command"
+command = "mindbutter hook user-prompt-submit"
+timeout = 5
+
 [[hooks.PostToolUse]]
-matcher = "^mcp__mindbutter__mindbutter_decisions_(record|correct|retract)$"
 
 [[hooks.PostToolUse.hooks]]
 type = "command"
 command = "mindbutter hook post-tool-use"
+timeout = 5
 
 [mcp_servers.mindbutter]
 url = "http://127.0.0.1:4917/mcp"
 ```
 
-Codex runs a hook only after you trust it: open `/hooks` in Codex and trust the two hooks once.
+Codex has no `PostToolUseFailure` event: it runs `PostToolUse` after a failed command too. It runs a
+hook only after you trust it: open `/hooks` in Codex and trust the three hooks once.
 
 ## Checks
 

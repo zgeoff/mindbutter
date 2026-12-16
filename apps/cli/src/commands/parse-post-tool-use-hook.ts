@@ -1,5 +1,6 @@
 import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
+import type { PushCheckCall } from '../hooks/types.ts';
 
 interface AttachSourceCall {
   readonly decisionID: string;
@@ -9,8 +10,18 @@ interface AttachSourceCall {
 }
 
 export type PostToolUseOutcome =
-  | { readonly kind: 'attach'; readonly call: AttachSourceCall }
-  | { readonly kind: 'skip'; readonly reason: string }
+  | {
+      readonly kind: 'tool';
+
+      // PostToolUseFailure runs the same push check as PostToolUse.
+      readonly event: 'PostToolUse' | 'PostToolUseFailure';
+
+      // Set for a write through one of mindbutter's MCP write tools that returned a decision.
+      readonly attach: AttachSourceCall | null;
+
+      // Null for a tool of mindbutter's own, and when the hook gave no session, folder or transcript.
+      readonly check: PushCheckCall | null;
+    }
   | { readonly kind: 'unreadable'; readonly message: string };
 
 // Only the write tools of the MCP server registered as `mindbutter`. Another server's tool of the
@@ -22,15 +33,18 @@ const WRITE_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 const hookSchema = z.object({
+  hook_event_name: z.string().optional(),
+  session_id: z.string().min(1).nullish(),
+  cwd: z.string().min(1).nullish(),
   tool_name: z.string(),
   tool_use_id: z.string().min(1),
   transcript_path: z.string().nullish(),
-  tool_response: z.unknown(),
+  tool_response: z.unknown().optional(),
 });
 
-// Reads the JSON that a PostToolUse hook gets on stdin. A call to one of mindbutter's write tools
-// gives the decision ID and version it returned, with the call's place in the transcript. Any other
-// tool call is skipped, as is a write with no decision or with a null transcript path.
+// Reads the JSON of a PostToolUse or PostToolUseFailure hook. A write through mindbutter's tools
+// gives the decision to attach its place in the transcript to. Any tool but mindbutter's own gives
+// the push check its session, folder and transcript.
 export function parsePostToolUseHook(stdin: string): PostToolUseOutcome {
   const input = parseJSON(stdin);
   const parsed = hookSchema.safeParse(input);
@@ -43,32 +57,18 @@ export function parsePostToolUseHook(stdin: string): PostToolUseOutcome {
     };
   }
 
-  if (!WRITE_TOOLS.has(parsed.data.tool_name)) {
-    return { kind: 'skip', reason: "The tool is not one of mindbutter's write tools." };
-  }
-
-  const written = findWritten(parsed.data.tool_response, 0);
-
-  if (written === undefined) {
-    return { kind: 'skip', reason: 'The write returned no decision ID and version.' };
-  }
-
-  const transcriptPath = parsed.data.transcript_path;
-
-  if (transcriptPath === null || transcriptPath === undefined || transcriptPath === '') {
-    return {
-      kind: 'skip',
-      reason: 'The hook gave no transcript path, so the write has no transcript link.',
-    };
-  }
+  const hook = parsed.data;
+  const transcriptPath = hook.transcript_path ?? '';
+  const written = WRITE_TOOLS.has(hook.tool_name) ? findWritten(hook.tool_response, 0) : undefined;
 
   return {
-    kind: 'attach',
-    call: {
-      ...written,
-      transcriptPath,
-      toolUseID: parsed.data.tool_use_id,
-    },
+    kind: 'tool',
+    event: hook.hook_event_name === 'PostToolUseFailure' ? 'PostToolUseFailure' : 'PostToolUse',
+    attach:
+      written === undefined || transcriptPath === ''
+        ? null
+        : { ...written, transcriptPath, toolUseID: hook.tool_use_id },
+    check: buildPushCheck(hook),
   };
 }
 
@@ -126,4 +126,33 @@ function findInEach(
   }
 
   return undefined;
+}
+
+// A tool of mindbutter's own, under whatever name its server has.
+const OWN_TOOL = /mindbutter_(?:decisions|pushes)_/u;
+
+function buildPushCheck(hook: z.output<typeof hookSchema>): PushCheckCall | null {
+  const sessionID = hook.session_id;
+  const cwd = hook.cwd;
+  const transcriptPath = hook.transcript_path;
+
+  if (OWN_TOOL.test(hook.tool_name)) {
+    return null;
+  }
+
+  if (
+    sessionID === undefined ||
+    sessionID === null ||
+    sessionID === '' ||
+    cwd === undefined ||
+    cwd === null ||
+    cwd === '' ||
+    transcriptPath === undefined ||
+    transcriptPath === null ||
+    transcriptPath === ''
+  ) {
+    return null;
+  }
+
+  return { sessionID, cwd, transcriptPath, moment: 'tool', prompt: null };
 }

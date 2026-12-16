@@ -10,6 +10,10 @@ import { claimFreePorts, start } from '@zgeoff/testing/process';
 interface HookRun {
   readonly port: number;
   readonly closeStdin: boolean;
+
+  // The hook to run, `session-start` when left out, and the JSON it gets on stdin.
+  readonly hook?: string;
+  readonly stdin?: unknown;
 }
 
 async function setupTest() {
@@ -35,11 +39,11 @@ async function setupTest() {
     },
   });
 
-  // Runs the entry point's `hook session-start` as the agent does, and times its exit.
+  // Runs one of the entry point's hooks as the agent does, and times its exit.
   const runHook = async (run: HookRun) => {
     const startedAt = performance.now();
 
-    const child = Bun.spawn(['bun', 'src/main.ts', 'hook', 'session-start'], {
+    const child = Bun.spawn(['bun', 'src/main.ts', 'hook', run.hook ?? 'session-start'], {
       cwd: fileURLToPath(new URL('..', import.meta.url)),
       env: {
         PATH: process.env['PATH'] ?? '',
@@ -52,7 +56,7 @@ async function setupTest() {
       stderr: 'pipe',
     });
 
-    void child.stdin.write(JSON.stringify({ session_id: 's1', cwd: folder.path }));
+    void child.stdin.write(JSON.stringify(run.stdin ?? { session_id: 's1', cwd: folder.path }));
 
     await (run.closeStdin ? child.stdin.end() : child.stdin.flush());
 
@@ -67,7 +71,7 @@ async function setupTest() {
     return { exitCode, elapsedMs, stdout };
   };
 
-  return { daemon, port, runHook };
+  return { daemon, port, runHook, stateHome: join(folder.path, '.local', 'state') };
 }
 
 test('it stops the daemon cleanly on SIGTERM, with exit code 0 and its stop logged', async () => {
@@ -135,3 +139,37 @@ test('it exits inside the hook time limit when the daemon never answers', async 
     expect.stringContaining(String.raw`Everywhere\n(none)`),
   ]);
 });
+
+test.each([['user-prompt-submit'], ['post-tool-use']])(
+  'it prints {}, logs a line and exits inside a second when the daemon never answers the %s hook',
+  async (name) => {
+    const ctx = await setupTest();
+
+    const daemon = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) });
+
+    const hook = await ctx.runHook({
+      hook: name,
+      port: daemon.port ?? 0,
+      closeStdin: true,
+      stdin: {
+        session_id: 's1',
+        cwd: '/tmp',
+        transcript_path: '/tmp/t.jsonl',
+        prompt: 'add a changelog entry',
+        tool_name: 'Bash',
+        tool_use_id: 'toolu_1',
+      },
+    });
+
+    await daemon.stop(true);
+
+    const log = await Bun.file(join(ctx.stateHome, 'mindbutter', 'hook.log')).text();
+
+    expect([hook.exitCode, hook.elapsedMs < 1100, hook.stdout, log]).toStrictEqual([
+      0,
+      true,
+      '{}\n',
+      expect.stringContaining(`${name} it did not answer within 1 second`),
+    ]);
+  },
+);

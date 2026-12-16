@@ -40,3 +40,16 @@ test.each([['list'], ['get'], ['attachSource']])('it leaves the input of %s alon
 
   expect(input).toStrictEqual({ holds: 'repo' });
 });
+
+test.each([['list'], ['check'], ['delivered'], ['sessionStarted']])(
+  'it leaves the input of pushes.%s alone, so pushes.list lists every session',
+  (verb) => {
+    const input = fillPlace(
+      ['pushes', verb],
+      { matchedOnly: true },
+      { cwd: '/home/ada/src/kite', sessionID: 's1' },
+    );
+
+    expect(input).toStrictEqual({ matchedOnly: true });
+  },
+);

@@ -1060,6 +1060,185 @@
     "hook session-start": {
       "usage": "mindbutter hook session-start"
     },
+    "hook user-prompt-submit": {
+      "usage": "mindbutter hook user-prompt-submit"
+    },
+    "pushes list": {
+      "flags": [
+        {
+          "description": "List only the checks of this session. Leave it out to list every session.",
+          "field": "sessionID",
+          "flag": "session-i-d",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "List only the checks that matched this decision. Leave it out for every decision.",
+          "field": "decisionID",
+          "flag": "decision-i-d",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "List only checks made at or after this time, as ISO 8601 in UTC to the millisecond at most, such as 2026-12-01T00:00:00Z.",
+          "field": "since",
+          "flag": "since",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Set it to true to leave out the checks that matched nothing. It defaults to false.",
+          "field": "matchedOnly",
+          "flag": "matched-only",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "description": "The most checks to return, from 1 to 500. Leave it out for 50.",
+          "field": "limit",
+          "flag": "limit",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "description": "When the check ran, as ISO 8601 in UTC.",
+                  "type": "string"
+                },
+                "checkID": {
+                  "type": "string"
+                },
+                "cwd": {
+                  "type": "string"
+                },
+                "matches": {
+                  "description": "Empty when nothing matched.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "decisionID": {
+                        "type": "string"
+                      },
+                      "excerpt": {
+                        "description": "Up to 200 characters of the text around the match, read from the transcript now. Null when the transcript file is gone or no longer holds the phrase.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "outcome": {
+                        "description": "'pushed' went to the agent. 'prepared' was built, and no hook has reported printing it. 'already-pushed' was skipped because the agent already got this version. 'over-cap' was left out because a check pushes at most 3 decisions.",
+                        "enum": [
+                          "prepared",
+                          "pushed",
+                          "already-pushed",
+                          "over-cap"
+                        ],
+                        "type": "string"
+                      },
+                      "phrase": {
+                        "description": "The trigger phrase that matched.",
+                        "type": "string"
+                      },
+                      "version": {
+                        "description": "The version of the decision that matched.",
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "decisionID",
+                      "version",
+                      "phrase",
+                      "excerpt",
+                      "outcome"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "moment": {
+                  "enum": [
+                    "prompt",
+                    "tool"
+                  ],
+                  "type": "string"
+                },
+                "sessionID": {
+                  "type": "string"
+                },
+                "source": {
+                  "additionalProperties": false,
+                  "description": "The byte range of the transcript that the check read.",
+                  "properties": {
+                    "from": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "to": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "transcriptPath": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "transcriptPath",
+                    "from",
+                    "to"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "checkID",
+                "at",
+                "sessionID",
+                "cwd",
+                "moment",
+                "source",
+                "matches"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "checks"
+        ],
+        "type": "object"
+      },
+      "path": "pushes.list",
+      "usage": "mindbutter pushes list [--session-i-d <string>] [--decision-i-d <string>] [--since <string>] [--matched-only | --no-matched-only] [--limit <integer>]"
+    },
     "serve": {
       "usage": "mindbutter serve"
     }
@@ -1067,6 +1246,18 @@
   "skipped": [
     {
       "path": "decisions.attachSource",
+      "reason": "hidden"
+    },
+    {
+      "path": "pushes.check",
+      "reason": "hidden"
+    },
+    {
+      "path": "pushes.delivered",
+      "reason": "hidden"
+    },
+    {
+      "path": "pushes.sessionStarted",
       "reason": "hidden"
     }
   ]
