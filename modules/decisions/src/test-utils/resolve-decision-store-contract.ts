@@ -481,6 +481,16 @@ export function resolveDecisionStoreContract(): ContractCase[] {
       },
     ],
     [
+      'reads a query word with a control character inside it as two words',
+      async (store) => {
+        await store.transact((tx) => tx.appendVersion(buildMockStoredVersion(), 'h-1'));
+
+        const matches = await store.readKeywordMatches('rele\u0000ase', ['dec_mock0001']);
+
+        expect(matches).toStrictEqual([]);
+      },
+    ],
+    [
       'gives each match a snippet',
       async (store) => {
         await store.transact((tx) => tx.appendVersion(buildMockStoredVersion(), 'h-1'));

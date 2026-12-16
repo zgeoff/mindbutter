@@ -25,6 +25,10 @@ test('it leaves a NUL out of a word, because SQLite reads it as the end of the s
   expect(buildKeywordQuery('orchard\u0000 gate\u0000\u0000')).toBe('"orchard" OR "gate"');
 });
 
+test('it splits a word at a control character inside it', () => {
+  expect(buildKeywordQuery('orch\u0000ard')).toBe('"orch" OR "ard"');
+});
+
 test('it builds no query for a word that is only a NUL', () => {
   expect(buildKeywordQuery('\u0000')).toBeNull();
 });

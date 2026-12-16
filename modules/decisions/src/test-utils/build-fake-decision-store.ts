@@ -1,5 +1,6 @@
 import invariant from 'tiny-invariant';
 import { buildDecisionText } from '../search/build-decision-text.ts';
+import { collectQueryWords } from '../search/collect-query-words.ts';
 import type {
   DecisionStore,
   DecisionVectors,
@@ -138,7 +139,7 @@ function collectKeywordMatches(
   query: string,
   decisionIDs: readonly string[],
 ): KeywordMatch[] {
-  const queryWords = new Set(collectWords(query));
+  const queryWords = new Set(collectQueryWords(query).flatMap((word) => collectWords(word)));
 
   return collectLatestVersions(versions)
     .filter((version) => decisionIDs.includes(version.decisionID))
