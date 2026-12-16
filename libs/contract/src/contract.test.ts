@@ -109,3 +109,64 @@ test.each([['2026-03-04T00:00:00Z'], ['2026-03-04T00:00:00.1Z'], ['2026-03-04T00
     expect(result).toStrictEqual({ value: { since } });
   },
 );
+
+test('it gives only pushes.list a tool, and names it mindbutter_pushes_list', () => {
+  const names = Object.entries(contract.pushes).map(([verb, procedure]) => [
+    verb,
+    getMcpToolMeta(procedure)?.name,
+  ]);
+
+  expect(names).toStrictEqual([
+    ['check', undefined],
+    ['delivered', undefined],
+    ['sessionStarted', undefined],
+    ['list', 'mindbutter_pushes_list'],
+  ]);
+});
+
+test('it accepts a whole push check input', async () => {
+  const input = {
+    sessionID: 's1',
+    cwd: '/home/ada/src/kite',
+    transcriptPath: '/home/ada/.claude/projects/kite/s1.jsonl',
+    moment: 'prompt',
+    prompt: 'add a changelog entry',
+  };
+
+  const result = await validateInput(contract.pushes.check, input);
+
+  expect(result).toStrictEqual({ value: input });
+});
+
+test.each([
+  ['an unknown moment', { moment: 'turn' }],
+  ['a relative cwd', { cwd: 'src/kite' }],
+  ['an empty transcript path', { transcriptPath: '' }],
+])('it rejects a push check with %s', async (_name, change) => {
+  const result = await validateInput(contract.pushes.check, {
+    sessionID: 's1',
+    cwd: '/home/ada/src/kite',
+    transcriptPath: '/tmp/s1.jsonl',
+    moment: 'tool',
+    prompt: null,
+    ...change,
+  });
+
+  expect(result).toHaveProperty('issues');
+});
+
+test.each([
+  ['a limit of 0', { limit: 0 }],
+  ['a limit of 501', { limit: 501 }],
+  ['a since with a finer fraction', { since: '2026-03-04T00:00:00.0001Z' }],
+])('it rejects a push list with %s', async (_name, input) => {
+  const result = await validateInput(contract.pushes.list, input);
+
+  expect(result).toHaveProperty('issues');
+});
+
+test('it accepts an unscoped push list', async () => {
+  const result = await validateInput(contract.pushes.list, {});
+
+  expect(result).toStrictEqual({ value: {} });
+});

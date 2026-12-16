@@ -1,6 +1,7 @@
 import { oc } from '@orpc/contract';
 import { mcp } from '@orpc/mcp';
 import { z } from 'zod';
+import { buildSinceSchema } from '../schemas/build-since-schema.ts';
 import { decisionSummarySchema } from '../schemas/decision-summary-schema.ts';
 import { holdsSchema } from '../schemas/holds-schema.ts';
 import { placeSchema } from '../schemas/place-schema.ts';
@@ -20,17 +21,9 @@ const holds = holdsSchema
     'List only decisions on this rung. With cwd and sessionID, the rung the index shows a decision on; without, the rung it is stored on.',
   );
 
-// A time records carry, to the millisecond: a finer fraction would be cut off when compared.
-const since = z.iso
-  .datetime()
-  .regex(
-    /:\d{2}(?:\.\d{1,3})?Z$/u,
-    'Give the time to the millisecond at most, such as 2026-12-01T00:00:00.000Z.',
-  )
-  .optional()
-  .describe(
-    'List only decisions recorded at or after this time, as ISO 8601 in UTC to the millisecond at most, such as 2026-12-01T00:00:00Z.',
-  );
+const since = buildSinceSchema(
+  'List only decisions recorded at or after this time, as ISO 8601 in UTC to the millisecond at most, such as 2026-12-01T00:00:00Z.',
+);
 
 const input = placeSchema
   .partial()
