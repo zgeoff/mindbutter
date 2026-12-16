@@ -1,0 +1,36 @@
+{
+  "name": "@mindbutter/server",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The mindbutter daemon: RPC and MCP over one decisions module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/mindbutter.git",
+    "directory": "services/server"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast"
+  },
+  "dependencies": {
+    "@logtape/logtape": "catalog:",
+    "@mindbutter/contract": "workspace:*",
+    "@mindbutter/decisions": "workspace:*",
+    "@mindbutter/store-sqlite": "workspace:*",
+    "@mindbutter/workspace-git": "workspace:*",
+    "@modelcontextprotocol/server": "catalog:",
+    "@orpc/mcp": "catalog:",
+    "@orpc/server": "catalog:",
+    "@zgeoff/std": "catalog:",
+    "elysia": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

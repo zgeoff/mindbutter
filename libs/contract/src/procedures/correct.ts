@@ -1,0 +1,56 @@
+import { oc } from '@orpc/contract';
+import { mcp } from '@orpc/mcp';
+import { z } from 'zod';
+import { errors } from '../errors.ts';
+import { decisionFieldsSchema } from '../schemas/decision-fields-schema.ts';
+import { decisionIDSchema } from '../schemas/decision-id-schema.ts';
+import { versionSchema } from '../schemas/version-schema.ts';
+import { whereSchema } from '../schemas/where-schema.ts';
+import { writerSchema } from '../schemas/writer-schema.ts';
+import { writtenSchema } from '../schemas/written-schema.ts';
+
+const meta = mcp.tool({
+  name: 'mindbutter_decisions_correct',
+  title: 'Correct a recorded decision',
+  description:
+    "Writes a new version of a recorded decision that applies the changes you give, and returns its decisionID and the new version. Use it to fix a mistake in a record, such as a wrong title, reason or place, or to add a link to a decision it replaces. Pass the latest version you read; when another write landed first, it fails with STALE_VERSION and you read the decision again. To record a new decision that the owner made in place of an old one, use mindbutter_decisions_record with `replaces`. To withdraw a record that was never the owner's decision, use mindbutter_decisions_retract. A retracted decision can be corrected only with `restore` set to true, which makes it current again. In `changes`, `replaces` replaces the whole list, and `where` fixes the repo, branch or session the decision holds in.",
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+});
+
+const changes = decisionFieldsSchema
+  .extend({ where: whereSchema })
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, 'Give at least one field to change.')
+  .describe('The fields to change, each with its new value. Give at least one.');
+
+const reason = z
+  .string()
+  .min(1)
+  .describe('Why the record changes, such as "The owner said this holds in every repo."');
+
+const restore = z
+  .literal(true)
+  .optional()
+  .describe('Pass true to correct a retracted decision, which makes it current again.');
+
+const input = writerSchema.extend({
+  decisionID: decisionIDSchema,
+  version: versionSchema,
+  changes,
+  reason,
+  restore,
+});
+
+export const correct = oc
+  .meta(meta)
+  .errors({
+    ...errors.notFound,
+    ...errors.retracted,
+    ...errors.staleVersion,
+    ...errors.replacesWider,
+    ...errors.replacesCycle,
+    ...errors.noRepo,
+    ...errors.noBranch,
+  })
+  .input(input)
+  .output(writtenSchema);

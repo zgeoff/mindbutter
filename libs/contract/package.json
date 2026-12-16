@@ -1,0 +1,29 @@
+{
+  "name": "@mindbutter/contract",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The oRPC contract that the mindbutter daemon serves to its CLI and MCP clients",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/mindbutter.git",
+    "directory": "libs/contract"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast"
+  },
+  "dependencies": {
+    "@orpc/contract": "catalog:",
+    "@orpc/mcp": "catalog:",
+    "@orpc/openapi": "catalog:",
+    "tiny-invariant": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

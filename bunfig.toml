@@ -15,6 +15,8 @@ minimumReleaseAgeExcludes = [
   "@zgeoff/format-codemod",
   "@zgeoff/kysely-bun-sqlite",
   "@zgeoff/oxfmt-config",
+  "@zgeoff/gunshi-schema",
+  "@zgeoff/orpc-cli",
   "@zgeoff/oxlint-config",
   "@zgeoff/rig",
   "@zgeoff/std",
