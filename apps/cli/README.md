@@ -3,5 +3,5 @@
 Run it from the repo root to see the usage:
 
 ```sh
-bun packages/cli/src/cli.ts --help
+bun apps/cli/src/cli.ts --help
 ```

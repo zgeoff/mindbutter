@@ -1,0 +1,27 @@
+{
+  "name": "@mindbutter/workspace-git",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Reads the repo and the branch of a folder with git",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/mindbutter.git",
+    "directory": "adapters/workspace-git"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast"
+  },
+  "dependencies": {
+    "@logtape/logtape": "catalog:",
+    "@mindbutter/decisions": "workspace:*",
+    "@zgeoff/std": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

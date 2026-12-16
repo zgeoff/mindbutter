@@ -11,15 +11,16 @@
 </div>
 
 **mindbutter** is an early project to remember the decisions you make and get them to every coding
-agent that needs them. Its store will hold small decisions made inside a piece of work and broad
-ones that hold everywhere. It will keep decisions only, and leave out the permissions you grant
-agents. It has a placeholder CLI and no product code yet.
+agent that needs them. Its store holds small decisions made inside a piece of work and broad ones
+that hold everywhere. It keeps decisions only, and leaves out the permissions you grant agents. It
+has the decisions module, which records, corrects, retracts and reads decisions, with a SQLite store
+and a git workspace reader behind it. The CLI is a placeholder.
 
 ## Quick start
 
 ```sh
 bun install
-bun packages/cli/src/cli.ts --help
+bun apps/cli/src/cli.ts --help
 ```
 
 ## Checks
@@ -31,7 +32,8 @@ bun packages/cli/src/cli.ts --help
 
 ## Layout
 
-- `packages/` holds the `@mindbutter/*` workspace packages.
+- `apps/`, `services/`, `modules/`, `adapters/` and `libs/` hold the `@mindbutter/*` workspace
+  packages, as [AGENTS.md](./AGENTS.md) lays out.
 - `scripts/` holds the repo tooling.
 - `docs/` holds the documentation.
 

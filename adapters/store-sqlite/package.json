@@ -1,0 +1,32 @@
+{
+  "name": "@mindbutter/store-sqlite",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The decisions store in one SQLite file",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/mindbutter.git",
+    "directory": "adapters/store-sqlite"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils/*": "./src/test-utils/*.ts"
+  },
+  "scripts": {
+    "generate": "bun src/migrations/write-table-types.ts",
+    "typecheck": "tsrs --fast"
+  },
+  "dependencies": {
+    "@logtape/logtape": "catalog:",
+    "@mindbutter/decisions": "workspace:*",
+    "@zgeoff/kysely-bun-sqlite": "catalog:",
+    "kysely": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}
