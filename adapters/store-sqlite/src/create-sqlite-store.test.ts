@@ -42,6 +42,44 @@ test.each([
   expect(() => raw.run(statement)).toThrow(/append-only/u);
 });
 
+test.each([
+  [
+    'a version that reuses a request hash',
+    [
+      'CREATE TEMP TABLE copied AS SELECT * FROM decision_versions',
+      "UPDATE copied SET decision_id = 'dec_other'",
+    ],
+    'INSERT OR REPLACE INTO decision_versions SELECT * FROM copied',
+  ],
+  [
+    'a source of a version that has one',
+    [],
+    "INSERT OR REPLACE INTO version_sources VALUES ('dec_mock0001', 1, '/tmp/b.jsonl', 'toolu_2')",
+  ],
+])(
+  'it refuses a replacing insert of %s on a connection with recursive triggers off',
+  async (_label, arrange, statement) => {
+    const ctx = await setupTest();
+
+    await ctx.store.transact((tx) => tx.appendVersion(buildMockStoredVersion(), 'hash-1'));
+    await ctx.store.attachSource('dec_mock0001', 1, { path: '/tmp/s.jsonl', toolUseID: 'toolu_1' });
+
+    const raw = new Database(ctx.path);
+
+    onTestFinished(() => {
+      raw.close();
+    });
+
+    raw.run('PRAGMA recursive_triggers = OFF;');
+
+    for (const step of arrange) {
+      raw.run(step);
+    }
+
+    expect(() => raw.run(statement)).toThrow(/append-only/u);
+  },
+);
+
 test('it holds the write lock from the start of a transaction, before the work reads', async () => {
   const ctx = await setupTest();
 

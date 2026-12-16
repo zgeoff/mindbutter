@@ -8,4 +8,5 @@
 - Numbered migrations in `src/migrations/` run forward only, under the same lock.
 - `bun run generate` writes the row types in `src/types.ts` from the migrations, and a test fails
   when they are stale.
-- Triggers refuse every `UPDATE` and `DELETE` on `decision_versions` and `version_sources`.
+- Triggers refuse every `UPDATE`, every `DELETE` and every replacing insert on `decision_versions`
+  and `version_sources`, on any connection.

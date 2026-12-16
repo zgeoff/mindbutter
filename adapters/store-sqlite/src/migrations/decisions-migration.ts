@@ -52,6 +52,23 @@ const statements = [
   sql`CREATE TRIGGER version_sources_no_delete BEFORE DELETE ON version_sources
     BEGIN SELECT RAISE(ABORT, 'version_sources is append-only'); END`,
 
+  // INSERT OR REPLACE deletes the row it replaces without firing a delete trigger, unless the
+  // connection turns recursive_triggers on, so these refuse the insert before it replaces anything.
+  sql`CREATE TRIGGER decision_versions_no_replace BEFORE INSERT ON decision_versions
+    WHEN EXISTS (
+      SELECT 1 FROM decision_versions
+      WHERE (decision_id = NEW.decision_id AND version = NEW.version)
+        OR request_hash = NEW.request_hash
+    )
+    BEGIN SELECT RAISE(ABORT, 'decision_versions is append-only'); END`,
+
+  sql`CREATE TRIGGER version_sources_no_replace BEFORE INSERT ON version_sources
+    WHEN EXISTS (
+      SELECT 1 FROM version_sources
+      WHERE decision_id = NEW.decision_id AND version = NEW.version
+    )
+    BEGIN SELECT RAISE(ABORT, 'version_sources is append-only'); END`,
+
   sql`CREATE TRIGGER decision_versions_no_gaps BEFORE INSERT ON decision_versions
     WHEN NEW.version <> COALESCE(
       (SELECT MAX(version) FROM decision_versions WHERE decision_id = NEW.decision_id), 0

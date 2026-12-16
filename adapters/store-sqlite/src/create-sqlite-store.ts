@@ -34,16 +34,15 @@ export async function createSQLiteStore(path: string): Promise<SQLiteStore> {
       readDecision: (decisionID) => readVersions(db, decisionID),
       readLatest: () => readLatestVersions(db),
       attachSource: async (decisionID, version, transcript) => {
-        await db
-          .insertInto('version_sources')
-          .values({
-            decision_id: decisionID,
-            version,
-            transcript_path: transcript.path,
-            tool_use_id: transcript.toolUseID,
-          })
-          .onConflict((conflict) => conflict.doNothing())
-          .execute();
+        // The append-only trigger fires before ON CONFLICT DO NOTHING would, so the insert skips a
+        // version that already has a source.
+        await sql`
+          INSERT INTO version_sources (decision_id, version, transcript_path, tool_use_id)
+          SELECT ${decisionID}, ${version}, ${transcript.path}, ${transcript.toolUseID}
+          WHERE NOT EXISTS (
+            SELECT 1 FROM version_sources WHERE decision_id = ${decisionID} AND version = ${version}
+          )
+        `.execute(db);
       },
     },
     close: async () => {
