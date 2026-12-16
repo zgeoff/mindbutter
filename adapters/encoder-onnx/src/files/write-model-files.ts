@@ -1,4 +1,5 @@
-import { mkdir, rename } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { buildSHA256 } from './build-sha256.ts';
 import { ChecksumMismatchError } from './checksum-mismatch-error.ts';
@@ -22,9 +23,7 @@ export async function writeModelFiles(
     const state = await readModelFileState(modelDir, file);
 
     if (state !== 'ok') {
-      const bytes = await readCheckedFile(file);
-
-      await writeWholeFile(target, bytes);
+      await writeCheckedFile(file, target);
     }
 
     written.push(target);
@@ -33,30 +32,33 @@ export async function writeModelFiles(
   return written;
 }
 
-async function readCheckedFile(file: ModelFile): Promise<Uint8Array> {
+// Each download goes to its own temporary file, and its checksum is read from that file, so two
+// downloads at once can't publish each other's partial bytes. A rename then puts the whole file in
+// place at once.
+async function writeCheckedFile(file: ModelFile, target: string): Promise<void> {
   const response = await fetch(file.url);
 
   if (!response.ok) {
     throw new DownloadFailedError(file.url, response.status);
   }
 
-  const bytes = await response.bytes();
-
-  const actual = buildSHA256(bytes);
-
-  if (actual !== file.sha256) {
-    throw new ChecksumMismatchError(file.path, file.sha256, actual);
-  }
-
-  return bytes;
-}
-
-// A rename puts the whole file in place at once, so a stopped download leaves no partial file under
-// the pinned name.
-async function writeWholeFile(target: string, bytes: Uint8Array): Promise<void> {
   await mkdir(dirname(target), { recursive: true });
 
-  await Bun.write(`${target}.part`, bytes);
+  const temporary = `${target}.${String(process.pid)}-${randomUUID()}.part`;
 
-  await rename(`${target}.part`, target);
+  try {
+    await Bun.write(temporary, response);
+
+    const bytes = await Bun.file(temporary).bytes();
+
+    const actual = buildSHA256(bytes);
+
+    if (actual !== file.sha256) {
+      throw new ChecksumMismatchError(file.path, file.sha256, actual);
+    }
+
+    await rename(temporary, target);
+  } finally {
+    await rm(temporary, { force: true });
+  }
 }

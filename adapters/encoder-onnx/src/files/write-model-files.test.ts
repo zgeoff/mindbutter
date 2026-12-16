@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { buildSHA256 } from './build-sha256.ts';
@@ -75,7 +76,7 @@ test('it downloads a file again that is in place with another checksum', async (
   expect(text).toBe('{}');
 });
 
-test('it refuses a download whose checksum differs, and leaves no file in place', async () => {
+test('it refuses a download whose checksum differs, and leaves no file behind', async () => {
   const ctx = setupTest();
   const file = ctx.buildFile('tokenizer.json', '{}', 'a'.repeat(64));
   const written = writeModelFiles(ctx.directory, [file]);
@@ -84,9 +85,9 @@ test('it refuses a download whose checksum differs, and leaves no file in place'
 
   await written.catch(() => null);
 
-  const exists = await Bun.file(join(ctx.directory, 'tokenizer.json')).exists();
+  const left = await readdir(ctx.directory);
 
-  expect(exists).toBe(false);
+  expect(left).toStrictEqual([]);
 });
 
 test('it refuses a download that the server answers with an error', async () => {
@@ -100,4 +101,21 @@ test('it refuses a download that the server answers with an error', async () => 
   await written.catch(() => null);
 
   expect(written).rejects.toMatchObject({ code: 'DOWNLOAD_FAILED' });
+});
+
+test('it puts a whole file in place when two downloads of it run at once', async () => {
+  const ctx = setupTest();
+  const file = ctx.buildFile('tokenizer.json', '{"vocab":[]}');
+
+  const written = Promise.all([
+    writeModelFiles(ctx.directory, [file]),
+    writeModelFiles(ctx.directory, [file]),
+  ]);
+
+  await written.catch(() => null);
+
+  const text = await Bun.file(join(ctx.directory, 'tokenizer.json')).text();
+
+  expect(written).resolves.toBeArrayOfSize(2);
+  expect(text).toBe('{"vocab":[]}');
 });
