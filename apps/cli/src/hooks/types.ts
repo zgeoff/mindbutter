@@ -21,5 +21,12 @@ export type PushHookEvent = 'UserPromptSubmit' | 'PostToolUse' | 'PostToolUseFai
 
 // What a hook has to say: the JSON it prints and the text `--human` prints, or why it gave up.
 export type HookAnswer =
-  | { readonly kind: 'answered'; readonly output: unknown; readonly human: string }
+  | {
+      readonly kind: 'answered';
+      readonly output: unknown;
+      readonly human: string;
+
+      // Runs once the output is written, and never when the hook gave up before the answer came.
+      readonly followUp?: () => Promise<void>;
+    }
   | { readonly kind: 'failed'; readonly reason: string };

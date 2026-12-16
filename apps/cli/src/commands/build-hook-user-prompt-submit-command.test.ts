@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { startTestServer } from '@mindbutter/server/test-utils/start-test-server';
 import { buildAssistantLine } from '@mindbutter/transcript-file/test-utils/build-assistant-line';
+import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { claimFreePorts } from '@zgeoff/testing/process';
 import type { startTimer } from '../start-timer.ts';
@@ -122,6 +123,21 @@ test('it pushes nothing, logs one line and exits 0 when the daemon does not answ
   ]);
 });
 
+test('it checks nothing and logs nothing when the hook gives no transcript path', async () => {
+  const ctx = await setupTest();
+
+  const hook = await ctx.run(
+    JSON.stringify({
+      session_id: 's1',
+      cwd: '/tmp',
+      transcript_path: null,
+      prompt: 'a changelog entry',
+    }),
+  );
+
+  expect([hook.exitCode, hook.stdout, hook.hookLog]).toStrictEqual([0, '{}\n', []]);
+});
+
 test.each([[''], ['not json'], ['{"session_id":"s1"}']])(
   'it prints {}, logs one line and exits 0 for the input %p',
   async (stdin) => {
@@ -131,3 +147,24 @@ test.each([[''], ['not json'], ['{"session_id":"s1"}']])(
     expect([hook.exitCode, hook.stdout, hook.hookLog.length]).toStrictEqual([0, '{}\n', 1]);
   },
 );
+
+test('it never reports a push as delivered when it gave up before the daemon answered', async () => {
+  const ctx = await setupTest();
+
+  await runTestCLI({
+    argv: ['hook', 'user-prompt-submit'],
+    port: ctx.port,
+    stdin: ctx.stdin('add a changelog entry'),
+    startTimer: () => ({ elapsed: Promise.resolve(), cancel: () => {} }),
+    appendHookLog: () =>
+      waitFor(async () => {
+        const listed = await ctx.list();
+
+        expect(listed.stdoutJSON).toMatchObject({ checks: [{ moment: 'prompt' }] });
+      }),
+  });
+
+  const listed = await ctx.list();
+
+  expect(listed.stdoutJSON).toMatchObject({ checks: [{ matches: [{ outcome: 'prepared' }] }] });
+});

@@ -100,21 +100,28 @@ The push module declares its own port, which store-sqlite implements on the same
 ```ts
 // push module
 interface PushStore {
-  // current decisions placed at the place by rungAt, each with its ID, version, title, decision,
-  // why and the phrases that match the text
-  matchTriggers(texts: string[], place: Place): Promise<TriggerMatch[]>;
+  // current decisions that `rungAt` places at `where`, each with its ID, version, title, decision,
+  // why and the phrases that match a text; a decision in `alsoDecisionIDs` that holds there is kept
+  // with no phrases when nothing matched
+  matchTriggers(texts: string[], where: Where, alsoDecisionIDs: DecisionID[]): Promise<TriggerMatch[]>;
   readCursor(sessionID: string, transcriptPath: string): Promise<number>;
-  // writes the check, its matches and the new cursor in one transaction;
-  // { kind: 'cursor-moved' } when the cursor is no longer `from`, and writes nothing
-  commitCheck(check: NewPushCheck, from: number, to: number): Promise<CommitResult>;
+  // the versions delivered since the session's last start, and the matches left `prepared` in the
+  // last 10 minutes whose version no check delivered, one for each decision
+  readHistory(sessionID: string, nowMs: number): Promise<PushHistory>;
+  // writes the check, its matches and the cursor at `check.to` in one transaction;
+  // { kind: 'cursor-moved' } when the cursor is no longer `expectedCursor`, and writes nothing
+  commitCheck(check: LoggedCheck, expectedCursor: number): Promise<CommitResult>;
   markDelivered(checkID: string): Promise<void>;
-  markSessionStart(sessionID: string, at: number): Promise<void>;
-  readChecks(input: PushListInput): Promise<StoredPushCheck[]>;
+  markSessionStart(sessionID: string, atMs: number): Promise<void>;
+  readChecks(query: PushListQuery): Promise<LoggedCheck[]>;
 }
 
 interface Transcript {
-  // the agent's text and each tool's input written between two byte offsets
-  readAgentText(path: string, from: number): Promise<{ texts: string[]; to: number }>;
+  // the agent's text and each tool input from the byte offset to the last complete line, at most
+  // 64 KiB; with `to`, that range
+  readAgentText(path: string, from: number, to?: number): Promise<TranscriptRead>;
+  // the first message of the owner's that starts at or after the offset, or null
+  readOwnerMessage(path: string, from: number): Promise<string | null>;
 }
 // adapters: transcript-file reads Claude Code's and Codex's transcript formats
 ```
@@ -161,8 +168,9 @@ push_session_starts
   text and the tool inputs since the cursor.
 - Both moments share one cursor for each session and transcript. A subagent's transcript has its own
   cursor.
-  A check whose cursor moved under it reads again from the new cursor. Text a tool check already
-  read, such as a question written before a tool call, isn't checked again at the next prompt.
+  A check whose cursor moved under it reads again from the new cursor, three times at most. Text a
+  tool check already read, such as a question written before a tool call, isn't checked again at the
+  next prompt.
 - A match is logged `prepared` when the check commits, and `pushed` when the hook calls
   `pushes.delivered` after printing. Only `pushed` counts toward `already-pushed`, so a push the agent
   never saw goes out again. The next check in the session also pushes each match left `prepared`
@@ -180,6 +188,9 @@ push_session_starts
   neither MCP tools nor in the CLI's help. `pushes.list` is the tool `mindbutter_pushes_list` and the
   command `mindbutter pushes list`, and the CLI's interceptor leaves its `sessionID` out.
 - `decision_search` indexes each decision's trigger phrases too.
+- A tool input that runs the `mindbutter decisions` or `mindbutter pushes` command, and the input of
+  an MCP tool of mindbutter's, is never checked, so a decision just recorded isn't pushed back.
+- A hook that gives no transcript path checks nothing and logs nothing.
 
 ## Designer's calls and assumptions
 

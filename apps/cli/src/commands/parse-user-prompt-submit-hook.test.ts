@@ -33,10 +33,14 @@ test.each([
   ['text that is not JSON', 'not json'],
   ['an empty input', ''],
   ['an input with no prompt', '{"session_id":"s1","cwd":"/c","transcript_path":"/t"}'],
-  [
-    'an input with a null transcript path',
-    '{"session_id":"s1","cwd":"/c","transcript_path":null,"prompt":"p"}',
-  ],
 ])('it reports %s as unreadable', (_name, stdin) => {
   expect(parseUserPromptSubmitHook(stdin)).toMatchObject({ kind: 'unreadable' });
+});
+
+test.each([
+  ['a null transcript path', '{"session_id":"s1","cwd":"/c","transcript_path":null,"prompt":"p"}'],
+  ['no transcript path', '{"session_id":"s1","cwd":"/c","prompt":"p"}'],
+  ['an empty transcript path', '{"session_id":"s1","cwd":"/c","transcript_path":"","prompt":"p"}'],
+])('it skips an input with %s', (_name, stdin) => {
+  expect(parseUserPromptSubmitHook(stdin)).toStrictEqual({ kind: 'skip' });
 });

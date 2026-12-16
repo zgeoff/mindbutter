@@ -24,6 +24,10 @@ export async function runHookWithinLimit(
     return { kind: 'ok', output: {}, human: answer.reason };
   }
 
+  if (answer.followUp !== undefined) {
+    deps.afterOutput(answer.followUp);
+  }
+
   return { kind: 'ok', output: answer.output, human: answer.human };
 }
 

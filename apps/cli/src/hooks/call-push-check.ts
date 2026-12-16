@@ -8,8 +8,8 @@ export interface PushCheckRequest {
 }
 
 // Asks the daemon to check the new text, and answers with the push as `additionalContext` JSON, or
-// with `{}` when nothing matched. Once the output is written, it tells the daemon that the push was
-// printed, so the daemon logs it as pushed.
+// with `{}` when nothing matched. Its follow-up tells the daemon that the push was printed, so the
+// daemon logs it as pushed.
 export async function callPushCheck(
   deps: HookDeps,
   client: Client,
@@ -22,17 +22,15 @@ export async function callPushCheck(
     return { kind: 'answered', output: {}, human: 'Nothing to push.' };
   }
 
-  deps.afterOutput(() =>
-    runBoundedCall(deps, hook, HOOK_LIMIT_MS, () =>
-      client.pushes.delivered({ checkID: result.checkID }),
-    ),
-  );
-
   return {
     kind: 'answered',
     output: {
       hookSpecificOutput: { hookEventName: call.event, additionalContext: result.context },
     },
     human: result.context,
+    followUp: () =>
+      runBoundedCall(deps, hook, HOOK_LIMIT_MS, () =>
+        client.pushes.delivered({ checkID: result.checkID }),
+      ),
   };
 }
