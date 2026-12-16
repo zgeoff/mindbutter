@@ -45,7 +45,7 @@ flowchart LR
 | [Search](./search.md)        | ranking by keywords and by meaning, and the `Encoder` port            |
 | [Push](./push.md)            | matching trigger phrases as the owner speaks and the agent acts, and the push log |
 
-The owner reads this README to check the approach and settle the open questions. The builder of each
+The owner reads this README to check the approach. The builder of each
 part reads its doc. Build the parts in the table's order. In the store part, build the decisions
 module and its adapters. In the contract part, make the contract lib and the daemon in
 `services/server`, which wires each procedure to the module, and move the CLI from `packages/cli` to
@@ -80,6 +80,12 @@ built.
 - **Search ranks by meaning as well as by keywords.** An agent searches in its own words, which
   rarely match the record's. On nixie's test questions, keyword search found the right item in the
   top 5 for 0.46 of the paraphrased questions, and merging it with search by meaning found more.
+
+- **Install by hand, with no plugin.** The README gives the lines to add to Claude Code's and
+  Codex's settings for the hooks and the MCP server.
+- **Name each MCP tool `mindbutter_<domain>_<verb>`,** such as `mindbutter_decisions_record` and
+  `mindbutter_pushes_list`, after the procedures `<domain>.<verb>`. The CLI is `mindbutter`, with
+  commands such as `mindbutter decisions record`.
 
 ## Designer's calls and assumptions
 
@@ -139,17 +145,3 @@ built.
 - A `Stop` hook that blocks a turn when the agent's question matches a decision. A false match
   would cost a round for little gain.
 - Publishing to npm. The owner runs mindbutter from the clone, through `bun link`.
-
-## Open questions
-
-The owner settles these before the build starts. Each ends with what the design does until then.
-
-- **For the owner: are the public names right?** The CLI is `mindbutter`, its commands are
-  `mindbutter decisions <verb>`, the MCP tools are `mindbutter_<domain>_<verb>`, such as
-  `mindbutter_decisions_record`, and the procedures are `decisions.record`, `correct`, `retract`,
-  `get`, `search`, `list`, `index` and `pushes.list`, with `attachSource` and the push procedures
-  the hooks call kept hidden. Until then, the build uses these.
-- **For the owner: does the first build install through hand-written settings or a Claude Code
-  plugin?** A plugin bundles the hook and the MCP server in one install, but serves only Claude
-  Code. Lean: hand-written settings. Until then, the README gives the lines to add to Claude Code's
-  and Codex's settings.
