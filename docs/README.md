@@ -9,6 +9,11 @@
   </p>
 </div>
 
+## Design
+
+- [First build](./design/first-build/README.md): the local CLI, MCP server, hook and store, before
+  they are built.
+
 ## Decisions
 
 Each decision record in [`decisions/`](./decisions/) holds one choice the owner made, the options
