@@ -1,4 +1,4 @@
-import type { TriggerMatch } from '../types.ts';
+import type { DecisionText } from '../types.ts';
 
 const HEADER =
   "mindbutter: a decision of the owner's bears on what you are doing. Follow it, or tell the owner why not.";
@@ -6,7 +6,7 @@ const HEADER =
 const PUSH_LIMIT = 2000;
 
 export interface PushedMatch {
-  readonly match: TriggerMatch;
+  readonly text: DecisionText;
   readonly phrase: string;
 }
 
@@ -28,13 +28,13 @@ export function formatPush(entries: readonly PushedMatch[]): string {
 function buildFullBlock(entry: PushedMatch): string {
   return [
     buildHeadline(entry),
-    `  ${cutText(entry.match.decision)}`,
-    `  Why: ${cutText(entry.match.why)}`,
+    `  ${cutText(entry.text.decision)}`,
+    `  Why: ${cutText(entry.text.why)}`,
   ].join('\n');
 }
 
 function buildHeadline(entry: PushedMatch): string {
-  return `- ${entry.match.decisionID} ${entry.match.title} (matched "${entry.phrase}")`;
+  return `- ${entry.text.decisionID} ${entry.text.title} (matched "${entry.phrase}")`;
 }
 
 const FIELD_LIMIT = 600;

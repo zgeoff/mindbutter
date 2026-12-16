@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
-import { buildMockTriggerMatch } from '../test-utils/build-mock-trigger-match.ts';
+import { buildMockDecisionText } from '../test-utils/build-mock-decision-text.ts';
 import { formatPush } from './format-push.ts';
 
 test('it writes a header and a block with the decision and its reason', () => {
   const text = formatPush([
     {
-      match: buildMockTriggerMatch({
+      text: buildMockDecisionText({
         decisionID: 'dec_7Hq2',
         title: 'Release notes name each change a user can see',
         decision: 'Every release note lists each change a user can see.',
@@ -28,7 +28,7 @@ test('it writes a header and a block with the decision and its reason', () => {
 test('it cuts a text and a reason longer than 600 characters and points at decisions.get', () => {
   const text = formatPush([
     {
-      match: buildMockTriggerMatch({ decision: 'd'.repeat(601), why: 'w'.repeat(700) }),
+      text: buildMockDecisionText({ decision: 'd'.repeat(601), why: 'w'.repeat(700) }),
       phrase: 'release notes',
     },
   ]);
@@ -39,7 +39,7 @@ test('it cuts a text and a reason longer than 600 characters and points at decis
 
 test('it keeps a text of exactly 600 characters whole', () => {
   const text = formatPush([
-    { match: buildMockTriggerMatch({ decision: 'd'.repeat(600) }), phrase: 'release notes' },
+    { text: buildMockDecisionText({ decision: 'd'.repeat(600) }), phrase: 'release notes' },
   ]);
 
   expect(text).not.toContain('decisions.get');
@@ -48,7 +48,7 @@ test('it keeps a text of exactly 600 characters whole', () => {
 test('it puts a multi-line text on one line', () => {
   const text = formatPush([
     {
-      match: buildMockTriggerMatch({ decision: 'First line.\n\n  Second   line.' }),
+      text: buildMockDecisionText({ decision: 'First line.\n\n  Second   line.' }),
       phrase: 'release notes',
     },
   ]);
@@ -60,9 +60,9 @@ test('it shows the last decisions as an ID and a title with the pointer when the
   const long = { decision: 'd'.repeat(601), why: 'w'.repeat(601) };
 
   const text = formatPush([
-    { match: buildMockTriggerMatch({ decisionID: 'dec_a', ...long }), phrase: 'release notes' },
-    { match: buildMockTriggerMatch({ decisionID: 'dec_b', ...long }), phrase: 'release notes' },
-    { match: buildMockTriggerMatch({ decisionID: 'dec_c', ...long }), phrase: 'release notes' },
+    { text: buildMockDecisionText({ decisionID: 'dec_a', ...long }), phrase: 'release notes' },
+    { text: buildMockDecisionText({ decisionID: 'dec_b', ...long }), phrase: 'release notes' },
+    { text: buildMockDecisionText({ decisionID: 'dec_c', ...long }), phrase: 'release notes' },
   ]);
 
   expect(text.length).toBeLessThanOrEqual(2000);
@@ -76,7 +76,7 @@ test('it shows the last decisions as an ID and a title with the pointer when the
 
 test('it stays within 2,000 characters with three decisions of the longest titles and phrases', () => {
   const entries = ['dec_a', 'dec_b', 'dec_c'].map((decisionID) => ({
-    match: buildMockTriggerMatch({
+    text: buildMockDecisionText({
       decisionID,
       title: 't'.repeat(100),
       decision: 'd'.repeat(5000),

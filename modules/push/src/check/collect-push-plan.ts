@@ -83,7 +83,7 @@ function pickPrepared(
 ): string | undefined {
   const phrase = preparedPhrases.get(match.decisionID);
 
-  return phrase !== undefined && match.triggers.includes(phrase) ? phrase : undefined;
+  return phrase !== undefined && match.wordCounts.has(phrase) ? phrase : undefined;
 }
 
 function buildPlanned(entry: NamedMatch, outcome: PlannedOutcome): PlannedMatch {

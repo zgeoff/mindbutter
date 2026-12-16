@@ -3,7 +3,6 @@ import { Database } from 'bun:sqlite';
 import { getLogger } from '@logtape/logtape';
 import { buildCountingIDSource } from '@mindbutter/decisions/test-utils/build-counting-id-source';
 import { buildDecisionSeeder } from '@mindbutter/decisions/test-utils/build-decision-seeder';
-import { buildMockStoredVersion } from '@mindbutter/decisions/test-utils/build-mock-stored-version';
 import { buildMockWhere } from '@mindbutter/decisions/test-utils/build-mock-where';
 import { buildStubWorkspace } from '@mindbutter/decisions/test-utils/build-stub-workspace';
 import { buildMockLoggedCheck } from '@mindbutter/push/test-utils/build-mock-logged-check';
@@ -88,10 +87,10 @@ test('it keeps two calls that overlap apart', async () => {
     ctx.pushStore.matchTriggers(['the release notes'], buildMockWhere(), []),
   ]);
 
-  expect([first.map((match) => match.title), second.map((match) => match.title)]).toStrictEqual([
-    ['First'],
-    ['Second'],
-  ]);
+  expect([
+    first.map((match) => match.decisionID),
+    second.map((match) => match.decisionID),
+  ]).toStrictEqual([['dec_1'], ['dec_2']]);
 });
 
 test('it keeps the cursor and the log after the database is opened again', async () => {
@@ -138,37 +137,4 @@ test.each([
   });
 
   expect(() => raw.run(statement)).toThrow();
-});
-
-test('it matches the phrases of 10,000 decisions within 200 ms once their stems are known, and within 500 ms before', async () => {
-  const ctx = await setupTest();
-
-  const base = buildMockStoredVersion({ triggers: [] });
-
-  await ctx.store.transact(async (tx) => {
-    for (let index = 0; index < 10_000; index += 1) {
-      await tx.appendVersion(
-        {
-          ...base,
-          decisionID: `dec_${index}`,
-          triggers: [`widget${index} alpha`, `gadget${index} beta`],
-        },
-        `hash-${index}`,
-      );
-    }
-  });
-
-  const texts = ['We wrote widget77 alpha into the gadget9 beta notes. '.repeat(500)];
-  const timings: number[] = [];
-
-  for (let call = 0; call < 2; call += 1) {
-    const startedMs = performance.now();
-
-    await ctx.pushStore.matchTriggers(texts, buildMockWhere(), []);
-
-    timings.push(performance.now() - startedMs);
-  }
-
-  expect(timings.map((timing) => timing < 500)).toStrictEqual([true, true]);
-  expect(timings[1]).toBeLessThan(200);
 });

@@ -110,7 +110,7 @@ test('it leaves an already-pushed decision out of the cap', () => {
 
 test('it pushes again a prepared match that matched nothing this time, with its old phrase', () => {
   const plan = collectPushPlan(
-    [buildMockTriggerMatch({ triggers: ['changelog entry'], phrases: [] })],
+    [buildMockTriggerMatch({ wordCounts: new Map([['changelog entry', 2]]), phrases: [] })],
     {
       delivered: [],
       prepared: [{ decisionID: 'dec_mock0001', version: 1, phrase: 'changelog entry' }],
@@ -133,7 +133,13 @@ test('it drops a decision with no phrase from this check or the history', () => 
 
 test('it drops a prepared match whose corrected version no longer lists its phrase', () => {
   const plan = collectPushPlan(
-    [buildMockTriggerMatch({ version: 2, triggers: ['release notes'], phrases: [] })],
+    [
+      buildMockTriggerMatch({
+        version: 2,
+        wordCounts: new Map([['release notes', 2]]),
+        phrases: [],
+      }),
+    ],
     {
       delivered: [],
       prepared: [{ decisionID: 'dec_mock0001', version: 1, phrase: 'changelog entry' }],

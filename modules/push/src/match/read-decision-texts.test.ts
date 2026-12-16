@@ -6,8 +6,7 @@ import { buildFakeDecisionStore } from '@mindbutter/decisions/test-utils/build-f
 import { buildMockRetractInput } from '@mindbutter/decisions/test-utils/build-mock-retract-input';
 import { buildStubWorkspace } from '@mindbutter/decisions/test-utils/build-stub-workspace';
 import { createFakeClock } from '@zgeoff/testing/clock';
-import { buildLowercaseTokenizer } from '../test-utils/build-lowercase-tokenizer.ts';
-import { readTriggerMatches } from './read-trigger-matches.ts';
+import { readDecisionTexts } from './read-decision-texts.ts';
 
 function setupTest() {
   const store = buildFakeDecisionStore();
@@ -21,37 +20,38 @@ function setupTest() {
     newDecisionID: buildCountingIDSource(),
   };
 
-  return {
-    store,
-    decisions: createDecisions(deps),
-    seed: buildDecisionSeeder(deps),
-    where: { repo: 'github.com/acme/kite', branch: 'retry-queue', sessionID: 'session-1' },
-  };
+  return { store, decisions: createDecisions(deps), seed: buildDecisionSeeder(deps) };
 }
 
-test('it drops a decision that was retracted after its phrase matched', async () => {
+test('it reads the title, text and reason of a current version', async () => {
+  const ctx = setupTest();
+
+  await ctx.seed.decision({
+    title: 'Blue doors',
+    decision: 'Paint doors blue.',
+    why: 'It is calm.',
+  });
+
+  const texts = await readDecisionTexts(ctx.store, [{ decisionID: 'dec_1', version: 1 }]);
+
+  expect(texts).toStrictEqual([
+    {
+      decisionID: 'dec_1',
+      version: 1,
+      title: 'Blue doors',
+      decision: 'Paint doors blue.',
+      why: 'It is calm.',
+    },
+  ]);
+});
+
+test('it leaves out a version that was retracted after it matched', async () => {
   const ctx = setupTest();
 
   await ctx.seed.decision({ triggers: ['blue door'] });
+  await ctx.decisions.retract(buildMockRetractInput({ decisionID: 'dec_1', version: 1 }));
 
-  const lowercase = buildLowercaseTokenizer();
+  const texts = await readDecisionTexts(ctx.store, [{ decisionID: 'dec_1', version: 1 }]);
 
-  const tokenizer = {
-    tokenizeTexts: lowercase,
-    tokenizePhrases: async (phrases: readonly string[]) => {
-      const tokens = await lowercase(phrases);
-
-      await ctx.decisions.retract(buildMockRetractInput({ decisionID: 'dec_1', version: 1 }));
-
-      return tokens;
-    },
-  };
-
-  const matches = await readTriggerMatches(ctx.store, tokenizer, {
-    texts: ['paint the blue door'],
-    where: ctx.where,
-    alsoDecisionIDs: [],
-  });
-
-  expect(matches).toStrictEqual([]);
+  expect(texts).toStrictEqual([]);
 });

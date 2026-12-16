@@ -1,5 +1,7 @@
-import type { CheckInput, CheckResult, LoggedCheck, PushDeps } from '../types.ts';
+import type { DecisionID } from '@mindbutter/decisions';
+import type { CheckInput, CheckResult, DecisionText, LoggedCheck, PushDeps } from '../types.ts';
 import { collectPushPlan } from './collect-push-plan.ts';
+import type { PlannedMatch } from './collect-push-plan.ts';
 import { formatPush } from './format-push.ts';
 import { readWhere } from './read-where.ts';
 
@@ -40,7 +42,14 @@ export async function checkPush(deps: PushDeps, input: CheckInput): Promise<Chec
             history.prepared.map((entry) => entry.decisionID),
           );
 
-    const plan = collectPushPlan(matches, history);
+    const planned = collectPushPlan(matches, history);
+
+    const pushedTexts = await readPushedTexts(deps, planned);
+
+    // A decision that changed since it matched is left out of the push and the log.
+    const plan = planned.filter(
+      (entry) => entry.outcome !== 'prepared' || pushedTexts.has(entry.match.decisionID),
+    );
 
     const check: LoggedCheck = {
       checkID,
@@ -62,15 +71,35 @@ export async function checkPush(deps: PushDeps, input: CheckInput): Promise<Chec
     const committed = await deps.store.commitCheck(check, cursor);
 
     if (committed.kind === 'committed') {
-      const pushed = plan.filter((entry) => entry.outcome === 'prepared');
+      const pushed = plan.flatMap((entry) => {
+        const text = pushedTexts.get(entry.match.decisionID);
+
+        return entry.outcome === 'prepared' && text !== undefined
+          ? [{ text, phrase: entry.phrase }]
+          : [];
+      });
 
       return {
         checkID,
         context: pushed.length === 0 ? null : formatPush(pushed),
-        pushed: pushed.map((entry) => entry.match.decisionID),
+        pushed: pushed.map((entry) => entry.text.decisionID),
       };
     }
   }
 
   return { checkID, context: null, pushed: [] };
+}
+
+// The text of each decision the plan pushes, read only for those.
+async function readPushedTexts(
+  deps: PushDeps,
+  plan: readonly PlannedMatch[],
+): Promise<Map<DecisionID, DecisionText>> {
+  const versions = plan
+    .filter((entry) => entry.outcome === 'prepared')
+    .map((entry) => ({ decisionID: entry.match.decisionID, version: entry.match.version }));
+
+  const texts = versions.length === 0 ? [] : await deps.store.readDecisionTexts(versions);
+
+  return new Map(texts.map((text) => [text.decisionID, text]));
 }

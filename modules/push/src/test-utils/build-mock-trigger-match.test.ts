@@ -5,11 +5,8 @@ test('it builds a default match on one phrase', () => {
   expect(buildMockTriggerMatch()).toStrictEqual({
     decisionID: expect.any(String),
     version: 1,
-    title: expect.any(String),
-    decision: expect.any(String),
-    why: expect.any(String),
     recordedAt: expect.any(String),
-    triggers: ['release notes'],
+    wordCounts: new Map([['release notes', 2]]),
     phrases: ['release notes'],
   });
 });

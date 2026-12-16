@@ -1,5 +1,6 @@
 import type { DecisionStore } from '@mindbutter/decisions';
-import { readTriggerMatches } from '../match/read-trigger-matches.ts';
+import { buildTriggerIndex } from '../match/build-trigger-index.ts';
+import { readDecisionTexts } from '../match/read-decision-texts.ts';
 import type { LoggedCheck, PushHistory, PushListQuery, PushStore } from '../types.ts';
 import { buildLowercaseTokenizer } from './build-lowercase-tokenizer.ts';
 
@@ -11,12 +12,29 @@ export function buildFakePushStore(decisions: Pick<DecisionStore, 'readSnapshot'
   const cursors = new Map<string, number>();
   const starts = new Map<string, number[]>();
 
-  const tokenize = buildLowercaseTokenizer();
-  const tokenizer = { tokenizeTexts: tokenize, tokenizePhrases: tokenize };
+  const triggers = buildTriggerIndex(buildLowercaseTokenizer());
+
+  // The fake reads every decision again before each read, as it has no write to follow.
+  const refresh = async () => {
+    const latest = await decisions.readSnapshot((snapshot) => snapshot.readLatest());
+
+    await triggers.update(latest);
+  };
 
   return {
-    matchTriggers: (texts, where, alsoDecisionIDs) =>
-      readTriggerMatches(decisions, tokenizer, { texts, where, alsoDecisionIDs }),
+    matchTriggers: async (texts, where, alsoDecisionIDs) => {
+      await refresh();
+
+      return triggers.match(texts, where, alsoDecisionIDs);
+    },
+    readDecisionTexts: async (versions) => {
+      await refresh();
+
+      return readDecisionTexts(
+        decisions,
+        versions.filter((version) => triggers.isCurrent(version.decisionID, version.version)),
+      );
+    },
     readCursor: (sessionID, transcriptPath) =>
       Promise.resolve(cursors.get(buildCursorKey(sessionID, transcriptPath)) ?? 0),
     readHistory: (sessionID, nowMs) => {

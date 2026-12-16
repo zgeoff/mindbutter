@@ -1,20 +1,31 @@
 import { expect, test } from 'bun:test';
-import { buildMockCandidate } from '../test-utils/build-mock-candidate.ts';
+import { buildMockLatestVersion } from '@mindbutter/decisions/test-utils/build-mock-latest-version';
+import { buildMockWhere } from '@mindbutter/decisions/test-utils/build-mock-where';
+import { buildTriggerLookup } from './build-trigger-lookup.ts';
 import { collectMatches } from './collect-matches.ts';
 
 test('it matches a phrase whose words stand next to each other in order in a text', () => {
-  const matched = collectMatches(
-    [buildMockCandidate('dec_1', ['changelog entry'])],
-    [['write', 'a', 'changelog', 'entry', 'now']],
-    new Map([
-      ['changelog entry', ['changelog', 'entry']],
-      ['release', ['release']],
-      ['---', []],
-    ]),
-    new Set(),
+  const lookup = buildTriggerLookup(
+    [buildMockLatestVersion({ decisionID: 'dec_1', triggers: ['changelog entry'] })],
+    new Map([['changelog entry', ['changelog', 'entry']]]),
   );
 
-  expect(matched).toStrictEqual([{ decisionID: 'dec_1', phrases: ['changelog entry'] }]);
+  const matches = collectMatches(
+    lookup,
+    [['write', 'a', 'changelog', 'entry', 'now']],
+    buildMockWhere(),
+    [],
+  );
+
+  expect(matches).toStrictEqual([
+    {
+      decisionID: 'dec_1',
+      version: 1,
+      recordedAt: '2026-12-01T09:00:00.000Z',
+      wordCounts: new Map([['changelog entry', 2]]),
+      phrases: ['changelog entry'],
+    },
+  ]);
 });
 
 test.each([
@@ -23,76 +34,97 @@ test.each([
   ['the words in two texts', [['changelog'], ['entry']]],
   ['only the first word at the end', [['the', 'changelog']]],
 ])('it matches no phrase with %s', (_name, texts) => {
-  const matched = collectMatches(
-    [buildMockCandidate('dec_1', ['changelog entry'])],
-    texts,
-    new Map([
-      ['changelog entry', ['changelog', 'entry']],
-      ['release', ['release']],
-      ['---', []],
-    ]),
-    new Set(),
+  const lookup = buildTriggerLookup(
+    [buildMockLatestVersion({ decisionID: 'dec_1', triggers: ['changelog entry'] })],
+    new Map([['changelog entry', ['changelog', 'entry']]]),
   );
 
-  expect(matched).toStrictEqual([]);
+  expect(collectMatches(lookup, texts, buildMockWhere(), [])).toStrictEqual([]);
 });
 
 test('it finds a phrase that starts later after an earlier start that fails', () => {
-  const matched = collectMatches(
-    [buildMockCandidate('dec_1', ['changelog entry'])],
-    [['changelog', 'changelog', 'entry']],
-    new Map([
-      ['changelog entry', ['changelog', 'entry']],
-      ['release', ['release']],
-      ['---', []],
-    ]),
-    new Set(),
+  const lookup = buildTriggerLookup(
+    [buildMockLatestVersion({ decisionID: 'dec_1', triggers: ['changelog entry'] })],
+    new Map([['changelog entry', ['changelog', 'entry']]]),
   );
 
-  expect(matched).toHaveLength(1);
+  const matches = collectMatches(
+    lookup,
+    [['changelog', 'changelog', 'entry']],
+    buildMockWhere(),
+    [],
+  );
+
+  expect(matches.map((match) => match.decisionID)).toStrictEqual(['dec_1']);
 });
 
 test('it never matches a phrase with no words', () => {
-  const matched = collectMatches(
-    [buildMockCandidate('dec_1', ['---'])],
-    [['anything']],
-    new Map([
-      ['changelog entry', ['changelog', 'entry']],
-      ['release', ['release']],
-      ['---', []],
-    ]),
-    new Set(),
+  const lookup = buildTriggerLookup(
+    [buildMockLatestVersion({ decisionID: 'dec_1', triggers: ['---'] })],
+    new Map([['---', []]]),
   );
 
-  expect(matched).toStrictEqual([]);
+  expect(collectMatches(lookup, [['anything']], buildMockWhere(), [])).toStrictEqual([]);
 });
 
 test('it lists each matched phrase once, in the order the decision lists them', () => {
-  const matched = collectMatches(
-    [buildMockCandidate('dec_1', ['release', 'changelog entry', 'release'])],
-    [['changelog', 'entry', 'release']],
+  const lookup = buildTriggerLookup(
+    [
+      buildMockLatestVersion({
+        decisionID: 'dec_1',
+        triggers: ['release', 'changelog entry', 'release'],
+      }),
+    ],
     new Map([
       ['changelog entry', ['changelog', 'entry']],
       ['release', ['release']],
-      ['---', []],
     ]),
-    new Set(),
   );
 
-  expect(matched).toStrictEqual([{ decisionID: 'dec_1', phrases: ['release', 'changelog entry'] }]);
+  const matches = collectMatches(lookup, [['changelog', 'entry', 'release']], buildMockWhere(), []);
+
+  expect(matches.map((match) => match.phrases)).toStrictEqual([['release', 'changelog entry']]);
+});
+
+test('it matches every decision that lists the same phrase', () => {
+  const lookup = buildTriggerLookup(
+    [
+      buildMockLatestVersion({ decisionID: 'dec_1', triggers: ['blue door'] }),
+      buildMockLatestVersion({ decisionID: 'dec_2', triggers: ['blue door'] }),
+    ],
+    new Map([['blue door', ['blue', 'door']]]),
+  );
+
+  const matches = collectMatches(lookup, [['the', 'blue', 'door']], buildMockWhere(), []);
+
+  expect(matches.map((match) => match.decisionID)).toStrictEqual(['dec_1', 'dec_2']);
 });
 
 test('it keeps a decision asked for by ID with no phrases when nothing matched', () => {
-  const matched = collectMatches(
-    [buildMockCandidate('dec_1', ['release']), buildMockCandidate('dec_2', ['release'])],
-    [['unrelated']],
-    new Map([
-      ['changelog entry', ['changelog', 'entry']],
-      ['release', ['release']],
-      ['---', []],
-    ]),
-    new Set(['dec_2']),
+  const lookup = buildTriggerLookup(
+    [
+      buildMockLatestVersion({ decisionID: 'dec_1', triggers: ['release'] }),
+      buildMockLatestVersion({ decisionID: 'dec_2', triggers: ['release'] }),
+    ],
+    new Map([['release', ['release']]]),
   );
 
-  expect(matched).toStrictEqual([{ decisionID: 'dec_2', phrases: [] }]);
+  const matches = collectMatches(lookup, [['unrelated']], buildMockWhere(), ['dec_2']);
+
+  expect(matches.map((match) => [match.decisionID, match.phrases])).toStrictEqual([['dec_2', []]]);
+});
+
+test('it leaves out a decision that holds in another repo', () => {
+  const lookup = buildTriggerLookup(
+    [
+      buildMockLatestVersion({
+        decisionID: 'dec_1',
+        triggers: ['release'],
+        where: { repo: 'github.com/acme/other', branch: null, sessionID: 'x' },
+      }),
+    ],
+    new Map([['release', ['release']]]),
+  );
+
+  expect(collectMatches(lookup, [['release']], buildMockWhere(), ['dec_1'])).toStrictEqual([]);
 });

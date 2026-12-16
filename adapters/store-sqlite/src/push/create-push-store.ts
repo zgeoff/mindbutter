@@ -1,27 +1,72 @@
 import type { Logger } from '@logtape/logtape';
 import type { DecisionStore } from '@mindbutter/decisions';
-import { readTriggerMatches } from '@mindbutter/push';
+import { buildTriggerIndex, readDecisionTexts } from '@mindbutter/push';
 import type { LoggedCheck, PushStore } from '@mindbutter/push';
 import { sql } from 'kysely';
 import type { Kysely } from 'kysely';
+import { z } from 'zod';
+import { readLatestVersions } from '../read-latest-versions.ts';
 import type { StoreTables } from '../types.ts';
-import { buildStemTokenizer } from './build-stem-tokenizer.ts';
 import { readChecks } from './read-checks.ts';
 import { readHistory } from './read-history.ts';
+import { readStems } from './read-stems.ts';
 
-// Builds the PushStore on the database of the DecisionStore: its log tables, and its matching over
-// the decisions that the DecisionStore reads. A write runs BEGIN IMMEDIATE on the connection it
-// holds, as the DecisionStore does.
-export function buildPushStore(
+export interface SQLitePushStore {
+  readonly pushStore: PushStore;
+
+  // Takes in every decision version written since the last refresh, and stems each new phrase.
+  readonly refreshTriggers: () => Promise<void>;
+}
+
+// The PushStore on the database of the DecisionStore. It keeps the stemmed trigger phrases in
+// memory and takes in any version written since before each match, another connection's included.
+// A write runs BEGIN IMMEDIATE on the connection it holds, as the DecisionStore does.
+export function createPushStore(
   db: Kysely<StoreTables>,
   decisions: Pick<DecisionStore, 'readSnapshot'>,
   logger: Logger,
-): PushStore {
-  const tokenizer = buildStemTokenizer(db);
+): SQLitePushStore {
+  const triggers = buildTriggerIndex((texts) => readStems(db, texts));
+  let seenRowID = 0;
+  let refreshing: Promise<void> = Promise.resolve();
 
-  return {
-    matchTriggers: (texts, where, alsoDecisionIDs) =>
-      readTriggerMatches(decisions, tokenizer, { texts, where, alsoDecisionIDs }),
+  // One refresh at a time, so two never take in the same rows.
+  const refreshAfter = async (previous: Promise<void>): Promise<void> => {
+    try {
+      await previous;
+    } catch {
+      // The refresh that failed has thrown to its own caller.
+    }
+
+    const read = await readWrittenSince(db, seenRowID);
+
+    if (read.lastRowID > seenRowID) {
+      await triggers.update(read.latest);
+
+      seenRowID = read.lastRowID;
+    }
+  };
+
+  const refreshTriggers = (): Promise<void> => {
+    refreshing = refreshAfter(refreshing);
+
+    return refreshing;
+  };
+
+  const pushStore: PushStore = {
+    matchTriggers: async (texts, where, alsoDecisionIDs) => {
+      await refreshTriggers();
+
+      return triggers.match(texts, where, alsoDecisionIDs);
+    },
+    readDecisionTexts: async (versions) => {
+      await refreshTriggers();
+
+      return readDecisionTexts(
+        decisions,
+        versions.filter((version) => triggers.isCurrent(version.decisionID, version.version)),
+      );
+    },
     readCursor: async (sessionID, transcriptPath) => {
       const row = await db
         .selectFrom('push_cursors')
@@ -43,6 +88,33 @@ export function buildPushStore(
     },
     readChecks: (query) => readChecks(db, query),
   };
+
+  return { pushStore, refreshTriggers };
+}
+
+const lastRowSchema = z.array(z.object({ last: z.number().nullable() }));
+
+// The newest version of each decision written after the row `afterRowID`, and the last row, in one
+// snapshot.
+function readWrittenSince(db: Kysely<StoreTables>, afterRowID: number) {
+  return db.connection().execute(async (connection) => {
+    await sql`BEGIN`.execute(connection);
+
+    try {
+      const top = await sql`SELECT MAX(rowid) AS last FROM decision_versions`.execute(connection);
+
+      const lastRowID = lastRowSchema.parse(top.rows)[0]?.last ?? 0;
+      const latest = lastRowID > afterRowID ? await readLatestVersions(connection, afterRowID) : [];
+
+      await sql`COMMIT`.execute(connection);
+
+      return { lastRowID, latest };
+    } catch (error) {
+      await sql`ROLLBACK`.execute(connection);
+
+      throw error;
+    }
+  });
 }
 
 function commitCheck(
@@ -86,20 +158,19 @@ function commitCheck(
         })
         .execute();
 
-      if (check.matches.length > 0) {
-        await connection
-          .insertInto('push_matches')
-          .values(
-            check.matches.map((match) => ({
-              check_id: check.checkID,
-              decision_id: match.decisionID,
-              version: match.version,
-              phrase: match.phrase,
-              outcome: match.outcome,
-            })),
-          )
-          .execute();
-      }
+      // One statement for every match, as a check over many decisions can log thousands.
+      await sql`
+        INSERT INTO push_matches (check_id, decision_id, version, phrase, outcome)
+        SELECT ${check.checkID}, value ->> '$[0]', value ->> '$[1]', value ->> '$[2]', value ->> '$[3]'
+        FROM json_each(${JSON.stringify(
+          check.matches.map((match) => [
+            match.decisionID,
+            match.version,
+            match.phrase,
+            match.outcome,
+          ]),
+        )})
+      `.execute(connection);
 
       await connection
         .insertInto('push_cursors')

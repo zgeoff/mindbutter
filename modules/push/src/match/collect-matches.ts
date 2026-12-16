@@ -1,60 +1,64 @@
-import type { Candidate, MatchedCandidate } from './types.ts';
+import { rungAt } from '@mindbutter/decisions';
+import type { DecisionID, Where } from '@mindbutter/decisions';
+import type { TriggerMatch } from '../types.ts';
+import type { PhraseEntry, TriggerLookup } from './types.ts';
 
-// The candidates with the phrases that match a text, each text on its own: a phrase matches when its
-// words stand in the text in order and next to each other. A candidate that matched nothing stays,
-// with no phrases, when `alsoDecisionIDs` holds its ID.
+// The candidates that hold at `where`, each with the phrases whose words stand next to each other in
+// order in one text. A word looks up only the phrases that start with it. A candidate in
+// `alsoDecisionIDs` stays with no phrases when nothing matched.
 export function collectMatches(
-  candidates: readonly Candidate[],
+  lookup: TriggerLookup,
   textWords: readonly (readonly string[])[],
-  phraseWords: ReadonlyMap<string, readonly string[]>,
-  alsoDecisionIDs: ReadonlySet<string>,
-): MatchedCandidate[] {
-  const indexes = textWords.map((words) => indexPositions(words));
+  where: Where,
+  alsoDecisionIDs: readonly DecisionID[],
+): TriggerMatch[] {
+  const matched = new Set<PhraseEntry>();
 
-  return candidates.flatMap((candidate) => {
-    const phrases = candidate.triggers.filter((phrase) =>
-      indexes.some((index) => hasPhrase(index, phraseWords.get(phrase) ?? [])),
-    );
+  for (const words of textWords) {
+    for (const [start, word] of words.entries()) {
+      for (const entry of lookup.byFirstWord.get(word) ?? []) {
+        if (!matched.has(entry) && hasPhraseAt(words, start, entry.words)) {
+          matched.add(entry);
+        }
+      }
+    }
+  }
 
-    if (phrases.length === 0 && !alsoDecisionIDs.has(candidate.decisionID)) {
+  const phrasesByDecision = new Map<DecisionID, Set<string>>(
+    alsoDecisionIDs.map((decisionID) => [decisionID, new Set<string>()]),
+  );
+
+  for (const entry of matched) {
+    for (const decisionID of entry.decisionIDs) {
+      const phrases = phrasesByDecision.get(decisionID);
+
+      if (phrases === undefined) {
+        phrasesByDecision.set(decisionID, new Set([entry.phrase]));
+      } else {
+        phrases.add(entry.phrase);
+      }
+    }
+  }
+
+  return [...phrasesByDecision].flatMap(([decisionID, phrases]): TriggerMatch[] => {
+    const candidate = lookup.candidates.get(decisionID);
+
+    if (candidate === undefined || rungAt(candidate, where) === null) {
       return [];
     }
 
-    return [{ decisionID: candidate.decisionID, phrases: [...new Set(phrases)] }];
+    return [
+      {
+        decisionID,
+        version: candidate.version,
+        recordedAt: candidate.recordedAt,
+        wordCounts: candidate.wordCounts,
+        phrases: [...new Set(candidate.triggers.filter((phrase) => phrases.has(phrase)))],
+      },
+    ];
   });
 }
 
-interface TextIndex {
-  readonly words: readonly string[];
-
-  // Where each word stands in the text.
-  readonly positions: ReadonlyMap<string, readonly number[]>;
-}
-
-function indexPositions(words: readonly string[]): TextIndex {
-  const positions = new Map<string, number[]>();
-
-  for (const [position, word] of words.entries()) {
-    const held = positions.get(word);
-
-    if (held === undefined) {
-      positions.set(word, [position]);
-    } else {
-      held.push(position);
-    }
-  }
-
-  return { words, positions };
-}
-
-function hasPhrase(index: TextIndex, phrase: readonly string[]): boolean {
-  const [first, ...rest] = phrase;
-
-  if (first === undefined) {
-    return false;
-  }
-
-  return (index.positions.get(first) ?? []).some((start) =>
-    rest.every((word, offset) => index.words[start + 1 + offset] === word),
-  );
+function hasPhraseAt(words: readonly string[], start: number, phrase: readonly string[]): boolean {
+  return phrase.every((word, offset) => words[start + offset] === word);
 }

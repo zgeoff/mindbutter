@@ -11,19 +11,25 @@ export type Outcome = 'prepared' | 'pushed' | 'already-pushed' | 'over-cap';
 export interface TriggerMatch {
   readonly decisionID: DecisionID;
   readonly version: number;
-  readonly title: string;
-  readonly decision: string;
-  readonly why: string;
 
   // Version 1's writtenAt.
   readonly recordedAt: string;
 
-  // Every phrase the version lists.
-  readonly triggers: readonly string[];
+  // The number of words the matcher finds in each phrase the version lists.
+  readonly wordCounts: ReadonlyMap<string, number>;
 
   // The phrases that matched, in the order the decision lists them. Empty for a decision the caller
   // asked for by ID that matched nothing this time.
   readonly phrases: readonly string[];
+}
+
+// What a push shows of a decision version.
+export interface DecisionText {
+  readonly decisionID: DecisionID;
+  readonly version: number;
+  readonly title: string;
+  readonly decision: string;
+  readonly why: string;
 }
 
 export interface PushedVersion {
@@ -85,6 +91,10 @@ export interface PushStore {
     where: Where,
     alsoDecisionIDs: readonly DecisionID[],
   ) => Promise<TriggerMatch[]>;
+
+  // The text of each version asked for that is still current, in one snapshot. A version that a
+  // later write replaced, retracted or corrected is left out.
+  readonly readDecisionTexts: (versions: readonly PushedVersion[]) => Promise<DecisionText[]>;
 
   // 0 for a session and transcript with no cursor.
   readonly readCursor: (sessionID: string, transcriptPath: string) => Promise<number>;
