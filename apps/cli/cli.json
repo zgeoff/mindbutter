@@ -207,8 +207,7 @@
                   ]
                 },
                 "decision": {
-                  "description": "What the owner chose, in your own words, so a later agent can act on it.",
-                  "minLength": 1,
+                  "description": "What the owner chose.",
                   "type": "string"
                 },
                 "holds": {
@@ -222,24 +221,18 @@
                   "type": "string"
                 },
                 "ownerWords": {
-                  "description": "The start of the owner's message that made the decision, copied as written, up to 200 characters. An auditor uses it to find the message in the session's transcript.",
-                  "maxLength": 200,
-                  "minLength": 1,
+                  "description": "The start of the owner's message that made the decision, as written.",
                   "type": "string"
                 },
                 "rejected": {
-                  "description": "The options the owner turned down. Pass an empty list when the owner weighed no other option.",
+                  "description": "The options the owner turned down, each with why.",
                   "items": {
                     "additionalProperties": false,
                     "properties": {
                       "option": {
-                        "description": "An option the owner turned down.",
-                        "minLength": 1,
                         "type": "string"
                       },
                       "why": {
-                        "description": "Why the owner turned it down.",
-                        "minLength": 1,
                         "type": "string"
                       }
                     },
@@ -252,18 +245,14 @@
                   "type": "array"
                 },
                 "replaces": {
-                  "description": "The ID of each decision this one replaces, such as dec_7Hq2. Pass an empty list when it replaces none. Use it only when the owner changed their mind; to fix a mistake in a record, correct that record.",
+                  "description": "The ID of each decision this one replaces.",
                   "items": {
-                    "minLength": 1,
                     "type": "string"
                   },
                   "type": "array"
                 },
                 "title": {
-                  "description": "One line of 1 to 100 characters that names the decision, such as 'Release notes name each change a user can see'.",
-                  "maxLength": 100,
-                  "minLength": 1,
-                  "pattern": "^[^\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$",
+                  "description": "The one line that names the decision.",
                   "type": "string"
                 },
                 "transcript": {
@@ -291,14 +280,10 @@
                   "description": "Where in the transcript the write happened, or null when no hook attached it."
                 },
                 "triggers": {
-                  "description": "0 to 5 phrases, each one line of 1 to 60 characters, that the owner or an agent would say or type when the decision comes up, such as 'changelog entry'.",
+                  "description": "The phrases that bring the decision up when someone says or types them.",
                   "items": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "pattern": "^[^\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$",
                     "type": "string"
                   },
-                  "maxItems": 5,
                   "type": "array"
                 },
                 "version": {
@@ -326,7 +311,6 @@
                     },
                     "sessionID": {
                       "description": "The session the decision was made in.",
-                      "minLength": 1,
                       "type": "string"
                     }
                   },
@@ -338,27 +322,22 @@
                   "type": "object"
                 },
                 "why": {
-                  "description": "The owner's reason for the choice, as the owner gave it.",
-                  "minLength": 1,
+                  "description": "The owner's reason for the choice.",
                   "type": "string"
                 },
                 "writer": {
                   "additionalProperties": false,
                   "properties": {
                     "agent": {
-                      "description": "The agent tool you run in, such as 'claude-code' or 'codex'.",
-                      "minLength": 1,
+                      "description": "The agent tool that wrote the version.",
                       "type": "string"
                     },
                     "cwd": {
-                      "description": "The absolute path of the folder you work in, such as /home/ada/src/kite. mindbutter reads the repo and the branch from it. On the CLI, leave it out to use the shell's current folder.",
-                      "format": "starts_with",
-                      "pattern": "^\\/.*",
+                      "description": "The folder the version was written from.",
                       "type": "string"
                     },
                     "sessionID": {
-                      "description": "Your own session ID, copied from the header of the mindbutter index, such as 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40. On the CLI, leave it out to use CLAUDE_CODE_SESSION_ID.",
-                      "minLength": 1,
+                      "description": "The session that wrote the version.",
                       "type": "string"
                     },
                     "writtenAt": {
@@ -413,7 +392,6 @@
               },
               "sessionID": {
                 "description": "The session the decision was made in.",
-                "minLength": 1,
                 "type": "string"
               }
             },
@@ -617,7 +595,6 @@
                     },
                     "sessionID": {
                       "description": "The session the decision was made in.",
-                      "minLength": 1,
                       "type": "string"
                     }
                   },
@@ -1025,7 +1002,6 @@
                     },
                     "sessionID": {
                       "description": "The session the decision was made in.",
-                      "minLength": 1,
                       "type": "string"
                     }
                   },

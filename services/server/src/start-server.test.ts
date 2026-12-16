@@ -1,7 +1,10 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { readdirSync, readlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { getLogger } from '@logtape/logtape';
 import type { contract } from '@mindbutter/contract';
+import { buildMockStoredVersion } from '@mindbutter/decisions/test-utils/build-mock-stored-version';
+import { createSQLiteStore } from '@mindbutter/store-sqlite';
 import { ORPCError, createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import type { ContractRouterClient } from '@orpc/contract';
@@ -345,3 +348,66 @@ test('it searches the recorded decisions by a word of their decision text', asyn
 
   expect(found.hits.map((hit) => hit.title)).toStrictEqual(['Color choice']);
 });
+
+test.each([
+  ['an empty session ID', { sessionID: '' }, 'Release notes name each change a user can see', []],
+  [
+    'line separators in its title and trigger',
+    { sessionID: 's1' },
+    'one\u2028two',
+    ['three\u2029four'],
+  ],
+])(
+  'it reads back a stored decision with %s, which the input rules now refuse',
+  async (_name, session, title, triggers) => {
+    const ctx = await setupTest();
+    const sqlite = await createSQLiteStore(ctx.dbPath, getLogger(['mindbutter', 'test']));
+
+    onTestFinished(() => sqlite.close());
+
+    const stored = buildMockStoredVersion({
+      decisionID: 'dec_legacy01',
+      title,
+      triggers,
+      writer: { ...buildMockStoredVersion().writer, ...session },
+      where: { repo: null, branch: null, ...session },
+    });
+
+    await sqlite.store.transact((tx) => tx.appendVersion(stored, 'legacy-request'));
+
+    const { decisionID, ...fields } = stored;
+
+    const read = await ctx.client.decisions.get({ decisionID });
+    const listed = await ctx.client.decisions.list({});
+
+    expect(read).toStrictEqual({
+      decisionID,
+      where: stored.where,
+      state: 'current',
+      replacedBy: [],
+      versions: [
+        {
+          ...fields,
+          rejected: [...fields.rejected],
+          replaces: [...fields.replaces],
+          triggers: [...fields.triggers],
+          transcript: null,
+        },
+      ],
+    });
+
+    expect(listed).toStrictEqual({
+      decisions: [
+        {
+          decisionID,
+          title,
+          holds: stored.holds,
+          where: stored.where,
+          state: 'current',
+          version: 1,
+          recordedAt: stored.writer.writtenAt,
+        },
+      ],
+    });
+  },
+);

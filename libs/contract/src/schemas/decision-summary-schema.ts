@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { holdsSchema } from './holds-schema.ts';
 import { stateSchema } from './state-schema.ts';
-import { whereSchema } from './where-schema.ts';
+import { storedWhereSchema } from './stored-where-schema.ts';
 
 export const decisionSummarySchema = z.object({
   decisionID: z.string(),
   title: z.string(),
   holds: holdsSchema,
-  where: whereSchema,
+  where: storedWhereSchema,
   state: stateSchema,
   version: z
     .number()
