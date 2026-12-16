@@ -167,7 +167,7 @@ The CLI's commands outside the contract:
 ```sh
 mindbutter hook session-start   # reads the hook's JSON on stdin, prints the index, calls push.sessionStarted
 mindbutter hook post-tool-use   # reads the hook's JSON on stdin, calls attachSource, push.check and push.delivered
-mindbutter hook user-prompt-submit  # reads the hook's JSON on stdin calls push.check and push.delivered
+mindbutter hook user-prompt-submit  # reads the hook's JSON on stdin, calls push.check and push.delivered
 mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127.0.0.1
 ```
 

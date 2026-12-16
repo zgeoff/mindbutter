@@ -34,7 +34,7 @@ triggers: string[]; // 0 to 5 phrases, each one line of 1 to 60 characters
 await client.decisions.record({ ...fields, triggers: ['release notes', 'changelog entry'], ...writer });
 ```
 
-A check, which both hooks call. The daemon reads the transcript itself, from the cursor it keeps for
+Both hooks call `push.check`. The daemon reads the transcript itself, from the cursor it keeps for
 the session and transcript:
 
 ```ts
@@ -52,7 +52,7 @@ await client.push.check({
 await client.push.delivered({ checkID: 'chk_2Fq8' }); // after the hook prints the context
 ```
 
-The text a push adds:
+A push adds this text to the agent's context:
 
 ```text
 mindbutter: a decision of the owner's bears on what you are doing. Follow it, or tell the owner why not.
@@ -61,7 +61,7 @@ mindbutter: a decision of the owner's bears on what you are doing. Follow it, or
   Why: users read the notes to decide whether to upgrade.
 ```
 
-Reading the log:
+Read the log with `push.list`:
 
 ```ts
 await client.push.list({ sessionID: '6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40', limit: 50 });
@@ -159,7 +159,8 @@ push_session_starts
 - The prompt moment checks the owner's message and the agent's text since the cursor, so a question
   the agent ended its turn on is matched when the owner replies. The tool moment checks the agent's
   text and the tool inputs since the cursor.
-- Both moments share one cursor per session and transcript, so a subagent's transcript has its own.
+- Both moments share one cursor for each session and transcript. A subagent's transcript has its own
+  cursor.
   A check whose cursor moved under it reads again from the new cursor. Text a tool check already
   read, such as a question written before a tool call, isn't checked again at the next prompt.
 - A match is logged `prepared` when the check commits, and `pushed` when the hook calls
@@ -185,19 +186,19 @@ push_session_starts
 - **Phrases match by words, not by meaning.** A threshold on similarity from a small model is
   either too strict to fire or loose enough to push noise. nixie's push became useful through
   phrase matching and careful guidance on writing the phrases.
-- **The push carries the decision and its why, not just the gist.** An agent mid-task needs enough
+- **The push carries the decision and its why.** An agent mid-task needs enough
   to act on without another call.
-- **The daemon reads the transcript, not the hook.** The cursor and the read sit in one place, and
+- **The daemon reads the transcript itself.** The cursor and the read sit in one place, and
   the hook stays one call.
 - **Push is its own module with its own port.** Its tables share the database file, and the store
   adapter implements both ports. The fake `PushStore` matches lower-cased words without stemming,
-  and the stemming cases run only against store-sqlite. One contract suite in the push module's
+  and the stemming tests run only against store-sqlite. One contract suite in the push module's
   test utils runs against both.
 - **Assumes Claude Code's `PostToolUse` and `UserPromptSubmit` hooks add `additionalContext` to the
   context without stopping the agent.** Its hooks docs say so. The builder checks both in a session.
 - **Assumes Codex's `PostToolUse` and `UserPromptSubmit` hooks take `additionalContext`.** Its hooks
   docs describe `additionalContext` for command hooks. The builder checks both in Codex. When
-  either fails, the push serves Claude Code only there, and the builder says so in the PR.
+  either fails, push serves only Claude Code, and the builder says so in the PR.
 - **Assumes reading 64 KiB of transcript takes under 50 ms.** The builder times it on a long
   session's transcript.
 
