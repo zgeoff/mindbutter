@@ -100,9 +100,9 @@ version_sources
   The writer's own place stays in each version's `writer`.
 - `repo` is the `origin` remote's host, in lower case, and its full path, with any user, port and
   trailing `.git` taken off: `git@github.com:acme/kite.git` and `https://github.com/acme/kite` both
-  give `github.com/acme/kite`. With no `origin`, it is the absolute path of the clone's git directory,
-  as `git rev-parse --path-format=absolute --git-common-dir` prints it, so every worktree of a clone
-  shares one.
+  give `github.com/acme/kite`. With no `origin`, it is the absolute path of the clone's git
+  directory, as `git rev-parse --path-format=absolute --git-common-dir` prints it, so every worktree
+  of a clone shares one.
 - `record` refuses `holds` of `repo` or `branch` outside a git repo, and `branch` on a detached
   HEAD. `correct` refuses the same when the `where` it would write has no repo or no branch.
 - A correction copies the latest version's fields and applies `changes`. A retraction copies them
@@ -141,10 +141,10 @@ version_sources
   way, so an auditor sees which records rest on `ownerWords` and the time alone.
 - `services/server` holds the daemon's composition root, `startServer`, which builds every adapter
   and returns a handle with `stop()`. The hook's fallback in `apps/cli` builds only store-sqlite and
-  workspace-git, read only. The
-  allowed edges between packages are in `turbo.json`, checked by `bun run boundaries`, and only store-sqlite imports
-  Kysely and `bun:sqlite`, only workspace-git runs git, and only encoder-onnx imports the model
-  runtime, each enforced by an import-zones rule.
+  workspace-git, read only. The allowed edges between packages are in `turbo.json`, and
+  `bun run boundaries` checks them. Only store-sqlite imports Kysely and `bun:sqlite`, only
+  workspace-git runs git, and only encoder-onnx imports the model runtime, each enforced by an
+  import-zones rule.
 - Row types are generated from the migrations, and a test fails when they are stale.
 - Triggers refuse every `UPDATE`, every `DELETE` and every replacing insert on `decision_versions`
   and `version_sources`, on any connection, so no later code can rewrite the history.
