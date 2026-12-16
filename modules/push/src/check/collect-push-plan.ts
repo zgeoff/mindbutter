@@ -32,7 +32,7 @@ export function collectPushPlan(
   );
 
   const named = matches.flatMap((match): NamedMatch[] => {
-    const phrase = pickPhrase(match.phrases) ?? pickPrepared(match, preparedPhrases);
+    const phrase = pickPhrase(match) ?? pickPrepared(match, preparedPhrases);
 
     return phrase === undefined ? [] : [{ match, phrase }];
   });
@@ -41,7 +41,7 @@ export function collectPushPlan(
     .filter((entry) => !delivered.has(buildKey(entry.match)))
     .toSorted(
       (left, right) =>
-        countWords(right.phrase) - countWords(left.phrase) ||
+        countWords(right) - countWords(left) ||
         right.match.recordedAt.localeCompare(left.match.recordedAt) ||
         left.match.decisionID.localeCompare(right.match.decisionID),
     );
@@ -60,11 +60,11 @@ function buildKey(entry: PushedVersion): string {
 }
 
 // The phrase with the most words, the first one the decision lists on a tie.
-function pickPhrase(phrases: readonly string[]): string | undefined {
+function pickPhrase(match: TriggerMatch): string | undefined {
   let best: string | undefined;
 
-  for (const phrase of phrases) {
-    if (best === undefined || countWords(phrase) > countWords(best)) {
+  for (const phrase of match.phrases) {
+    if (best === undefined || countPhraseWords(match, phrase) > countPhraseWords(match, best)) {
       best = phrase;
     }
   }
@@ -72,9 +72,9 @@ function pickPhrase(phrases: readonly string[]): string | undefined {
   return best;
 }
 
-// The words as the matcher counts them: runs of letters and digits, so "red-blue-green" is three.
-function countWords(phrase: string): number {
-  return phrase.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
+// The words of a phrase as the matcher counted them, so ranking and matching agree.
+function countPhraseWords(match: TriggerMatch, phrase: string): number {
+  return match.wordCounts.get(phrase) ?? 0;
 }
 
 function pickPrepared(
@@ -84,6 +84,10 @@ function pickPrepared(
   const phrase = preparedPhrases.get(match.decisionID);
 
   return phrase !== undefined && match.wordCounts.has(phrase) ? phrase : undefined;
+}
+
+function countWords(entry: NamedMatch): number {
+  return countPhraseWords(entry.match, entry.phrase);
 }
 
 function buildPlanned(entry: NamedMatch, outcome: PlannedOutcome): PlannedMatch {

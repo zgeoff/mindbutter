@@ -138,3 +138,13 @@ test.each([
 
   expect(() => raw.run(statement)).toThrow();
 });
+
+test('it counts the words of a phrase as SQLite tokenizes them, a decomposed accent included', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.decision({ triggers: ['résume review'] });
+
+  const matches = await ctx.pushStore.matchTriggers(['my résume review'], buildMockWhere(), []);
+
+  expect(matches.map((match) => match.wordCounts)).toStrictEqual([new Map([['résume review', 2]])]);
+});

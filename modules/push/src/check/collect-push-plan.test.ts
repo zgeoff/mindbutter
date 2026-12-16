@@ -4,7 +4,16 @@ import { collectPushPlan } from './collect-push-plan.ts';
 
 test('it prepares a matched decision with its longest phrase', () => {
   const plan = collectPushPlan(
-    [buildMockTriggerMatch({ phrases: ['notes', 'release notes', 'a b'] })],
+    [
+      buildMockTriggerMatch({
+        phrases: ['notes', 'release notes', 'a b'],
+        wordCounts: new Map([
+          ['notes', 1],
+          ['release notes', 2],
+          ['a b', 2],
+        ]),
+      }),
+    ],
     { delivered: [], prepared: [] },
   );
 
@@ -14,10 +23,21 @@ test('it prepares a matched decision with its longest phrase', () => {
 });
 
 test('it takes the first phrase the decision lists when two have as many words', () => {
-  const plan = collectPushPlan([buildMockTriggerMatch({ phrases: ['beta', 'alpha'] })], {
-    delivered: [],
-    prepared: [],
-  });
+  const plan = collectPushPlan(
+    [
+      buildMockTriggerMatch({
+        phrases: ['beta', 'alpha'],
+        wordCounts: new Map([
+          ['beta', 1],
+          ['alpha', 1],
+        ]),
+      }),
+    ],
+    {
+      delivered: [],
+      prepared: [],
+    },
+  );
 
   expect(plan[0]?.phrase).toBe('beta');
 });
@@ -28,21 +48,25 @@ test('it prepares at most 3, those with the most words first and then the newest
       buildMockTriggerMatch({
         decisionID: 'dec_a',
         phrases: ['one'],
+        wordCounts: new Map([['one', 1]]),
         recordedAt: '2026-12-01T00:00:00Z',
       }),
       buildMockTriggerMatch({
         decisionID: 'dec_b',
         phrases: ['one'],
+        wordCounts: new Map([['one', 1]]),
         recordedAt: '2026-12-03T00:00:00Z',
       }),
       buildMockTriggerMatch({
         decisionID: 'dec_c',
         phrases: ['one two'],
+        wordCounts: new Map([['one two', 2]]),
         recordedAt: '2026-12-01T00:00:00Z',
       }),
       buildMockTriggerMatch({
         decisionID: 'dec_d',
         phrases: ['one'],
+        wordCounts: new Map([['one', 1]]),
         recordedAt: '2026-12-02T00:00:00Z',
       }),
     ],
@@ -60,8 +84,16 @@ test('it prepares at most 3, those with the most words first and then the newest
 test('it breaks a tie of words and time by decision ID', () => {
   const plan = collectPushPlan(
     [
-      buildMockTriggerMatch({ decisionID: 'dec_b', phrases: ['one'] }),
-      buildMockTriggerMatch({ decisionID: 'dec_a', phrases: ['one'] }),
+      buildMockTriggerMatch({
+        decisionID: 'dec_b',
+        phrases: ['one'],
+        wordCounts: new Map([['one', 1]]),
+      }),
+      buildMockTriggerMatch({
+        decisionID: 'dec_a',
+        phrases: ['one'],
+        wordCounts: new Map([['one', 1]]),
+      }),
     ],
     { delivered: [], prepared: [] },
   );
@@ -152,10 +184,26 @@ test('it drops a prepared match whose corrected version no longer lists its phra
 test('it counts the words of a phrase as the matcher does, so "red-blue-green" has three', () => {
   const plan = collectPushPlan(
     [
-      buildMockTriggerMatch({ decisionID: 'dec_a', phrases: ['red-blue-green'] }),
-      buildMockTriggerMatch({ decisionID: 'dec_b', phrases: ['one two'] }),
-      buildMockTriggerMatch({ decisionID: 'dec_c', phrases: ['one two'] }),
-      buildMockTriggerMatch({ decisionID: 'dec_d', phrases: ['one two'] }),
+      buildMockTriggerMatch({
+        decisionID: 'dec_a',
+        phrases: ['red-blue-green'],
+        wordCounts: new Map([['red-blue-green', 3]]),
+      }),
+      buildMockTriggerMatch({
+        decisionID: 'dec_b',
+        phrases: ['one two'],
+        wordCounts: new Map([['one two', 2]]),
+      }),
+      buildMockTriggerMatch({
+        decisionID: 'dec_c',
+        phrases: ['one two'],
+        wordCounts: new Map([['one two', 2]]),
+      }),
+      buildMockTriggerMatch({
+        decisionID: 'dec_d',
+        phrases: ['one two'],
+        wordCounts: new Map([['one two', 2]]),
+      }),
     ],
     { delivered: [], prepared: [] },
   );
@@ -165,5 +213,34 @@ test('it counts the words of a phrase as the matcher does, so "red-blue-green" h
     ['dec_b', 'prepared'],
     ['dec_c', 'prepared'],
     ['dec_d', 'over-cap'],
+  ]);
+});
+
+test('it ranks a phrase by the words the matcher counted, so a decomposed accent is no extra word', () => {
+  const plan = collectPushPlan(
+    [
+      buildMockTriggerMatch({
+        decisionID: 'dec_old',
+        phrases: ['résume review'],
+        wordCounts: new Map([['résume review', 2]]),
+        recordedAt: '2026-12-01T00:00:00Z',
+      }),
+      ...['dec_b', 'dec_c', 'dec_d'].map((decisionID) =>
+        buildMockTriggerMatch({
+          decisionID,
+          phrases: ['blue door'],
+          wordCounts: new Map([['blue door', 2]]),
+          recordedAt: '2026-12-05T00:00:00Z',
+        }),
+      ),
+    ],
+    { delivered: [], prepared: [] },
+  );
+
+  expect(plan.map((entry) => [entry.match.decisionID, entry.outcome])).toStrictEqual([
+    ['dec_b', 'prepared'],
+    ['dec_c', 'prepared'],
+    ['dec_d', 'prepared'],
+    ['dec_old', 'over-cap'],
   ]);
 });
