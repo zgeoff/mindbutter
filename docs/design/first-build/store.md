@@ -131,7 +131,8 @@ version_sources
 - The database runs in WAL mode with a 5-second busy timeout. The daemon is its only writer, and
   the hook's fallback reads it alongside.
 - The database lives at `$MINDBUTTER_DB`, or `mindbutter/mindbutter.db` under `$XDG_DATA_HOME`
-  (default `~/.local/share`). mindbutter creates it and runs its migrations on first use.
+  (default `~/.local/share`). The daemon creates it and runs its migrations when it starts. The
+  hook's fallback never creates or migrates it, and prints an empty index when the file is missing.
 - One contract suite runs against the in-memory fake and store-sqlite.
 - One function in the decisions module, `rungAt`, gives the rung a decision shows on at a place, or
   none when it doesn't hold there. The index, `list` with a place, and
@@ -141,12 +142,12 @@ version_sources
 - `services/server` holds the daemon's composition root, `startServer`, which builds every adapter
   and returns a handle with `stop()`. The hook's fallback in `apps/cli` builds only store-sqlite and
   workspace-git, read only. The
-  allowed edges between packages are listed in `turbo boundaries`, and only store-sqlite imports
+  allowed edges between packages are in `turbo.json`, checked by `bun run boundaries`, and only store-sqlite imports
   Kysely and `bun:sqlite`, only workspace-git runs git, and only encoder-onnx imports the model
   runtime, each enforced by an import-zones rule.
 - Row types are generated from the migrations, and a test fails when they are stale.
-- Triggers refuse every `UPDATE` and `DELETE` on `decision_versions` and `version_sources`, so no
-  later code can rewrite the history.
+- Triggers refuse every `UPDATE`, every `DELETE` and every replacing insert on `decision_versions`
+  and `version_sources`, on any connection, so no later code can rewrite the history.
 
 ## Designer's calls and assumptions
 
