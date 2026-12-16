@@ -20,7 +20,7 @@ test('it keeps a decision at or above the similarity floor and drops one below',
     },
   );
 
-  expect(matches).toStrictEqual(['dec_a']);
+  expect(matches).toStrictEqual([{ decisionID: 'dec_a', chunk: 0 }]);
 });
 
 test('it scores a decision by its best chunk', () => {
@@ -32,7 +32,7 @@ test('it scores a decision by its best chunk', () => {
     { query, versions: new Map([['dec_a', 1]]) },
   );
 
-  expect(matches).toStrictEqual(['dec_a']);
+  expect(matches).toStrictEqual([{ decisionID: 'dec_a', chunk: 1 }]);
 });
 
 test('it ranks the more similar decision first', () => {
@@ -60,7 +60,10 @@ test('it ranks the more similar decision first', () => {
     },
   );
 
-  expect(matches).toStrictEqual(['dec_a', 'dec_b']);
+  expect(matches).toStrictEqual([
+    { decisionID: 'dec_a', chunk: 0 },
+    { decisionID: 'dec_b', chunk: 0 },
+  ]);
 });
 
 test('it skips vectors that encode a version other than the latest, and decisions not asked for', () => {

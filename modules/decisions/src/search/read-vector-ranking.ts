@@ -1,6 +1,7 @@
-import type { DecisionID, DecisionsDeps, LatestVersion, SemanticSearch } from '../types.ts';
+import type { DecisionsDeps, LatestVersion, SemanticSearch } from '../types.ts';
 import { collectPendingEncodes } from './collect-pending-encodes.ts';
 import { collectVectorMatches } from './collect-vector-matches.ts';
+import type { VectorMatch } from './collect-vector-matches.ts';
 import { toStoredVector } from './to-stored-vector.ts';
 import { writeDecisionVectors } from './write-decision-vectors.ts';
 
@@ -15,7 +16,7 @@ interface VectorSearch {
 export type VectorRanking =
   | {
       readonly kind: 'ranked';
-      readonly ranking: DecisionID[];
+      readonly ranking: VectorMatch[];
       readonly unencoded: number;
     }
   | { readonly kind: 'fallback'; readonly unencoded: number };

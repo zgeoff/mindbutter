@@ -2,8 +2,8 @@ import type { DecisionID, DecisionsDeps, SemanticSearch } from '../types.ts';
 import { toStoredVector } from './to-stored-vector.ts';
 
 // Encodes the latest version of each decision and stores its vectors, one decision at a time, until
-// the clock reaches `deadlineAtMs`. An encoder that fails stops the run after it reports the error,
-// and what it didn't reach stays unencoded. Returns how many decisions it wrote vectors for.
+// the clock reaches `deadlineAtMs`. A decision that the deadline cuts off stores nothing, and one
+// that the encoder fails on is reported and skipped. Returns how many decisions it wrote.
 export async function writeDecisionVectors(
   deps: DecisionsDeps,
   semantic: SemanticSearch,
@@ -33,7 +33,11 @@ export async function writeDecisionVectors(
       const chunks = semantic.encoder.splitText(entry.text);
       const toEncode = chunks.length === 0 ? [entry.text] : chunks;
 
-      const encoded = await semantic.encoder.encode(toEncode, 'document');
+      const encoded = await encodeBeforeDeadline(deps, semantic, toEncode, deadlineAtMs);
+
+      if (encoded === null) {
+        break;
+      }
 
       await deps.store.writeVectors(
         entry.decisionID,
@@ -44,9 +48,32 @@ export async function writeDecisionVectors(
       written += 1;
     } catch (error) {
       semantic.onError(error);
-      break;
     }
   }
 
   return written;
+}
+
+const CHUNKS_PER_BATCH = 8;
+
+// The vectors of the chunks, or null when the clock reaches the deadline before the last batch.
+async function encodeBeforeDeadline(
+  deps: DecisionsDeps,
+  semantic: SemanticSearch,
+  chunks: readonly string[],
+  deadlineAtMs: number,
+): Promise<Float32Array[] | null> {
+  const vectors: Float32Array[] = [];
+
+  for (let start = 0; start < chunks.length; start += CHUNKS_PER_BATCH) {
+    if (deps.clock.now() >= deadlineAtMs) {
+      return null;
+    }
+
+    vectors.push(
+      ...(await semantic.encoder.encode(chunks.slice(start, start + CHUNKS_PER_BATCH), 'document')),
+    );
+  }
+
+  return vectors;
 }

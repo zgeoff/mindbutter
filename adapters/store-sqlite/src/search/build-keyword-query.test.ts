@@ -20,3 +20,11 @@ test.each([
 ])('it builds no query for %s', (_label, text) => {
   expect(buildKeywordQuery(text)).toBeNull();
 });
+
+test('it leaves a NUL out of a word, because SQLite reads it as the end of the string', () => {
+  expect(buildKeywordQuery('orchard\u0000 gate\u0000\u0000')).toBe('"orchard" OR "gate"');
+});
+
+test('it builds no query for a word that is only a NUL', () => {
+  expect(buildKeywordQuery('\u0000')).toBeNull();
+});

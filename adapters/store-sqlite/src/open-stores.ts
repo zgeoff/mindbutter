@@ -97,6 +97,8 @@ function runSnapshot<Result>(
       const result = await work({
         readDecision: (decisionID) => readVersions(connection, decisionID),
         readLatest: () => readLatestVersions(connection, 0),
+        readKeywordMatches: (query, decisionIDs) =>
+          readKeywordMatches(connection, query, decisionIDs),
       });
 
       await sql`COMMIT`.execute(connection);

@@ -317,3 +317,123 @@ test('it keeps a recorded decision when the encoder fails, and encodes it at the
     ['dec_1'],
   ]);
 });
+
+test('it does not store a decision that finishes encoding after the 2 seconds are up', async () => {
+  const ctx = setupTest();
+
+  await ctx.keywordOnly.record(
+    buildMockVehicleRecordInput({
+      decision: 'Staff park outside the building on the far side of the long road',
+    }),
+  );
+
+  const slow = buildFakeEncoder({
+    chunkWords: 1,
+    onText: () => {
+      ctx.clock.advance(1000);
+    },
+  });
+
+  const result = await ctx
+    .withEncoder(slow)
+    .readSearch({ place: buildMockPlace(), query: 'vehicle' });
+
+  const vectors = await ctx.store.readVectors();
+
+  expect([result.unencoded, vectors.length]).toStrictEqual([1, 0]);
+});
+
+test('it goes on to the next decision when the encoder fails on one', async () => {
+  const ctx = setupTest();
+
+  await ctx.keywordOnly.record(buildMockVehicleRecordInput({ title: 'Broken policy' }));
+  await ctx.keywordOnly.record(buildMockVehicleRecordInput({ title: 'Sound policy' }));
+
+  const failure = new Error('the encoder broke on one text');
+
+  const picky = {
+    ...ctx.encoder,
+    encode: (texts: readonly string[], as: 'query' | 'document') =>
+      texts.some((text) => text.includes('Broken')) && as === 'document'
+        ? Promise.reject(failure)
+        : ctx.encoder.encode(texts, as),
+  };
+
+  const result = await ctx
+    .withEncoder(picky)
+    .readSearch({ place: buildMockPlace(), query: 'policy' });
+
+  expect([result.unencoded, ctx.errors]).toStrictEqual([1, [failure]]);
+});
+
+test('it gives the chunk that matched as the snippet of a decision that only meaning finds', async () => {
+  const ctx = setupTest();
+  const chunked = buildFakeEncoder({ chunkWords: 4, synonyms: { sprinkle: 'irrigate' } });
+
+  await ctx.withEncoder(chunked).record(
+    buildMockVehicleRecordInput({
+      title: 'Grounds',
+      decision: 'Keep the path clear of snow ever',
+      why: 'Irrigate saplings daily now',
+    }),
+  );
+
+  const result = await ctx
+    .withEncoder(chunked)
+    .readSearch({ place: buildMockPlace(), query: 'sprinkle' });
+
+  expect(result.hits.map((hit) => hit.snippet)).toStrictEqual(['Irrigate saplings daily now']);
+});
+
+test('it reads each hit from one version of the store when a correction lands during the search', async () => {
+  const ctx = setupTest();
+
+  await ctx.keywordOnly.record(
+    buildMockVehicleRecordInput({ title: 'Use steel', decision: 'a', why: 'b' }),
+  );
+
+  let corrected = false;
+
+  const racing = {
+    ...ctx.store,
+    readSnapshot: <Result>(
+      work: (
+        snapshot: Parameters<Parameters<typeof ctx.store.readSnapshot>[0]>[0],
+      ) => Promise<Result>,
+    ) =>
+      ctx.store.readSnapshot((snapshot) =>
+        work({
+          ...snapshot,
+          readLatest: async () => {
+            const latest = await snapshot.readLatest();
+
+            if (!corrected) {
+              corrected = true;
+
+              await ctx.keywordOnly.correct({
+                ...buildMockPlace(),
+                agent: 'claude-code',
+                decisionID: 'dec_1',
+                version: 1,
+                changes: { title: 'Use cedar' },
+                reason: 'A better material.',
+              });
+            }
+
+            return latest;
+          },
+        }),
+      ),
+  };
+
+  const result = await createDecisions({
+    store: racing,
+    workspace: ctx.workspace,
+    clock: ctx.clock,
+    newDecisionID: ctx.newDecisionID,
+  }).readSearch({ place: buildMockPlace(), query: 'use' });
+
+  expect(result.hits.map((hit) => [hit.title, hit.version, hit.snippet])).toStrictEqual([
+    ['Use steel', 1, 'Use steel'],
+  ]);
+});

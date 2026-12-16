@@ -1,7 +1,7 @@
-import { buildVectorSnippet } from '../search/build-vector-snippet.ts';
 import { collectMergedRanking } from '../search/collect-merged-ranking.ts';
 import { readVectorRanking } from '../search/read-vector-ranking.ts';
 import type { VectorRanking } from '../search/read-vector-ranking.ts';
+import { readVectorSnippets } from '../search/read-vector-snippets.ts';
 import type { DecisionsDeps, SearchHit, SearchInput, SearchResult } from '../types.ts';
 import { collectSummaries } from './collect-summaries.ts';
 import { readPlace } from './read-place.ts';
@@ -14,41 +14,57 @@ const DEFAULT_LIMIT = 10;
 // ranks, with `holdsHere` false.
 export async function readSearch(deps: DecisionsDeps, input: SearchInput): Promise<SearchResult> {
   const place = await readPlace(deps, input.place);
-  const latest = await deps.store.readSnapshot((snapshot) => snapshot.readLatest());
 
-  const summaries = new Map(
-    collectSummaries(latest, { place: null, states: input.states }).map((entry) => [
-      entry.summary.decisionID,
-      entry.summary,
-    ]),
-  );
+  // The state, the version and the keyword matches of each decision come from one snapshot, so a
+  // write that lands during the search can't pair one version's state with another's snippet.
+  const read = await deps.store.readSnapshot(async (held) => {
+    const latest = await held.readLatest();
 
-  const candidates = latest.filter((version) => summaries.has(version.decisionID));
+    const summaries = new Map(
+      collectSummaries(latest, { place: null, states: input.states }).map((entry) => [
+        entry.summary.decisionID,
+        entry.summary,
+      ]),
+    );
 
-  const keywords = await deps.store.readKeywordMatches(input.query, [...summaries.keys()]);
+    const keywords = await held.readKeywordMatches(input.query, [...summaries.keys()]);
+
+    return { latest, summaries, keywords };
+  });
+
+  const candidates = read.latest.filter((version) => read.summaries.has(version.decisionID));
 
   const vectors: VectorRanking | null =
     deps.semantic === undefined
       ? null
       : await readVectorRanking(deps, deps.semantic, { query: input.query, candidates });
 
+  const vectorMatches = vectors?.kind === 'ranked' ? vectors.ranking : [];
+
   const merged = collectMergedRanking([
-    keywords.map((match) => match.decisionID),
-    vectors?.kind === 'ranked' ? vectors.ranking : [],
+    read.keywords.map((match) => match.decisionID),
+    vectorMatches.map((match) => match.decisionID),
   ]).slice(0, input.limit ?? DEFAULT_LIMIT);
 
-  const snippets = new Map(keywords.map((match) => [match.decisionID, match.snippet]));
+  const versions = new Map(read.latest.map((version) => [version.decisionID, version]));
+  const snippets = new Map(read.keywords.map((match) => [match.decisionID, match.snippet]));
 
   const unsnippeted = merged.filter((decisionID) => !snippets.has(decisionID));
 
-  for (const entry of await deps.store.readTexts(unsnippeted)) {
-    snippets.set(entry.decisionID, buildVectorSnippet(entry.text));
+  if (deps.semantic !== undefined) {
+    const found = await readVectorSnippets(deps, deps.semantic, {
+      decisionIDs: unsnippeted,
+      matches: vectorMatches,
+      latest: versions,
+    });
+
+    for (const [decisionID, snippet] of found) {
+      snippets.set(decisionID, snippet);
+    }
   }
 
-  const versions = new Map(latest.map((version) => [version.decisionID, version]));
-
   const hits = merged.flatMap((decisionID): SearchHit[] => {
-    const summary = summaries.get(decisionID);
+    const summary = read.summaries.get(decisionID);
     const version = versions.get(decisionID);
 
     return summary === undefined || version === undefined

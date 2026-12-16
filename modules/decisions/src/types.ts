@@ -158,6 +158,12 @@ export interface StoreTransaction {
 export interface StoreSnapshot {
   readonly readDecision: (decisionID: DecisionID) => Promise<ReadVersion[]>;
   readonly readLatest: () => Promise<LatestVersion[]>;
+
+  // As `DecisionStore.readKeywordMatches`, on the versions that this snapshot holds.
+  readonly readKeywordMatches: (
+    query: string,
+    decisionIDs: readonly DecisionID[],
+  ) => Promise<KeywordMatch[]>;
 }
 
 export interface DecisionStore {

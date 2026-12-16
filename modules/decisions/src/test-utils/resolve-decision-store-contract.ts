@@ -471,6 +471,16 @@ export function resolveDecisionStoreContract(): ContractCase[] {
       },
     ],
     [
+      'reads a query word that holds a NUL as the word without it',
+      async (store) => {
+        await store.transact((tx) => tx.appendVersion(buildMockStoredVersion(), 'h-1'));
+
+        const matches = await store.readKeywordMatches('release\u0000', ['dec_mock0001']);
+
+        expect(matches.map((match) => match.decisionID)).toStrictEqual(['dec_mock0001']);
+      },
+    ],
+    [
       'gives each match a snippet',
       async (store) => {
         await store.transact((tx) => tx.appendVersion(buildMockStoredVersion(), 'h-1'));
