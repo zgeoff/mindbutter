@@ -25,7 +25,7 @@ test('it writes a header and a block with the decision and its reason', () => {
   );
 });
 
-test('it cuts a text and a reason longer than 600 characters and points at decisions.get', () => {
+test('it cuts a text and a reason longer than 600 characters to 600, the pointer at decisions.get included', () => {
   const text = formatPush([
     {
       text: buildMockDecisionText({ decision: 'd'.repeat(601), why: 'w'.repeat(700) }),
@@ -33,8 +33,11 @@ test('it cuts a text and a reason longer than 600 characters and points at decis
     },
   ]);
 
-  expect(text).toContain(`  ${'d'.repeat(600)}… read it in full with decisions.get\n`);
-  expect(text).toContain(`  Why: ${'w'.repeat(600)}… read it in full with decisions.get`);
+  // The pointer, "… read it in full with decisions.get", is 36 characters.
+  expect(text.split('\n').slice(2)).toStrictEqual([
+    `  ${'d'.repeat(564)}… read it in full with decisions.get`,
+    `  Why: ${'w'.repeat(564)}… read it in full with decisions.get`,
+  ]);
 });
 
 test('it keeps a text of exactly 600 characters whole', () => {
