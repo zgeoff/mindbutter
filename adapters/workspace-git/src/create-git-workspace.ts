@@ -1,4 +1,3 @@
-import { basename, dirname } from 'node:path';
 import type { Workspace, WorkspaceRead } from '@mindbutter/decisions';
 import { parseRemoteURL } from './parse-remote-url.ts';
 import { runGit } from './run-git.ts';
@@ -29,9 +28,8 @@ async function readWorkspace(cwd: string): Promise<WorkspaceRead> {
   return { kind: 'repo', repo, branch };
 }
 
-// The origin remote's host and path, or the main worktree's absolute path when there is no origin,
-// so every worktree of a clone shares one repo. A git directory not named `.git`, as with
-// `--separate-git-dir`, stands for its clone, as the one path every worktree can find.
+// The origin remote's host and path, or with no origin, the absolute path of the clone's git
+// directory as git prints it, so every worktree of a clone shares one repo.
 async function readRepo(cwd: string): Promise<string> {
   const origin = await runGit(cwd, ['remote', 'get-url', 'origin']);
 
@@ -49,7 +47,7 @@ async function readRepo(cwd: string): Promise<string> {
     throw new Error(`git failed in ${cwd}: ${common.stderr}`);
   }
 
-  return basename(common.stdout) === '.git' ? dirname(common.stdout) : common.stdout;
+  return common.stdout;
 }
 
 async function readBranch(cwd: string): Promise<string | null> {

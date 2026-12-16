@@ -100,8 +100,9 @@ version_sources
   The writer's own place stays in each version's `writer`.
 - `repo` is the `origin` remote's host, in lower case, and its full path, with any user, port and
   trailing `.git` taken off: `git@github.com:acme/kite.git` and `https://github.com/acme/kite` both
-  give `github.com/acme/kite`. With no `origin`, it is the absolute path of the main worktree, so
-  every worktree of a clone shares one.
+  give `github.com/acme/kite`. With no `origin`, it is the absolute path of the clone's git directory,
+  as `git rev-parse --path-format=absolute --git-common-dir` prints it, so every worktree of a clone
+  shares one.
 - `record` refuses `holds` of `repo` or `branch` outside a git repo, and `branch` on a detached
   HEAD. `correct` refuses the same when the `where` it would write has no repo or no branch.
 - A correction copies the latest version's fields and applies `changes`. A retraction copies them

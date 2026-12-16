@@ -36,11 +36,15 @@ test('it reads a folder inside the repo', async () => {
   expect(read).toStrictEqual({ kind: 'repo', repo: 'github.com/acme/kite', branch: 'main' });
 });
 
-test('it reads the main worktree path as the repo when there is no origin', async () => {
+test("it reads the clone's git directory as the repo when there is no origin", async () => {
   const ctx = await setupTest();
   const read = await ctx.workspace.read(ctx.repo.path);
 
-  expect(read).toStrictEqual({ kind: 'repo', repo: realpathSync(ctx.repo.path), branch: 'main' });
+  expect(read).toStrictEqual({
+    kind: 'repo',
+    repo: join(realpathSync(ctx.repo.path), '.git'),
+    branch: 'main',
+  });
 });
 
 test('it gives every worktree of a clone the same repo, with its own branch', async () => {
@@ -60,7 +64,7 @@ test('it gives every worktree of a clone the same repo, with its own branch', as
 
   expect(read).toStrictEqual({
     kind: 'repo',
-    repo: realpathSync(ctx.repo.path),
+    repo: join(realpathSync(ctx.repo.path), '.git'),
     branch: 'retry-queue',
   });
 });
