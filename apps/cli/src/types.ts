@@ -1,3 +1,4 @@
+import type { Place } from '@mindbutter/decisions';
 import type { CLIIO } from '@zgeoff/orpc-cli';
 
 export interface CLIDeps {
@@ -20,4 +21,16 @@ export interface CLIDeps {
 
   // Resolves when the process is asked to stop, such as by SIGTERM.
   readonly waitForStopSignal: () => Promise<void>;
+
+  // Builds the index text in this process from the database file, for a hook that finds the daemon
+  // down. It reads the file and never creates or migrates it.
+  readonly readLocalIndex: (place: Place) => Promise<string>;
+
+  // Starts a cancellable timer for a deadline measured in milliseconds from CLI startup.
+  readonly startTimer: (deadlineMs: number) => Timer;
+}
+
+export interface Timer {
+  readonly elapsed: Promise<void>;
+  readonly cancel: () => void;
 }

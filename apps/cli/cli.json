@@ -1057,6 +1057,9 @@
     "hook post-tool-use": {
       "usage": "mindbutter hook post-tool-use"
     },
+    "hook session-start": {
+      "usage": "mindbutter hook session-start"
+    },
     "serve": {
       "usage": "mindbutter serve"
     }

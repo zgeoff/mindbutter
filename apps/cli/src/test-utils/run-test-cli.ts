@@ -1,4 +1,7 @@
 import { runMindbutter } from '../run-mindbutter.ts';
+import { startLocalIndex } from '../start-local-index.ts';
+import { startTimer } from '../start-timer.ts';
+import type { CLIDeps } from '../types.ts';
 
 interface TestCLIRun {
   readonly argv: readonly string[];
@@ -7,6 +10,8 @@ interface TestCLIRun {
   readonly cwd?: string;
   readonly stdin?: string;
   readonly waitForStopSignal?: () => Promise<void>;
+  readonly readLocalIndex?: CLIDeps['readLocalIndex'];
+  readonly startTimer?: CLIDeps['startTimer'];
 }
 
 // Runs one `mindbutter` command line against the daemon on `port`, as the entry point does, with
@@ -14,10 +19,11 @@ interface TestCLIRun {
 export async function runTestCLI(run: TestCLIRun) {
   const stdout: string[] = [];
   const stderr: string[] = [];
+  const env = { MINDBUTTER_PORT: String(run.port), ...run.env };
 
   const exitCode = await runMindbutter({
     argv: run.argv,
-    env: { MINDBUTTER_PORT: String(run.port), ...run.env },
+    env,
     cwd: run.cwd ?? '/tmp',
     io: {
       writeStdout: (text) => {
@@ -31,6 +37,8 @@ export async function runTestCLI(run: TestCLIRun) {
     readStdin: () => Promise.resolve(run.stdin ?? ''),
     fetch: (url, init) => fetch(url, init),
     waitForStopSignal: run.waitForStopSignal ?? (() => Promise.resolve()),
+    readLocalIndex: run.readLocalIndex ?? ((place) => startLocalIndex(env, place)),
+    startTimer: run.startTimer ?? startTimer,
   });
 
   return {
