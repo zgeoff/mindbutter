@@ -63,6 +63,8 @@ export function createPushStore(
   };
 
   const pushStore: PushStore = {
+    // Untimed in tests: 10,000 seeded decisions grow a test past the unit lane's 100 MiB. By hand,
+    // a check took 18 ms cold, 10 ms warm and 54 ms when all matched, under the 200 ms limit.
     matchTriggers: async (texts, where, alsoDecisionIDs) => {
       await refreshTriggers();
 

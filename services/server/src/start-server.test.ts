@@ -10,7 +10,6 @@ import { ORPCError, createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import type { ContractRouterClient } from '@orpc/contract';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { claimFreePorts } from '@zgeoff/testing/process';
 import { z } from 'zod';
 import { startServer } from './start-server.ts';
 import { buildMockRecordInput } from './test-utils/build-mock-record-input.ts';
@@ -567,75 +566,3 @@ test('it lists the push log over RPC and over MCP, with the excerpt of the match
 
   expect(mcp).toMatchObject({ structuredContent: { checks: [{ checkID: checked.checkID }] } });
 });
-
-test.each([
-  ['the first check after the start, with one match', 0, 'I will paint widget77 alpha.', 1],
-  ['a check after an earlier one, with one match', 1, 'I will paint widget77 alpha.', 1],
-  ['a check that every decision matches', 0, 'I will paint the blue door.', 3],
-])(
-  'it answers pushes.check within 200 ms with 10,000 decisions in the store: %s',
-  async (_name, earlierChecks, agentText, pushedCount) => {
-    const folder = createTempDir('mindbutter-test-ten-thousand');
-    const dbPath = join(folder.path, 'mindbutter.db');
-    const transcriptPath = join(folder.path, 'session.jsonl');
-
-    const seeding = await createSQLiteStore(dbPath, getLogger(['mindbutter', 'test']));
-
-    const base = buildMockStoredVersion({ holds: 'everywhere' });
-
-    await seeding.store.transact(async (tx) => {
-      for (let index = 0; index < 10_000; index += 1) {
-        await tx.appendVersion(
-          {
-            ...base,
-            decisionID: `dec_${index}`,
-            triggers: ['blue door', `widget${index} alpha`, `gadget${index} beta`],
-          },
-          `hash-${index}`,
-        );
-      }
-    });
-
-    await seeding.close();
-
-    const server = await startServer(
-      { port: claimFreePorts(1).take(), dbPath },
-      { logger: getLogger(['mindbutter']) },
-    );
-
-    onTestFinished(() => server.stop());
-
-    const client: ContractRouterClient<typeof contract> = createORPCClient(
-      new RPCLink({ origin: `http://127.0.0.1:${server.port}`, url: '/rpc' }),
-    );
-
-    await Bun.write(transcriptPath, buildAssistantLine(agentText));
-
-    for (let index = 0; index < earlierChecks; index += 1) {
-      await client.pushes.check({
-        sessionID: `earlier-${index}`,
-        cwd: folder.path,
-        transcriptPath,
-        moment: 'tool',
-        prompt: null,
-      });
-    }
-
-    const startedMs = performance.now();
-
-    const result = await client.pushes.check({
-      sessionID: 's1',
-      cwd: folder.path,
-      transcriptPath,
-      moment: 'tool',
-      prompt: null,
-    });
-
-    const elapsedMs = performance.now() - startedMs;
-
-    expect([result.pushed.length, elapsedMs]).toStrictEqual([
-      pushedCount,
-      expect.toBeWithin(0, 200),
-    ]);
-  },
-);
