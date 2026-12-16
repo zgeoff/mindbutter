@@ -26,8 +26,8 @@ export function parseRemoteURL(remoteURL: string): string | null {
 }
 
 function hasControlCharacter(text: string): boolean {
-  return [...text].some((character) => {
-    const code = character.codePointAt(0) ?? 0;
+  return text.split('').some((unit) => {
+    const code = unit.codePointAt(0) ?? 0;
 
     return code <= 0x1f || code === 0x7f;
   });

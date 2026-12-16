@@ -46,9 +46,11 @@ async function spawnGit(cwd: string, args: readonly string[]): Promise<[string, 
     stdin: 'ignore',
   });
 
-  return await Promise.all([
+  const result = await Promise.all([
     new Response(process.stdout).text(),
     new Response(process.stderr).text(),
     process.exited,
   ]);
+
+  return result;
 }

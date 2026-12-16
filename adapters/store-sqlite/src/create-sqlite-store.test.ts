@@ -12,7 +12,11 @@ async function setupTest() {
 
   configureSync({
     reset: true,
-    sinks: { records: (record) => records.push(record) },
+    sinks: {
+      records: (record) => {
+        records.push(record);
+      },
+    },
     loggers: [
       { category: 'mindbutter', sinks: ['records'], lowestLevel: 'debug' },
       { category: ['logtape', 'meta'], sinks: [] },
