@@ -24,6 +24,7 @@ first, 50 at a time by default.
 
 ```sh
 bun install
+bun run models
 bun apps/cli/src/main.ts serve &
 bun apps/cli/src/main.ts decisions list --human
 ```
@@ -33,6 +34,10 @@ bun apps/cli/src/main.ts decisions list --human
 Install by hand, with no plugin. Put the `mindbutter` command on your path with `bun link` in
 `apps/cli`, and keep `mindbutter serve` running. With no daemon, the session-start hook reads the
 database file itself and prints the index, and every other hook pushes nothing.
+
+Search by meaning needs the model: run `bun run models` once to download it, about 23 MB, into
+`$MINDBUTTER_MODEL_DIR` or under `$XDG_DATA_HOME`, with each file checked against its pinned
+SHA-256. The daemon loads it at start. Without it, the daemon logs why and search says `keyword`.
 
 The daemon listens on `$MINDBUTTER_PORT` (default 4917) and keeps its database at `$MINDBUTTER_DB`,
 or under `$XDG_DATA_HOME`, and the database path must be absolute. Set the same variables where the
