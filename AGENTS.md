@@ -36,7 +36,7 @@ When you write or edit a skill of this repo's own, such as a project skill:
 
 ## Repo structure
 
-mindbutter is one Bun workspace. The folders follow the five-folder layout of the architecture skill, and the allowed imports between packages are in `turbo.json`; run `bun run boundaries` to check them. When the check fails, move the import, and add an edge to `turbo.json` only when the architecture skill allows it. The one app edge to a service is the CLI's `mindbutter serve`, which starts the daemon. The empty folders fill as the later parts of [the first build](docs/design/first-build/README.md) land.
+mindbutter is one Bun workspace. The folders follow the five-folder layout of the architecture skill, and the allowed imports between packages are in `turbo.json`; run `bun run boundaries` to check them. When the check fails, move the import, and add an edge to `turbo.json` only when the architecture skill allows it. The one app edge to a service is the CLI's `mindbutter serve`, which starts the daemon.
 
 ```text
 apps/            the clients that a person or an agent runs

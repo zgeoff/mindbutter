@@ -62,7 +62,7 @@ await client.decisions.index({ cwd: writer.cwd, sessionID: writer.sessionID });
 The types, as zod schemas in the contract lib:
 
 ```ts
-// contract lib. Every procedure but attachSource carries MCP tool metadata.
+// contract lib. Every procedure except attachSource and the push procedures the hooks call carries MCP tool metadata.
 type DecisionID = string; // 'dec_' and a random suffix
 type Holds = 'session' | 'branch' | 'repo' | 'everywhere';
 type State = 'current' | 'replaced' | 'retracted';
@@ -195,7 +195,7 @@ mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127
 - The MCP server registers only the procedures with tool metadata, through the registrar's filter,
   so `attachSource` and the push procedures the hooks call never become tools.
 - When the daemon is down, `mindbutter hook session-start` builds the index from the database file
-  in its own process, because the index needs no model. Every other command fails with a message
+  in its own process, because the index needs no model. Every other command except `serve` fails with a message
   that says to start `mindbutter serve`.
 - `mindbutter serve` stops cleanly on SIGTERM: it refuses new calls, finishes those in flight, and
   closes the database.

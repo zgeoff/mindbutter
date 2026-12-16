@@ -1,5 +1,5 @@
-**@mindbutter/cli** is the mindbutter command line. It calls the daemon, and prints what the daemon
-answers.
+**@mindbutter/cli** is the mindbutter command line. It calls the daemon, which `mindbutter serve`
+starts, and prints what the daemon answers.
 
 ```sh
 mindbutter serve &
