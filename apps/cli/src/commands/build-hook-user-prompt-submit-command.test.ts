@@ -23,7 +23,7 @@ async function setupTest() {
       buildRecordJSON({ holds: 'everywhere', triggers: ['changelog entry'] }),
     ],
     port: server.port,
-    env: { CLAUDE_CODE_SESSION_ID: 's1' },
+    env: { CLAUDE_CODE_SESSION_ID: 'writer' },
   });
 
   return {

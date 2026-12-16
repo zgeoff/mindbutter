@@ -30,8 +30,9 @@ async function setupTest() {
 
   const client: ContractRouterClient<typeof contract> = createORPCClient(rpcLink);
 
+  // Another session than the writer's, as a check skips a version its own session wrote.
   const check = {
-    sessionID: buildMockRecordInput().sessionID,
+    sessionID: 'f3a9c2d1-7b6e-4e1a-8c5d-2e9b4a7f6c03',
     cwd: buildMockRecordInput().cwd,
     transcriptPath,
     moment: 'tool' as const,
@@ -532,7 +533,7 @@ test('it pushes a delivered decision again after the session starts again', asyn
   const first = await ctx.client.pushes.check(ctx.check);
 
   await ctx.client.pushes.delivered({ checkID: first.checkID });
-  await ctx.client.pushes.sessionStarted({ sessionID: input.sessionID });
+  await ctx.client.pushes.sessionStarted({ sessionID: ctx.check.sessionID });
 
   await Bun.write(
     ctx.transcriptPath,
@@ -553,7 +554,7 @@ test('it lists the push log over RPC and over MCP, with the excerpt of the match
   await Bun.write(ctx.transcriptPath, buildAssistantLine('A changelog entry.'));
 
   const checked = await ctx.client.pushes.check(ctx.check);
-  const listed = await ctx.client.pushes.list({ sessionID: input.sessionID });
+  const listed = await ctx.client.pushes.list({ sessionID: ctx.check.sessionID });
 
   const mcp = await callMcp({
     url: ctx.url,

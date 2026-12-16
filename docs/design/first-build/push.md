@@ -170,6 +170,10 @@ push_session_starts
   2,000 characters. A decision that doesn't fit in full shows as its ID and title with that pointer.
 - A check skips a decision whose current version was delivered in the session since its last
   `SessionStart`, logged as `already-pushed`. A correction pushes again.
+- A check skips a version that its own session wrote since the session's last `SessionStart`, or
+  at any time when the session has no start, and logs it as `already-pushed`. The agent that wrote
+  it already holds its text, so it takes none of the 3 push slots. After a later `SessionStart`,
+  such as a compaction, the decision can be pushed again.
 - The `SessionStart` hook calls the hidden `pushes.sessionStarted` after it prints the index, so a
   compaction or a resume starts the count again.
 - The prompt moment checks the owner's message and the agent's text since the cursor, so a question
@@ -181,10 +185,10 @@ push_session_starts
   tool check already read, such as a question written before a tool call, isn't checked again at the
   next prompt.
 - A match is logged `prepared` when the check commits, and `pushed` when the hook calls
-  `pushes.delivered` after printing. Only a delivered push, or another check's push still in
-  flight, counts toward `already-pushed`, so a push the agent never saw goes out again. The next
-  check in the session also pushes each match left `prepared` in the last 10 minutes, within the
-  cap.
+  `pushes.delivered` after printing. Only a delivered push, another check's push still in flight,
+  or a version the session wrote counts toward `already-pushed`, so a push the agent never saw goes
+  out again. The next check in the session also pushes each match left `prepared` between 1 second
+  and 10 minutes ago, within the cap.
 - The log keeps no copy of the text checked. It keeps the transcript path and byte range, and
   `pushes.list` reads each excerpt from the transcript, or returns `null` when the file is gone. A
   prompt check records the transcript's size at the moment it reads it, because Claude Code writes

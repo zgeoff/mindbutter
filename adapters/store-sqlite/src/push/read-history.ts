@@ -3,10 +3,11 @@ import type { Kysely } from 'kysely';
 import type { StoreTables } from '../types.ts';
 import { buildVersionKey } from './build-version-key.ts';
 import { readMatchesSinceStart } from './read-matches-since-start.ts';
+import { readSelfWrittenVersions } from './read-self-written-versions.ts';
 
-// What the log holds about a session since its last start: the versions reported as printed, and
-// for each decision the newest match left `prepared` at or after `preparedSinceMs` whose version no
-// check of the session delivered. A check is after the start when its row came after the start's.
+// The session's history since its last start. Delivered holds the versions printed or that the
+// session wrote; prepared holds each decision's newest match at or after `preparedSinceMs` whose
+// version isn't delivered. A check is after the start when its row came after the start's.
 export async function readHistory(
   db: Kysely<StoreTables>,
   sessionID: string,
@@ -15,6 +16,10 @@ export async function readHistory(
   const rows = await readMatchesSinceStart(db, sessionID);
 
   const delivered = new Map<string, PushedVersion>();
+
+  for (const entry of await readSelfWrittenVersions(db, sessionID)) {
+    delivered.set(buildVersionKey(entry.decisionID, entry.version), entry);
+  }
 
   for (const row of rows) {
     if (row.outcome === 'pushed') {

@@ -80,6 +80,33 @@ test('it pushes a decision whose phrase the agent wrote since the cursor', async
   });
 });
 
+test('it pushes the three other matches and none over the cap when the session wrote one of four', async () => {
+  const ctx = setupTest();
+
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead(['Next, the changelog entry.']);
+
+  await ctx.seed.decision({
+    title: 'Entries name the user',
+    triggers: ['changelog entry'],
+    sessionID: 's1',
+  });
+
+  await ctx.seed.decision({ title: 'Entries are one line', triggers: ['changelog entry'] });
+  await ctx.seed.decision({ title: 'Entries link the PR', triggers: ['changelog entry'] });
+  await ctx.seed.decision({ title: 'Entries skip chores', triggers: ['changelog entry'] });
+
+  const result = await checkPush(ctx, ctx.input);
+  const [logged] = await ctx.store.readChecks({ limit: 1 });
+
+  expect([
+    result.pushed.toSorted(),
+    logged?.matches.map((match) => match.outcome).toSorted(),
+  ]).toStrictEqual([
+    ['dec_2', 'dec_3', 'dec_4'],
+    ['already-pushed', 'prepared', 'prepared', 'prepared'],
+  ]);
+});
+
 test('it pushes nothing when no phrase matched, and still logs the check and moves the cursor', async () => {
   const ctx = setupTest();
 

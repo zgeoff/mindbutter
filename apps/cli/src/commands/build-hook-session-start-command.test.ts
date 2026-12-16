@@ -212,7 +212,7 @@ test('it starts the count of delivered pushes again once it has printed the inde
       buildRecordJSON({ holds: 'everywhere', triggers: ['changelog entry'] }),
     ],
     port: server.port,
-    env: { CLAUDE_CODE_SESSION_ID: 's1' },
+    env: { CLAUDE_CODE_SESSION_ID: 'writer' },
   });
 
   const check = (event: string) =>

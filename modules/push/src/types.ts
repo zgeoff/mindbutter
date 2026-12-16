@@ -55,7 +55,8 @@ export interface PreparedMatch extends PushedVersion {
 // What the log holds about a session, since its last start. A check counts as after the start when
 // it committed after the start was marked, whatever their times.
 export interface PushHistory {
-  // The versions a hook reported as printed.
+  // The versions a hook reported as printed, and the versions the session wrote, whose text its
+  // agent already holds.
   readonly delivered: readonly PushedVersion[];
 
   // For each decision, the newest match left `prepared` since the time asked for, when no hook
@@ -143,8 +144,9 @@ export interface PushStore {
   // `preparedSinceMs`.
   readonly readHistory: (sessionID: string, preparedSinceMs: number) => Promise<PushHistory>;
 
-  // Writes the check, its matches and the cursor at `check.source.to` in one transaction, and returns
-  // the matches as written, as `guard` says. A check with no source moves no cursor.
+  // Writes the check, its matches and the cursor at `check.source.to` in one transaction. Returns the
+  // matches as written: `already-pushed` as `guard` says, or for a version the session wrote since
+  // its last start, or ever with no start. A check with no source moves no cursor.
   readonly commitCheck: (check: LoggedCheck, guard: CommitGuard) => Promise<CommitResult>;
 
   // Turns the `prepared` matches of the check into `pushed`. Changes nothing for an unknown check.
@@ -180,7 +182,7 @@ export interface Transcript {
   // range and never past it.
   readonly readAgentText: (path: string, from: number, to?: number) => Promise<TranscriptRead>;
 
-  // The first message of the owner's that starts at or after the byte offset, within 64 KiB, or
+  // The first message of the owner's that starts at or after the byte offset, within 1 MiB, or
   // null.
   readonly readOwnerMessage: (path: string, from: number) => Promise<string | null>;
 }

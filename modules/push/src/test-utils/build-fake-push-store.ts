@@ -12,6 +12,11 @@ import type {
 import { buildLowercaseTokenizer } from './build-lowercase-tokenizer.ts';
 import { findLowercaseSpan } from './find-lowercase-span.ts';
 
+interface SessionStart {
+  readonly afterCheck: number;
+  readonly atMs: number;
+}
+
 // The in-memory second adapter of PushStore, on the decisions of the DecisionStore it is given. It
 // matches lower-cased words with no stemming, so the stemming tests run only against store-sqlite.
 export function buildFakePushStore(decisions: Pick<DecisionStore, 'readSnapshot'>): PushStore {
@@ -19,8 +24,8 @@ export function buildFakePushStore(decisions: Pick<DecisionStore, 'readSnapshot'
 
   const cursors = new Map<string, number>();
 
-  // For each session, how many checks the log held when it last started.
-  const starts = new Map<string, number>();
+  // For each session, how many checks the log held when it last started, and when it started.
+  const starts = new Map<string, SessionStart>();
 
   const triggers = buildTriggerIndex(buildLowercaseTokenizer());
 
@@ -48,20 +53,34 @@ export function buildFakePushStore(decisions: Pick<DecisionStore, 'readSnapshot'
     readPhraseSpan: (texts, phrase) => Promise.resolve(findLowercaseSpan(texts, phrase)),
     readCursor: (sessionID, transcriptPath) =>
       Promise.resolve(cursors.get(buildCursorKey(sessionID, transcriptPath)) ?? 0),
-    readHistory: (sessionID, preparedSinceMs) =>
-      Promise.resolve(
-        collectHistory(collectSinceStart(checks, starts, sessionID), preparedSinceMs),
-      ),
-    commitCheck: (check, guard) => {
+    readHistory: async (sessionID, preparedSinceMs) => {
+      const written = await readSelfWrittenVersions(
+        decisions,
+        sessionID,
+        starts.get(sessionID)?.atMs ?? 0,
+      );
+
+      return collectHistory(collectSinceStart(checks, starts, sessionID), written, preparedSinceMs);
+    },
+    commitCheck: async (check, guard) => {
+      // Read before the guard, so no other commit runs between the guard and the write.
+      const ownVersions = await readSelfWrittenVersions(
+        decisions,
+        check.sessionID,
+        starts.get(check.sessionID)?.atMs ?? 0,
+      );
+
+      const selfWritten = new Set(ownVersions.map((entry) => buildVersionKey(entry)));
+
       const key =
         check.source === null ? null : buildCursorKey(check.sessionID, check.source.transcriptPath);
 
       if (key !== null && (cursors.get(key) ?? 0) !== guard.expectedCursor) {
-        return Promise.resolve({ kind: 'cursor-moved' });
+        return { kind: 'cursor-moved' };
       }
 
       const sinceStart = collectSinceStart(checks, starts, check.sessionID);
-      const taken = collectTakenKeys(sinceStart, guard.inFlightSinceMs);
+      const taken = collectTakenKeys(sinceStart, guard.inFlightSinceMs).union(selfWritten);
 
       const written: LoggedCheck = {
         ...structuredClone(check),
@@ -78,7 +97,7 @@ export function buildFakePushStore(decisions: Pick<DecisionStore, 'readSnapshot'
         cursors.set(key, check.source.to);
       }
 
-      return Promise.resolve({ kind: 'committed', matches: structuredClone(written.matches) });
+      return { kind: 'committed', matches: structuredClone(written.matches) };
     },
     markDelivered: (checkID) => {
       const index = checks.findIndex((check) => check.checkID === checkID);
@@ -90,8 +109,8 @@ export function buildFakePushStore(decisions: Pick<DecisionStore, 'readSnapshot'
 
       return Promise.resolve();
     },
-    markSessionStart: (sessionID) => {
-      starts.set(sessionID, checks.length);
+    markSessionStart: (sessionID, atMs) => {
+      starts.set(sessionID, { afterCheck: checks.length, atMs });
 
       return Promise.resolve();
     },
@@ -103,11 +122,43 @@ function buildCursorKey(sessionID: string, transcriptPath: string): string {
   return JSON.stringify([sessionID, transcriptPath]);
 }
 
-function collectHistory(sinceStart: readonly LoggedCheck[], preparedSinceMs: number): PushHistory {
-  const delivered = sinceStart
+// The versions the session wrote at or after `sinceMs`.
+async function readSelfWrittenVersions(
+  decisions: Pick<DecisionStore, 'readSnapshot'>,
+  sessionID: string,
+  sinceMs: number,
+): Promise<PushedVersion[]> {
+  const versions = await decisions.readSnapshot(async (snapshot) => {
+    const latest = await snapshot.readLatest();
+
+    return Promise.all(latest.map((entry) => snapshot.readDecision(entry.decisionID)));
+  });
+
+  return versions
+    .flat()
+    .filter(
+      (version) =>
+        version.writer.sessionID === sessionID && Date.parse(version.writer.writtenAt) >= sinceMs,
+    )
+    .map((version) => ({ decisionID: version.decisionID, version: version.version }));
+}
+
+// A version the session wrote counts as delivered.
+function collectHistory(
+  sinceStart: readonly LoggedCheck[],
+  selfWritten: readonly PushedVersion[],
+  preparedSinceMs: number,
+): PushHistory {
+  const pushed = sinceStart
     .flatMap((check) => check.matches)
     .filter((match) => match.outcome === 'pushed')
     .map((match) => ({ decisionID: match.decisionID, version: match.version }));
+
+  const delivered = [
+    ...new Map(
+      [...selfWritten, ...pushed].map((entry) => [buildVersionKey(entry), entry]),
+    ).values(),
+  ];
 
   const deliveredKeys = new Set(delivered.map((entry) => buildVersionKey(entry)));
 
@@ -145,10 +196,12 @@ function buildVersionKey(entry: PushedVersion): string {
 // The session's checks committed after its last start.
 function collectSinceStart(
   checks: readonly LoggedCheck[],
-  starts: ReadonlyMap<string, number>,
+  starts: ReadonlyMap<string, SessionStart>,
   sessionID: string,
 ): LoggedCheck[] {
-  return checks.slice(starts.get(sessionID) ?? 0).filter((check) => check.sessionID === sessionID);
+  return checks
+    .slice(starts.get(sessionID)?.afterCheck ?? 0)
+    .filter((check) => check.sessionID === sessionID);
 }
 
 // The versions that are delivered, or prepared at or after `inFlightSinceMs`.

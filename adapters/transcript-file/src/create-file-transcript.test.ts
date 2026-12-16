@@ -186,6 +186,52 @@ test('it reads the first owner message from the offset on', async () => {
   expect(message).toBe('add a changelog entry');
 });
 
+test('it reads the Codex prompt, not the instructions Codex injects before it', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(
+    ctx.path,
+    `${JSON.stringify({
+      type: 'response_item',
+      payload: {
+        type: 'message',
+        role: 'user',
+        content: [{ type: 'input_text', text: '# AGENTS.md instructions for /home/ada/src/kite' }],
+      },
+    })}\n${JSON.stringify({
+      type: 'event_msg',
+      payload: { type: 'user_message', message: 'add a changelog entry' },
+    })}\n`,
+  );
+
+  const message = await ctx.transcript.readOwnerMessage(ctx.path, 0);
+
+  expect(message).toBe('add a changelog entry');
+});
+
+test('it reads the Codex prompt after injected instructions longer than 64 KiB', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(
+    ctx.path,
+    `${JSON.stringify({
+      type: 'response_item',
+      payload: {
+        type: 'message',
+        role: 'user',
+        content: [{ type: 'input_text', text: 'keep each entry short. '.repeat(4000) }],
+      },
+    })}\n${JSON.stringify({
+      type: 'event_msg',
+      payload: { type: 'user_message', message: 'add a changelog entry' },
+    })}\n`,
+  );
+
+  const message = await ctx.transcript.readOwnerMessage(ctx.path, 0);
+
+  expect(message).toBe('add a changelog entry');
+});
+
 test('it gives null when no owner message follows the offset, or the file is gone', async () => {
   const ctx = setupTest();
 
