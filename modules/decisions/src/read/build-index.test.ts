@@ -271,3 +271,26 @@ test('it builds the index of 10,000 decisions within 500 ms', () => {
 
   expect(performance.now() - startedAtMs).toBeLessThan(500);
 });
+
+test('it keeps the limit when the folder path is too long for a count line on every rung', () => {
+  const cwd = `/${Array.from({ length: 14 }, () => 'a'.repeat(200)).join('/')}`;
+
+  const entries = (['everywhere', 'repo', 'branch', 'session'] as const).flatMap((rung) =>
+    buildMockIndexedDecisions(rung, 100),
+  );
+
+  const index = buildIndex({ cwd, sessionID: 's1' }, buildMockWhere(), entries, 10_000);
+  const lines = index.text.split('\n');
+
+  expect({
+    fits: index.text.length <= 10_000,
+    shown: index.shown,
+    dropped: index.dropped,
+    last: lines.at(-1),
+  }).toStrictEqual({
+    fits: true,
+    shown: 0,
+    dropped: 400,
+    last: `--cwd ${cwd} --session-i-d s1`,
+  });
+});

@@ -69,6 +69,23 @@ test('it skips a write whose result holds no decision', () => {
   expect(parsePostToolUseHook(stdin)).toMatchObject({ kind: 'skip' });
 });
 
+test.each([[null], [undefined], ['']])(
+  'it skips a write with the reason that the transcript path is %p',
+  (transcriptPath) => {
+    const stdin = JSON.stringify({
+      tool_name: 'mcp__mindbutter__mindbutter_decisions_record',
+      tool_use_id: 'toolu_06',
+      transcript_path: transcriptPath,
+      tool_response: { decisionID: 'dec_x', version: 1 },
+    });
+
+    expect(parsePostToolUseHook(stdin)).toStrictEqual({
+      kind: 'skip',
+      reason: 'The hook gave no transcript path, so the write has no transcript link.',
+    });
+  },
+);
+
 test.each([[''], ['not json'], ['{"tool_name":"Bash"}']])(
   'it reports the input %p as unreadable',
   (stdin) => {

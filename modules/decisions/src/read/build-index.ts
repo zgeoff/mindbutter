@@ -42,9 +42,16 @@ export function buildIndex(
     kept[index] = (kept[index] ?? 1) - 1;
   }
 
+  // With every decision dropped, a folder path that is long enough still pushes the count lines
+  // past the limit, so they name the folder and the session once, on the last line.
+  const shared = headerLength + measureSections(place, sections, kept) - 1 > limit;
+
   const text = [
     ...header,
-    ...sections.flatMap((section, index) => renderSection(place, section, kept[index] ?? 0)),
+    ...sections.flatMap((section, index) =>
+      renderSection(place, section, kept[index] ?? 0, shared),
+    ),
+    ...(shared ? [buildPlaceFlags(place)] : []),
   ].join('\n');
 
   const total = sections.reduce((sum, section) => sum + section.lines.length, 0);
@@ -130,10 +137,17 @@ function measureBody(place: Place, section: Section, count: number): number {
   return (section.prefix[count] ?? 0) + (countLine === null ? 0 : countLine.length + 1);
 }
 
-function buildCountLine(place: Place, section: Section, count: number): string {
+function buildCountLine(place: Place, section: Section, count: number, shared = false): string {
   const left = section.lines.length - count;
+  const command = `- ${left} more: mindbutter decisions list --holds ${section.rung}`;
 
-  return `- ${left} more: mindbutter decisions list --holds ${section.rung} --cwd ${quoteForShell(place.cwd)} --session-i-d ${quoteForShell(place.sessionID)}`;
+  return shared
+    ? `${command} (add the flags on the last line)`
+    : `${command} ${buildPlaceFlags(place)}`;
+}
+
+function buildPlaceFlags(place: Place): string {
+  return `--cwd ${quoteForShell(place.cwd)} --session-i-d ${quoteForShell(place.sessionID)}`;
 }
 
 // Quotes a value for a POSIX shell, so that the command an agent copies keeps it as one argument.
@@ -154,7 +168,7 @@ function pickLargestSection(kept: readonly number[]): number | null {
   return best;
 }
 
-function renderSection(place: Place, section: Section, count: number): string[] {
+function renderSection(place: Place, section: Section, count: number, shared: boolean): string[] {
   if (section.lines.length === 0) {
     return [section.heading, NONE_LINE];
   }
@@ -162,6 +176,6 @@ function renderSection(place: Place, section: Section, count: number): string[] 
   const lines = section.lines.slice(0, count);
 
   return count < section.lines.length
-    ? [section.heading, ...lines, buildCountLine(place, section, count)]
+    ? [section.heading, ...lines, buildCountLine(place, section, count, shared)]
     : [section.heading, ...lines];
 }

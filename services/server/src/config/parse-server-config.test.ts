@@ -39,3 +39,17 @@ test('it refuses a config with no place for the database', () => {
     message: expect.stringContaining('MINDBUTTER_DB'),
   });
 });
+
+test.each([
+  [{ MINDBUTTER_DB: 'decisions.db' }],
+  [{ XDG_DATA_HOME: 'data' }],
+  [{ HOME: 'home/ada' }],
+])(
+  'it refuses the relative path in %p, which the daemon and a hook would read differently',
+  (env) => {
+    expect(parseServerConfig(env)).toMatchObject({
+      kind: 'refused',
+      message: expect.stringContaining('absolute'),
+    });
+  },
+);

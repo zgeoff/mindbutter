@@ -3,21 +3,18 @@ import type { ExtraCommand, ExtraCommandContext } from '@zgeoff/orpc-cli';
 import type { CLIDeps, Timer } from '../types.ts';
 import { parseSessionStartHook } from './parse-session-start-hook.ts';
 
-type HookDeps = Pick<CLIDeps, 'readLocalIndex' | 'startTimer'>;
+type HookDeps = Pick<CLIDeps, 'readLocalIndex' | 'readStdin' | 'startTimer'>;
 
 // `mindbutter hook session-start`: reads a SessionStart hook's JSON on stdin and prints the index as
 // `additionalContext` JSON, which Claude Code and Codex both add to the context. It always exits 0:
 // when it can't build the index, it prints one line that says mindbutter is unavailable and why.
-export function buildHookSessionStartCommand(
-  deps: HookDeps & Pick<CLIDeps, 'readStdin'>,
-): ExtraCommand<typeof contract> {
+export function buildHookSessionStartCommand(deps: HookDeps): ExtraCommand<typeof contract> {
   return {
     description:
       "Prints the index of the owner's decisions that hold here, for a SessionStart hook. Reads the hook's JSON on stdin, and always exits 0.",
     args: {},
     run: async (context) => {
-      const stdin = await deps.readStdin();
-      const read = await readWithinLimit(deps, context.client, stdin);
+      const read = await readWithinLimit(deps, context.client);
 
       const text = read.kind === 'text' ? read.text : `mindbutter is unavailable: ${read.reason}`;
 
@@ -39,23 +36,30 @@ type Read =
 // The hook returns inside 500 ms, so the session starts without waiting on mindbutter.
 const HOOK_LIMIT_MS = 450;
 
-async function readWithinLimit(deps: HookDeps, client: Client, stdin: string): Promise<Read> {
-  const outcome = parseSessionStartHook(stdin);
-
-  if (outcome.kind === 'unreadable') {
-    return { kind: 'failed', reason: outcome.message };
-  }
-
+// The limit starts before stdin is read, so a caller that holds the pipe open can't hold the hook.
+async function readWithinLimit(deps: HookDeps, client: Client): Promise<Read> {
   const limit = deps.startTimer(HOOK_LIMIT_MS);
 
   const read = await Promise.race([
-    readFromDaemonOrFile(deps, client, outcome.place),
+    readFromStdin(deps, client),
     failWhenElapsed(limit, 'it did not answer within 500 ms.'),
   ]);
 
   limit.cancel();
 
   return read;
+}
+
+async function readFromStdin(deps: HookDeps, client: Client): Promise<Read> {
+  const stdin = await deps.readStdin().catch(() => '');
+
+  const outcome = parseSessionStartHook(stdin);
+
+  if (outcome.kind === 'unreadable') {
+    return { kind: 'failed', reason: outcome.message };
+  }
+
+  return readFromDaemonOrFile(deps, client, outcome.place);
 }
 
 interface HookPlace {
@@ -89,11 +93,14 @@ async function readFromDaemonOrFile(
 
     return { kind: 'text', text };
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const message = error instanceof Error ? error.message : String(error);
+
+    // The hook prints one line, and a message such as git's can run over several.
+    const reason = message.replaceAll(/\s+/gu, ' ').trim();
 
     return {
       kind: 'failed',
-      reason: `the daemon is down and the database file did not read: ${reason}`,
+      reason: `the daemon is down and the index did not build: ${reason}`,
     };
   }
 }

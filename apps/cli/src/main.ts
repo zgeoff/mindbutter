@@ -28,8 +28,10 @@ configureSync({
   ],
 });
 
-process.exitCode = await runMindbutter({
-  argv: process.argv.slice(2),
+const argv = process.argv.slice(2);
+
+const exitCode = await runMindbutter({
+  argv,
   env: process.env,
   cwd: process.cwd(),
   io: {
@@ -47,3 +49,17 @@ process.exitCode = await runMindbutter({
   readLocalIndex: (place) => startLocalIndex(process.env, place),
   startTimer,
 });
+
+process.exitCode = exitCode;
+
+// The session-start hook has a time limit, and work that lost its race, such as a call to a slow
+// daemon, must not hold the process past it. It ends once its output is written.
+if (argv[0] === 'hook' && argv[1] === 'session-start') {
+  await new Promise<void>((resolve) => {
+    process.stdout.write('', () => {
+      resolve();
+    });
+  });
+
+  process.exit(exitCode);
+}

@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { parseDaemonPort } from '@mindbutter/contract';
 import { z } from 'zod';
 import type { ConfigResult } from '../types.ts';
@@ -43,6 +43,15 @@ export function parseServerConfig(env: Readonly<Record<string, string | undefine
       kind: 'refused',
       message:
         'Set MINDBUTTER_DB to the path of the database, because HOME and XDG_DATA_HOME are not set.',
+    };
+  }
+
+  // The daemon and the hooks run in different folders, so a relative path names two files.
+  if (!isAbsolute(dbPath)) {
+    return {
+      kind: 'refused',
+      message:
+        'Set MINDBUTTER_DB, XDG_DATA_HOME and HOME to absolute paths, because the daemon and the hooks run in different folders.',
     };
   }
 

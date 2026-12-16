@@ -7,6 +7,11 @@ import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { claimFreePorts, start } from '@zgeoff/testing/process';
 
+interface HookRun {
+  readonly port: number;
+  readonly closeStdin: boolean;
+}
+
 async function setupTest() {
   const folder = createTempDir('mindbutter-test-main');
   const port = claimFreePorts(1).take();
@@ -30,7 +35,39 @@ async function setupTest() {
     },
   });
 
-  return { daemon, port };
+  // Runs the entry point's `hook session-start` as the agent does, and times its exit.
+  const runHook = async (run: HookRun) => {
+    const child = Bun.spawn(['bun', 'src/main.ts', 'hook', 'session-start'], {
+      cwd: fileURLToPath(new URL('..', import.meta.url)),
+      env: {
+        PATH: process.env['PATH'] ?? '',
+        HOME: folder.path,
+        MINDBUTTER_PORT: String(run.port),
+        MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
+      },
+      stdin: 'pipe',
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+
+    child.stdin.write(JSON.stringify({ session_id: 's1', cwd: folder.path }));
+
+    await (run.closeStdin ? child.stdin.end() : child.stdin.flush());
+
+    const startedAt = performance.now();
+
+    const exitCode = await child.exited;
+
+    const elapsedMs = performance.now() - startedAt;
+
+    const stdout = await new Response(child.stdout).text();
+
+    await child.stdin.end();
+
+    return { exitCode, elapsedMs, stdout };
+  };
+
+  return { daemon, port, runHook };
 }
 
 test('it stops the daemon cleanly on SIGTERM, with exit code 0 and its stop logged', async () => {
@@ -67,4 +104,34 @@ test('it answers a call whose body is still arriving after SIGTERM makes it refu
   const exitCode = await exited;
 
   expect([exitCode, statusLine]).toStrictEqual([0, 'HTTP/1.1 200 OK']);
+});
+
+test('it exits inside the hook time limit when the caller holds stdin open', async () => {
+  const ctx = await setupTest();
+  const hook = await ctx.runHook({ port: claimFreePorts(1).take(), closeStdin: false });
+
+  expect([hook.exitCode, hook.elapsedMs < 1000, hook.stdout]).toStrictEqual([
+    0,
+    true,
+    expect.stringContaining('mindbutter is unavailable: it did not answer within 500 ms.'),
+  ]);
+});
+
+test('it exits inside the hook time limit when the daemon never answers', async () => {
+  const ctx = await setupTest();
+
+  const daemon = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) });
+
+  const hook = await ctx.runHook({
+    port: daemon.port ?? 0,
+    closeStdin: true,
+  });
+
+  await daemon.stop(true);
+
+  expect([hook.exitCode, hook.elapsedMs < 1500, hook.stdout]).toStrictEqual([
+    0,
+    true,
+    expect.stringContaining(String.raw`Everywhere\n(none)`),
+  ]);
 });

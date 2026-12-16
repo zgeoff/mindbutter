@@ -7,12 +7,18 @@ import type { CLIDeps } from './types.ts';
 
 const VERSION = '0.0.1';
 
+// Port 0 accepts no connection.
+const UNREACHABLE_PORT = 0;
+
 // Runs one `mindbutter` command line against the daemon, writes its result through `deps.io`, and
 // returns the exit code.
 export async function runMindbutter(deps: CLIDeps): Promise<ExitCode> {
   const port = parseDaemonPort(deps.env);
+  const isSessionStartHook = deps.argv[0] === 'hook' && deps.argv[1] === 'session-start';
 
-  if (port.kind === 'refused') {
+  // The session-start hook exits 0 whatever the environment holds, so a bad port gives it a daemon
+  // that no call reaches, and it builds the index from the database file.
+  if (port.kind === 'refused' && !isSessionStartHook) {
     const error = { error: { kind: 'usage', message: port.message } };
 
     deps.io.writeStderr(`${JSON.stringify(error)}\n`);
@@ -21,7 +27,7 @@ export async function runMindbutter(deps: CLIDeps): Promise<ExitCode> {
   }
 
   const client = createClient({
-    origin: `http://127.0.0.1:${port.port}`,
+    origin: `http://127.0.0.1:${port.kind === 'port' ? port.port : UNREACHABLE_PORT}`,
     cwd: deps.cwd,
     sessionID: deps.env['CLAUDE_CODE_SESSION_ID'],
     fetch: deps.fetch,

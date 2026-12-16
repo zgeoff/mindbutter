@@ -94,7 +94,9 @@ url = "http://127.0.0.1:4917/mcp"
 Codex runs a hook only after you trust it: open `/hooks` in Codex and trust the two hooks once.
 
 The daemon listens on `$MINDBUTTER_PORT` (default 4917) and keeps its database at `$MINDBUTTER_DB`,
-or under `$XDG_DATA_HOME`. Set the same variables where the hooks run when you change either.
+or under `$XDG_DATA_HOME`, and the database path must be absolute. Set the same variables where the
+hooks run when you change either. When a hook sends no `transcript_path`, as Codex may, the write
+keeps no transcript link.
 
 ## Checks
 

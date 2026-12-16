@@ -23,7 +23,8 @@ export async function startLocalIndex(
   env: Readonly<Record<string, string | undefined>>,
   place: Place,
 ): Promise<string> {
-  const config = parseServerConfig(env);
+  // The hook reads the file and never calls the daemon, so a bad port is no reason to refuse.
+  const config = parseServerConfig({ ...env, MINDBUTTER_PORT: undefined });
 
   if (config.kind === 'refused') {
     throw new Error(config.message);

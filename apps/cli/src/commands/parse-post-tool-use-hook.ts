@@ -24,13 +24,13 @@ const WRITE_TOOLS: ReadonlySet<string> = new Set([
 const hookSchema = z.object({
   tool_name: z.string(),
   tool_use_id: z.string().min(1),
-  transcript_path: z.string().min(1),
+  transcript_path: z.string().nullish(),
   tool_response: z.unknown(),
 });
 
 // Reads the JSON that a PostToolUse hook gets on stdin. A call to one of mindbutter's write tools
-// gives the decision ID and version that the tool returned, with the place of the call in the
-// transcript. Any other tool call, and a write that returned no decision, is skipped.
+// gives the decision ID and version it returned, with the call's place in the transcript. Any other
+// tool call is skipped, as is a write with no decision or with a null transcript path.
 export function parsePostToolUseHook(stdin: string): PostToolUseOutcome {
   const input = parseJSON(stdin);
   const parsed = hookSchema.safeParse(input);
@@ -39,7 +39,7 @@ export function parsePostToolUseHook(stdin: string): PostToolUseOutcome {
     return {
       kind: 'unreadable',
       message:
-        'The hook input is not the JSON of a PostToolUse hook: it needs tool_name, tool_use_id and transcript_path.',
+        'The hook input is not the JSON of a PostToolUse hook: it needs tool_name and tool_use_id.',
     };
   }
 
@@ -53,11 +53,20 @@ export function parsePostToolUseHook(stdin: string): PostToolUseOutcome {
     return { kind: 'skip', reason: 'The write returned no decision ID and version.' };
   }
 
+  const transcriptPath = parsed.data.transcript_path;
+
+  if (transcriptPath === null || transcriptPath === undefined || transcriptPath === '') {
+    return {
+      kind: 'skip',
+      reason: 'The hook gave no transcript path, so the write has no transcript link.',
+    };
+  }
+
   return {
     kind: 'attach',
     call: {
       ...written,
-      transcriptPath: parsed.data.transcript_path,
+      transcriptPath,
       toolUseID: parsed.data.tool_use_id,
     },
   };

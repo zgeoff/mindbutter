@@ -151,3 +151,45 @@ test('it gives up at its time limit when nothing answers, and still exits 0', as
     },
   ]);
 });
+
+test('it builds the index from the database file and exits 0 when MINDBUTTER_PORT is invalid', async () => {
+  const ctx = await setupTest();
+
+  await ctx.record();
+  await ctx.server.stop();
+
+  const hook = await runTestCLI({
+    argv: ['hook', 'session-start'],
+    port: ctx.port,
+    env: { MINDBUTTER_PORT: 'invalid', MINDBUTTER_DB: ctx.dbPath },
+    stdin: buildSessionStartStdin(),
+  });
+
+  expect([hook.exitCode, hook.stdoutJSON]).toStrictEqual([
+    0,
+    {
+      hookSpecificOutput: {
+        hookEventName: 'SessionStart',
+        additionalContext: expect.stringContaining('Release notes name each change a user can see'),
+      },
+    },
+  ]);
+});
+
+test('it prints one line that does not blame the database when git fails', async () => {
+  const hook = await runTestCLI({
+    argv: ['hook', 'session-start'],
+    port: claimFreePorts(1).take(),
+    stdin: buildSessionStartStdin(),
+    readLocalIndex: () =>
+      Promise.reject(new Error('git config failed\nfatal: unable to parse command-line config\n')),
+  });
+
+  expect(hook.stdoutJSON).toStrictEqual({
+    hookSpecificOutput: {
+      hookEventName: 'SessionStart',
+      additionalContext:
+        'mindbutter is unavailable: the daemon is down and the index did not build: git config failed fatal: unable to parse command-line config',
+    },
+  });
+});
