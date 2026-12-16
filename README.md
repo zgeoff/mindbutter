@@ -12,10 +12,9 @@
 
 **mindbutter** is an early project to remember the decisions you make and get them to every coding
 agent that needs them. Its store holds small decisions made inside a piece of work and broad ones
-that hold everywhere. It keeps decisions only, and leaves out the permissions you grant agents. So
-far it has the decisions module, which records, corrects, retracts and reads decisions, with a
-SQLite store and a git workspace reader behind it. The CLI is a placeholder, and the daemon, hooks
-and search are still to come.
+that hold everywhere. It keeps decisions only, and leaves out the permissions you grant agents. It
+has the decisions module, which records, corrects, retracts and reads decisions, with a SQLite store
+and a git workspace reader behind it. The CLI is a placeholder.
 
 ## Quick start
 
