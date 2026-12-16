@@ -13,7 +13,8 @@ import { listPushes } from './list-pushes.ts';
 function setupTest() {
   const reads: Record<string, TranscriptRead> = {};
   const owners: Record<string, string> = {};
-  const stub = buildStubTranscript(reads, owners);
+  const inRange: Record<string, string> = {};
+  const stub = buildStubTranscript(reads, owners, inRange);
 
   const deps = {
     store: buildFakePushStore(buildFakeDecisionStore()),
@@ -27,6 +28,7 @@ function setupTest() {
     ...deps,
     reads,
     owners,
+    inRange,
     calls: stub.calls,
     transcriptPath: buildMockLoggedCheck().transcriptPath,
   };
@@ -59,6 +61,22 @@ test('it reads the owner message after the range on a prompt check', async () =>
 
   ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead([], { to: 50 });
   ctx.owners[ctx.transcriptPath] = 'please write a changelog entry';
+
+  await ctx.store.commitCheck(
+    buildMockLoggedCheck({ moment: 'prompt', matches: [buildMockLoggedMatch()] }),
+    0,
+  );
+
+  const listed = await listPushes(ctx, {});
+
+  expect(listed.checks[0]?.matches[0]?.excerpt).toBe('please write a changelog entry');
+});
+
+test('it reads the owner message in the range when the transcript took it before the hook ran', async () => {
+  const ctx = setupTest();
+
+  ctx.reads[ctx.transcriptPath] = buildMockTranscriptRead([], { to: 50 });
+  ctx.inRange[ctx.transcriptPath] = 'please write a changelog entry';
 
   await ctx.store.commitCheck(
     buildMockLoggedCheck({ moment: 'prompt', matches: [buildMockLoggedMatch()] }),

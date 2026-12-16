@@ -32,3 +32,14 @@ test('it gives the owner message of a path, or null', async () => {
 
   expect(messages).toStrictEqual(['add a changelog entry', null]);
 });
+
+test('it gives the owner message in a range from its own map', async () => {
+  const stub = buildStubTranscript({}, {}, { '/t/a.jsonl': 'in the range' });
+
+  const messages = [
+    await stub.transcript.readOwnerMessage('/t/a.jsonl', 0, 9),
+    await stub.transcript.readOwnerMessage('/t/a.jsonl', 0),
+  ];
+
+  expect(messages).toStrictEqual(['in the range', null]);
+});

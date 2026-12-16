@@ -168,3 +168,29 @@ test('it gives null when no owner message follows the offset, or the file is gon
 
   expect([none, gone]).toStrictEqual([null, null]);
 });
+
+test('it reads nothing for a fixed range that ends past a file that was replaced by a shorter one', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.path, buildAssistantLine('unrelated text'));
+
+  const read = await ctx.transcript.readAgentText(ctx.path, 0, 5000);
+
+  expect(read).toStrictEqual({ kind: 'missing' });
+});
+
+test('it reads the last owner message that starts inside a fixed range', async () => {
+  const ctx = setupTest();
+  const first = buildOwnerLine('an earlier message');
+  const second = buildOwnerLine('add a changelog entry');
+
+  writeFileSync(ctx.path, first + buildAssistantLine('a reply') + second + buildOwnerLine('later'));
+
+  const message = await ctx.transcript.readOwnerMessage(
+    ctx.path,
+    0,
+    Buffer.byteLength(first + buildAssistantLine('a reply') + second),
+  );
+
+  expect(message).toBe('add a changelog entry');
+});

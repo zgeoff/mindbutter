@@ -9,6 +9,7 @@ test('it builds a default match on one phrase', () => {
     decision: expect.any(String),
     why: expect.any(String),
     recordedAt: expect.any(String),
+    triggers: ['release notes'],
     phrases: ['release notes'],
   });
 });

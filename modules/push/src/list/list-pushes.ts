@@ -4,8 +4,8 @@ import { findExcerpt } from './find-excerpt.ts';
 const DEFAULT_LIMIT = 50;
 
 // Reads the log, newest check first, and adds to each match the excerpt of the transcript around its
-// phrase. The excerpt is read now, so it is null when the transcript is gone. The owner's message of
-// a prompt check is the first message of the owner's after the range the check read.
+// phrase, or null when the transcript is gone. The owner's message of a prompt check is the first
+// after the range the check read, or the last in the range when none follows.
 export async function listPushes(
   deps: PushDeps,
   input: ListInput,
@@ -65,7 +65,12 @@ async function readCheckedTexts(deps: PushDeps, check: LoggedCheck): Promise<str
     return [...read.texts];
   }
 
-  const owner = await deps.transcript.readOwnerMessage(check.transcriptPath, check.to);
+  const after = await deps.transcript.readOwnerMessage(check.transcriptPath, check.to);
+
+  const owner =
+    after === null
+      ? await deps.transcript.readOwnerMessage(check.transcriptPath, check.from, check.to)
+      : after;
 
   return owner === null ? [...read.texts] : [owner, ...read.texts];
 }

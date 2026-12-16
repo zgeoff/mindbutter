@@ -16,7 +16,7 @@ export interface WindowPlan {
 
 // Plans the bytes to read from a file of `size` bytes: from the offset `from` up to `to`, or to the
 // end of the file. A `from` past the end means the file was replaced, so the read starts at 0. A
-// stretch longer than `limit` bytes reads its last `limit` bytes.
+// stretch longer than `limit` bytes reads its last `limit` bytes, the first only to find a line start.
 export interface ByteRange {
   readonly from: number;
   readonly to?: number | undefined;
@@ -26,7 +26,7 @@ export function pickWindow(size: number, range: ByteRange, limit: number): Windo
   const end = Math.min(range.to ?? size, size);
   const from = range.from > end ? 0 : range.from;
   const isCut = end - from > limit;
-  const start = isCut ? end - limit : from;
+  const start = isCut ? end - limit + 1 : from;
 
   return {
     readFrom: isCut && start > 0 ? start - 1 : start,

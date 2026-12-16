@@ -68,7 +68,7 @@ function collectHistory(
   lastStartMs: number,
   nowMs: number,
 ): PushHistory {
-  const since = sessionChecks.filter((check) => check.atMs > lastStartMs);
+  const since = sessionChecks.filter((check) => check.atMs >= lastStartMs);
   const matches = since.flatMap((check) => check.matches);
 
   const delivered = matches

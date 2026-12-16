@@ -49,15 +49,15 @@ function isOwnTool(name: unknown): boolean {
   return typeof name === 'string' && OWN_TOOL.test(name);
 }
 
-// One text of every string in a tool's input, apart by line breaks, or none when it holds no string.
-// A command line that runs mindbutter's own CLI, as an agent without the MCP tools records a decision.
-const OWN_COMMAND = /\bmindbutter\s+(?:decisions|pushes)\b/u;
+// One text for each string in a tool's input, so words in two strings never make a phrase together.
+// None for an input that runs mindbutter's own CLI, as an agent without the MCP tools records a
+// decision. The command ends the name: a path such as `/repo/mindbutter decisions.md` is no command.
+const OWN_COMMAND = /\bmindbutter\s+(?:decisions|pushes)(?=\s|$)/u;
 
 function collectInputText(input: unknown): string[] {
   const strings = collectStrings(input, 0);
-  const text = strings.join('\n');
 
-  return strings.length === 0 || OWN_COMMAND.test(text) ? [] : [text];
+  return strings.some((text) => OWN_COMMAND.test(text)) ? [] : strings;
 }
 
 const MAX_DEPTH = 6;

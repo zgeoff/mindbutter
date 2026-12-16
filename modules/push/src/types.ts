@@ -18,6 +18,9 @@ export interface TriggerMatch {
   // Version 1's writtenAt.
   readonly recordedAt: string;
 
+  // Every phrase the version lists.
+  readonly triggers: readonly string[];
+
   // The phrases that matched, in the order the decision lists them. Empty for a decision the caller
   // asked for by ID that matched nothing this time.
   readonly phrases: readonly string[];
@@ -123,8 +126,9 @@ export interface Transcript {
   // range and never past it.
   readonly readAgentText: (path: string, from: number, to?: number) => Promise<TranscriptRead>;
 
-  // The first message of the owner's that starts at or after the byte offset, or null.
-  readonly readOwnerMessage: (path: string, from: number) => Promise<string | null>;
+  // The first message of the owner's that starts at or after the byte offset, or null. With `to`,
+  // the last message of the owner's that starts in that range, or null.
+  readonly readOwnerMessage: (path: string, from: number, to?: number) => Promise<string | null>;
 }
 
 export interface PushDeps {

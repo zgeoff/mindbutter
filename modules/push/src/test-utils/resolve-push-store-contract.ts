@@ -75,6 +75,7 @@ export function resolvePushStoreContract(): ContractCase[] {
             decision: 'List each change a user can see.',
             why: 'Users read the notes to decide.',
             recordedAt: expect.stringMatching(/^2026-.*Z$/u),
+            triggers: ['release notes'],
             phrases: ['release notes'],
           },
         ]);
@@ -340,6 +341,29 @@ export function resolvePushStoreContract(): ContractCase[] {
           [{ decisionID: 'dec_1', version: 1 }],
           [],
         ]);
+      },
+    ],
+    [
+      'counts a check delivered in the millisecond of the session start as after the start',
+      async (harness) => {
+        await harness.pushStore.markSessionStart(SESSION, 1500);
+
+        await harness.pushStore.commitCheck(
+          buildMockLoggedCheck({
+            sessionID: SESSION,
+            transcriptPath: PATH,
+            atMs: 1500,
+            to: 10,
+            matches: [buildMatch('dec_1', 'prepared')],
+          }),
+          0,
+        );
+
+        await harness.pushStore.markDelivered('chk_mock0001');
+
+        const history = await harness.pushStore.readHistory(SESSION, 2000);
+
+        expect(history.delivered).toStrictEqual([{ decisionID: 'dec_1', version: 1 }]);
       },
     ],
     [

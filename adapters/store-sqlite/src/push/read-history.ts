@@ -8,7 +8,7 @@ const PREPARED_WINDOW_MS = 10 * 60 * 1000;
 
 // What the log holds about a session since its last start: the versions reported as printed, and
 // the matches left `prepared` in the last 10 minutes whose decision version no later check printed,
-// one for each decision, the newest first.
+// one for each decision, the newest first. A check in the millisecond of the start counts as after it.
 export async function readHistory(
   db: Kysely<StoreTables>,
   sessionID: string,
@@ -33,7 +33,7 @@ export async function readHistory(
       'push_checks.at',
     ])
     .where('push_checks.session_id', '=', sessionID)
-    .where('push_checks.at', '>', lastStartMs)
+    .where('push_checks.at', '>=', lastStartMs)
     .where('push_matches.outcome', 'in', ['pushed', 'prepared'])
     .orderBy('push_checks.at', 'desc')
     .orderBy(sql`push_checks.rowid`, 'desc')

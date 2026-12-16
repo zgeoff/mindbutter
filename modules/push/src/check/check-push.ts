@@ -19,8 +19,11 @@ export async function checkPush(deps: PushDeps, input: CheckInput): Promise<Chec
 
     const cursor = await deps.store.readCursor(input.sessionID, input.transcriptPath);
     const read = await deps.transcript.readAgentText(input.transcriptPath, cursor);
-    const history = await deps.store.readHistory(input.sessionID, atMs);
+    const stored = await deps.store.readHistory(input.sessionID, atMs);
 
+    // A check that retries lost the cursor to a check that is still delivering its matches, so it
+    // leaves the matches that check prepared to the next one.
+    const history = attempt === 0 ? stored : { ...stored, prepared: [] };
     const agentTexts = read.kind === 'read' ? read.texts : [];
 
     const texts =

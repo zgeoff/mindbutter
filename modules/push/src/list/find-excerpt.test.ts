@@ -44,3 +44,15 @@ test.each([
 test('it reads a phrase with a regular expression character as plain text', () => {
   expect(findExcerpt(['use c++ here'], 'c++')).toBe('use c++ here');
 });
+
+test('it finds a phrase whose words carry accents the matcher takes off', () => {
+  expect(findExcerpt(['the résumé review is due'], 'resume review')).toBe(
+    'the résumé review is due',
+  );
+});
+
+test('it finds the whole-word phrase in a later text before a longer word in an earlier one', () => {
+  expect(findExcerpt(['a blue doorway', 'paint the blue door'], 'blue door')).toBe(
+    'paint the blue door',
+  );
+});

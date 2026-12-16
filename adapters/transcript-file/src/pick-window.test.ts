@@ -15,10 +15,10 @@ test.each([
     { readFrom: 4464, end: 70_000, needsAlignment: false, requiresNewlineEnd: true },
   ],
   [
-    'a stretch past the limit, which reads one byte early to find a line start',
+    'a stretch past the limit, which reads one byte early to find a line start, and no more than the limit',
     70_000,
     { from: 0 },
-    { readFrom: 4463, end: 70_000, needsAlignment: true, requiresNewlineEnd: true },
+    { readFrom: 4464, end: 70_000, needsAlignment: true, requiresNewlineEnd: true },
   ],
   [
     'a from past the end of a file that shrank',
@@ -56,9 +56,15 @@ test.each([
 
 test('it reads the last bytes up to the limit of a longer stretch', () => {
   expect(pickWindow(100, { from: 0 }, 60)).toStrictEqual({
-    readFrom: 39,
+    readFrom: 40,
     end: 100,
     needsAlignment: true,
     requiresNewlineEnd: true,
   });
+});
+
+test('it never plans a read of more than the limit, the byte for the line start included', () => {
+  const plan = pickWindow(1_000_000, { from: 0 }, 65_536);
+
+  expect(plan.end - plan.readFrom).toBe(65_536);
 });

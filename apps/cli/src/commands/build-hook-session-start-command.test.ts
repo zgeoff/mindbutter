@@ -142,7 +142,7 @@ test('it gives up at its time limit when nothing answers, and still exits 0', as
     }),
   });
 
-  expect([hook.exitCode, hook.stdoutJSON]).toStrictEqual([
+  expect([hook.exitCode, hook.stdoutJSON, hook.hookLog[0]]).toStrictEqual([
     0,
     {
       hookSpecificOutput: {
@@ -150,6 +150,7 @@ test('it gives up at its time limit when nothing answers, and still exits 0', as
         additionalContext: 'mindbutter is unavailable: it did not answer within 500 ms.',
       },
     },
+    'session-start: it did not answer within 500 ms.',
   ]);
 });
 

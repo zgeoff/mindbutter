@@ -15,7 +15,7 @@ const READ_LIMIT_BYTES = 64 * 1024;
 export function createFileTranscript(): Transcript {
   return {
     readAgentText: async (path, from, to) => {
-      const collected = await readLines(path, from, to);
+      const collected = await readLines(path, from, to, to !== undefined);
 
       if (collected === null) {
         return { kind: 'missing' } satisfies TranscriptRead;
@@ -28,8 +28,16 @@ export function createFileTranscript(): Transcript {
         to: collected.to,
       } satisfies TranscriptRead;
     },
-    readOwnerMessage: async (path, from) => {
-      const collected = await readLines(path, from, from + READ_LIMIT_BYTES);
+    readOwnerMessage: async (path, from, to) => {
+      if (to !== undefined) {
+        const collected = await readLines(path, from, to, true);
+
+        const texts = (collected?.lines ?? []).map((line) => findOwnerText(parseLine(line)));
+
+        return texts.findLast((text) => text !== null) ?? null;
+      }
+
+      const collected = await readLines(path, from, from + READ_LIMIT_BYTES, false);
 
       for (const line of collected?.lines ?? []) {
         const text = findOwnerText(parseLine(line));
@@ -44,15 +52,17 @@ export function createFileTranscript(): Transcript {
   };
 }
 
-// The lines of the planned read, or null when the file is gone.
+// The lines of the planned read, or null when the file is gone. A fixed range that ends past the
+// file is a range of an earlier file, replaced since, so it reads nothing.
 async function readLines(
   path: string,
   from: number,
   to: number | undefined,
+  isFixed: boolean,
 ): Promise<CollectedLines | null> {
   const size = await readFileSize(path);
 
-  if (size === null) {
+  if (size === null || (isFixed && to !== undefined && to > size)) {
     return null;
   }
 

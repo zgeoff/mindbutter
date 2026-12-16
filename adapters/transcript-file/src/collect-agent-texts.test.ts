@@ -22,7 +22,7 @@ test('it skips the thinking block of a Claude Code message', () => {
   expect(texts).toStrictEqual([]);
 });
 
-test('it reads every string of a Claude Code tool input as one text', () => {
+test('it reads every string of a Claude Code tool input as a text of its own', () => {
   const texts = collectAgentTexts(
     buildClaudeRecord([
       {
@@ -34,7 +34,7 @@ test('it reads every string of a Claude Code tool input as one text', () => {
     ]),
   );
 
-  expect(texts).toStrictEqual(['git commit -m "add changelog entry"\n-v']);
+  expect(texts).toStrictEqual(['git commit -m "add changelog entry"', '-v']);
 });
 
 test('it skips the input of a mindbutter tool, which holds the decision being recorded', () => {
@@ -101,7 +101,7 @@ test('it reads the arguments of a Codex function call, which are JSON text', () 
     }),
   );
 
-  expect(texts).toStrictEqual(['bash\n-lc\necho changelog entry']);
+  expect(texts).toStrictEqual(['bash', '-lc', 'echo changelog entry']);
 });
 
 test('it reads the arguments of a Codex function call that are not JSON as they are', () => {
@@ -153,4 +153,19 @@ test.each([
   ['null', null],
 ])('it reads nothing from %s', (_name, line) => {
   expect(collectAgentTexts(line)).toStrictEqual([]);
+});
+
+test('it reads a file path that holds the words of a mindbutter command', () => {
+  const texts = collectAgentTexts(
+    buildClaudeRecord([
+      {
+        type: 'tool_use',
+        id: 'toolu_1',
+        name: 'Read',
+        input: { file_path: '/repo/mindbutter decisions.md' },
+      },
+    ]),
+  );
+
+  expect(texts).toStrictEqual(['/repo/mindbutter decisions.md']);
 });

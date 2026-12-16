@@ -120,8 +120,9 @@ interface Transcript {
   // the agent's text and each tool input from the byte offset to the last complete line, at most
   // 64 KiB; with `to`, that range
   readAgentText(path: string, from: number, to?: number): Promise<TranscriptRead>;
-  // the first message of the owner's that starts at or after the offset, or null
-  readOwnerMessage(path: string, from: number): Promise<string | null>;
+  // the first message of the owner's that starts at or after the offset, or null; with `to`, the
+  // last message of the owner's that starts in that range
+  readOwnerMessage(path: string, from: number, to?: number): Promise<string | null>;
 }
 // adapters: transcript-file reads Claude Code's and Codex's transcript formats
 ```
@@ -177,7 +178,8 @@ push_session_starts
   in the last 10 minutes, within the cap.
 - The log keeps no copy of the text checked. It keeps the transcript path and byte range, and
   `pushes.list` reads each excerpt from the transcript, or returns `null` when the file is gone. The
-  owner's message is read as the first message of the owner's after the range.
+  owner's message is read as the first message of the owner's after the range, or, when none
+  follows, as the last one in the range.
 - A hook that gets no answer from the daemon within 1 second pushes nothing, appends one line to
   `$XDG_STATE_HOME/mindbutter/hook.log`, and exits 0.
 - `pushes.check` returns within 200 ms with 10,000 decisions in the store, reading at most 64 KiB of

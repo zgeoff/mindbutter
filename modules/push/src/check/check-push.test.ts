@@ -7,6 +7,8 @@ import { buildMockCorrectInput } from '@mindbutter/decisions/test-utils/build-mo
 import { buildStubWorkspace } from '@mindbutter/decisions/test-utils/build-stub-workspace';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildFakePushStore } from '../test-utils/build-fake-push-store.ts';
+import { buildMockLoggedCheck } from '../test-utils/build-mock-logged-check.ts';
+import { buildMockLoggedMatch } from '../test-utils/build-mock-logged-match.ts';
 import { buildMockTranscriptRead } from '../test-utils/build-mock-transcript-read.ts';
 import { buildStubTranscript } from '../test-utils/build-stub-transcript.ts';
 import type { CheckInput, TranscriptRead } from '../types.ts';
@@ -343,4 +345,62 @@ test('it checks a decision at the place of the caller only', async () => {
   const result = await checkPush(ctx, ctx.input);
 
   expect(result.pushed).toStrictEqual([]);
+});
+
+test('it leaves the matches that a rival check prepared when its own cursor moved', async () => {
+  const ctx = setupTest();
+
+  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+
+  await ctx.seed.decision({ triggers: ['release notes'] });
+
+  let moved = false;
+
+  const store = {
+    ...ctx.store,
+    commitCheck: async (...args: Parameters<typeof ctx.store.commitCheck>) => {
+      if (moved) {
+        return ctx.store.commitCheck(...args);
+      }
+
+      moved = true;
+
+      await ctx.store.commitCheck(
+        buildMockLoggedCheck({
+          checkID: 'chk_rival',
+          atMs: ctx.clock.now(),
+          sessionID: ctx.input.sessionID,
+          transcriptPath: ctx.input.transcriptPath,
+          from: 0,
+          to: 10,
+          matches: [buildMockLoggedMatch({ outcome: 'prepared', phrase: 'release notes' })],
+        }),
+        0,
+      );
+
+      ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead([], { from: 10, to: 20 });
+
+      return { kind: 'cursor-moved' } as const;
+    },
+  };
+
+  const result = await checkPush({ ...ctx, store }, ctx.input);
+
+  expect(result.pushed).toStrictEqual([]);
+});
+
+test('it pushes a prepared match again at the next check that did not lose its cursor', async () => {
+  const ctx = setupTest();
+
+  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead(['the release notes'], { to: 10 });
+
+  await ctx.seed.decision({ triggers: ['release notes'] });
+
+  await checkPush(ctx, ctx.input);
+
+  ctx.reads[ctx.input.transcriptPath] = buildMockTranscriptRead([], { from: 10, to: 20 });
+
+  const second = await checkPush(ctx, ctx.input);
+
+  expect(second.pushed).toStrictEqual(['dec_1']);
 });

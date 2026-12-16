@@ -1,5 +1,6 @@
 import type { contract } from '@mindbutter/contract';
 import type { ExtraCommand, ExtraCommandContext } from '@zgeoff/orpc-cli';
+import { appendHookLogWithin } from '../hooks/append-hook-log-within.ts';
 import { runBoundedCall } from '../hooks/run-bounded-call.ts';
 import type { AfterOutput, CLIDeps, Timer } from '../types.ts';
 import { parseSessionStartHook } from './parse-session-start-hook.ts';
@@ -7,6 +8,9 @@ import { parseSessionStartHook } from './parse-session-start-hook.ts';
 type HookDeps = Pick<CLIDeps, 'appendHookLog' | 'readLocalIndex' | 'readStdin' | 'startTimer'> & {
   readonly afterOutput: AfterOutput;
 };
+
+// The hook log gets this long, which keeps the hook inside 500 ms.
+const LOG_LIMIT_MS = 50;
 
 // `mindbutter hook session-start`: prints the index as `additionalContext` JSON from a SessionStart
 // hook's stdin, then tells the daemon the session started. It always exits 0: when it can't build
@@ -20,6 +24,10 @@ export function buildHookSessionStartCommand(deps: HookDeps): ExtraCommand<typeo
       const read = await readWithinLimit(deps, context.client);
 
       const text = read.kind === 'text' ? read.text : `mindbutter is unavailable: ${read.reason}`;
+
+      if (read.kind === 'failed') {
+        await appendHookLogWithin(deps, 'session-start', read.reason, LOG_LIMIT_MS);
+      }
 
       return {
         kind: 'ok',

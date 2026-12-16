@@ -1,3 +1,4 @@
+import { LOG_LIMIT_MS, appendHookLogWithin } from './append-hook-log-within.ts';
 import type { HookDeps } from './types.ts';
 
 // Runs a call that follows a hook's output, such as telling the daemon what the hook printed. It
@@ -22,6 +23,6 @@ export async function runBoundedCall(
   limit.cancel();
 
   if (failure !== null) {
-    await deps.appendHookLog(hook, failure);
+    await appendHookLogWithin(deps, hook, failure, LOG_LIMIT_MS);
   }
 }

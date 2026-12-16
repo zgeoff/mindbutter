@@ -109,10 +109,13 @@ test('it leaves an already-pushed decision out of the cap', () => {
 });
 
 test('it pushes again a prepared match that matched nothing this time, with its old phrase', () => {
-  const plan = collectPushPlan([buildMockTriggerMatch({ phrases: [] })], {
-    delivered: [],
-    prepared: [{ decisionID: 'dec_mock0001', version: 1, phrase: 'changelog entry' }],
-  });
+  const plan = collectPushPlan(
+    [buildMockTriggerMatch({ triggers: ['changelog entry'], phrases: [] })],
+    {
+      delivered: [],
+      prepared: [{ decisionID: 'dec_mock0001', version: 1, phrase: 'changelog entry' }],
+    },
+  );
 
   expect(plan.map((entry) => [entry.match.decisionID, entry.phrase, entry.outcome])).toStrictEqual([
     ['dec_mock0001', 'changelog entry', 'prepared'],
@@ -126,4 +129,35 @@ test('it drops a decision with no phrase from this check or the history', () => 
   });
 
   expect(plan).toStrictEqual([]);
+});
+
+test('it drops a prepared match whose corrected version no longer lists its phrase', () => {
+  const plan = collectPushPlan(
+    [buildMockTriggerMatch({ version: 2, triggers: ['release notes'], phrases: [] })],
+    {
+      delivered: [],
+      prepared: [{ decisionID: 'dec_mock0001', version: 1, phrase: 'changelog entry' }],
+    },
+  );
+
+  expect(plan).toStrictEqual([]);
+});
+
+test('it counts the words of a phrase as the matcher does, so "red-blue-green" has three', () => {
+  const plan = collectPushPlan(
+    [
+      buildMockTriggerMatch({ decisionID: 'dec_a', phrases: ['red-blue-green'] }),
+      buildMockTriggerMatch({ decisionID: 'dec_b', phrases: ['one two'] }),
+      buildMockTriggerMatch({ decisionID: 'dec_c', phrases: ['one two'] }),
+      buildMockTriggerMatch({ decisionID: 'dec_d', phrases: ['one two'] }),
+    ],
+    { delivered: [], prepared: [] },
+  );
+
+  expect(plan.map((entry) => [entry.match.decisionID, entry.outcome])).toStrictEqual([
+    ['dec_a', 'prepared'],
+    ['dec_b', 'prepared'],
+    ['dec_c', 'prepared'],
+    ['dec_d', 'over-cap'],
+  ]);
 });

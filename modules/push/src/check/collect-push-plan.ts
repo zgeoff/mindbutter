@@ -20,7 +20,7 @@ interface NamedMatch {
 
 // Decides what each matched decision becomes: `already-pushed` when the session got its current
 // version; else `prepared` for the three with the most words in their phrase, newest first on a tie,
-// and `over-cap` for the rest. A decision with no matched phrase takes its prepared one's.
+// and `over-cap` for the rest. With no matched phrase, it keeps its prepared one's if listed.
 export function collectPushPlan(
   matches: readonly TriggerMatch[],
   history: PushHistory,
@@ -32,7 +32,7 @@ export function collectPushPlan(
   );
 
   const named = matches.flatMap((match): NamedMatch[] => {
-    const phrase = pickPhrase(match.phrases) ?? preparedPhrases.get(match.decisionID);
+    const phrase = pickPhrase(match.phrases) ?? pickPrepared(match, preparedPhrases);
 
     return phrase === undefined ? [] : [{ match, phrase }];
   });
@@ -72,8 +72,18 @@ function pickPhrase(phrases: readonly string[]): string | undefined {
   return best;
 }
 
+// The words as the matcher counts them: runs of letters and digits, so "red-blue-green" is three.
 function countWords(phrase: string): number {
-  return phrase.trim().split(/\s+/u).length;
+  return phrase.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
+}
+
+function pickPrepared(
+  match: TriggerMatch,
+  preparedPhrases: ReadonlyMap<string, string>,
+): string | undefined {
+  const phrase = preparedPhrases.get(match.decisionID);
+
+  return phrase !== undefined && match.triggers.includes(phrase) ? phrase : undefined;
 }
 
 function buildPlanned(entry: NamedMatch, outcome: PlannedOutcome): PlannedMatch {

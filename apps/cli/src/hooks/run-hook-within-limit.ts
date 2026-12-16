@@ -1,4 +1,5 @@
 import type { CommandResult } from '@zgeoff/orpc-cli';
+import { LOG_LIMIT_MS, appendHookLogWithin } from './append-hook-log-within.ts';
 import type { HookAnswer, HookDeps } from './types.ts';
 
 // Every hook answers within a second, counted from the start of the process. Its work gets this
@@ -19,7 +20,7 @@ export async function runHookWithinLimit(
   limit.cancel();
 
   if (answer.kind === 'failed') {
-    await deps.appendHookLog(hook, answer.reason);
+    await appendHookLogWithin(deps, hook, answer.reason, LOG_LIMIT_MS);
 
     return { kind: 'ok', output: {}, human: answer.reason };
   }

@@ -168,3 +168,17 @@ test('it never reports a push as delivered when it gave up before the daemon ans
 
   expect(listed.stdoutJSON).toMatchObject({ checks: [{ matches: [{ outcome: 'prepared' }] }] });
 });
+
+test('it answers when the hook log never takes the line', async () => {
+  const ctx = await setupTest();
+
+  const hook = await runTestCLI({
+    argv: ['hook', 'user-prompt-submit'],
+    port: ctx.port,
+    stdin: ctx.stdin('add a changelog entry'),
+    startTimer: () => ({ elapsed: Promise.resolve(), cancel: () => {} }),
+    appendHookLog: () => new Promise<void>(() => {}),
+  });
+
+  expect([hook.exitCode, hook.stdout]).toStrictEqual([0, '{}\n']);
+});
