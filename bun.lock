@@ -37,6 +37,7 @@
         "@mindbutter/decisions": "workspace:*",
         "@zgeoff/kysely-bun-sqlite": "catalog:",
         "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
@@ -65,7 +66,10 @@
       "dependencies": {
         "@logtape/logtape": "catalog:",
         "@mindbutter/contract": "workspace:*",
+        "@mindbutter/decisions": "workspace:*",
         "@mindbutter/server": "workspace:*",
+        "@mindbutter/store-sqlite": "workspace:*",
+        "@mindbutter/workspace-git": "workspace:*",
         "@orpc/client": "catalog:",
         "@orpc/contract": "catalog:",
         "@orpc/mcp": "catalog:",

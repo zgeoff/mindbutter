@@ -28,7 +28,10 @@
   "dependencies": {
     "@logtape/logtape": "catalog:",
     "@mindbutter/contract": "workspace:*",
+    "@mindbutter/decisions": "workspace:*",
     "@mindbutter/server": "workspace:*",
+    "@mindbutter/store-sqlite": "workspace:*",
+    "@mindbutter/workspace-git": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
     "@orpc/mcp": "catalog:",

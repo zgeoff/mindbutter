@@ -1,6 +1,8 @@
 #!/usr/bin/env bun
 import { configureSync, defaultTextFormatter } from '@logtape/logtape';
 import { runMindbutter } from './run-mindbutter.ts';
+import { startLocalIndex } from './start-local-index.ts';
+import { startTimer } from './start-timer.ts';
 
 // The entry point owns `process`: it sends the logs to stderr, hands the environment, the streams
 // and the stop signal to the CLI, and sets the exit code. It listens for SIGTERM and SIGINT only once a command waits for them,
@@ -42,4 +44,6 @@ process.exitCode = await runMindbutter({
   readStdin: () => Bun.stdin.text(),
   fetch: (url, init) => fetch(url, init),
   waitForStopSignal,
+  readLocalIndex: (place) => startLocalIndex(process.env, place),
+  startTimer,
 });

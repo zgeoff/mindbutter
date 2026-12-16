@@ -1,6 +1,7 @@
 import { contract } from '@mindbutter/contract';
 import type { CLIConfig } from '@zgeoff/orpc-cli';
 import { buildHookPostToolUseCommand } from './commands/build-hook-post-tool-use-command.ts';
+import { buildHookSessionStartCommand } from './commands/build-hook-session-start-command.ts';
 import { buildServeCommand } from './commands/build-serve-command.ts';
 import { formatDecision } from './human/format-decision.ts';
 import { formatHits } from './human/format-hits.ts';
@@ -9,8 +10,10 @@ import { formatWritten } from './human/format-written.ts';
 import type { CLIDeps } from './types.ts';
 
 // The CLI's shape: one command for each procedure of the contract but the hidden `attachSource`,
-// and the two commands no procedure backs.
-export function buildCLIConfig(deps: Pick<CLIDeps, 'env' | 'readStdin' | 'waitForStopSignal'>) {
+// and the commands no procedure backs.
+export function buildCLIConfig(
+  deps: Pick<CLIDeps, 'env' | 'readStdin' | 'waitForStopSignal' | 'readLocalIndex' | 'startTimer'>,
+) {
   return {
     name: 'mindbutter',
     contract,
@@ -26,6 +29,7 @@ export function buildCLIConfig(deps: Pick<CLIDeps, 'env' | 'readStdin' | 'waitFo
     },
     extra: {
       serve: buildServeCommand(deps),
+      'hook session-start': buildHookSessionStartCommand(deps),
       'hook post-tool-use': buildHookPostToolUseCommand(deps.readStdin),
     },
   } satisfies CLIConfig<typeof contract>;
