@@ -32,6 +32,14 @@ export interface DecisionText {
   readonly why: string;
 }
 
+// Where a phrase stands in one of several texts: the text's index, and the phrase's first character
+// and the character after its last.
+export interface PhraseSpan {
+  readonly textIndex: number;
+  readonly start: number;
+  readonly end: number;
+}
+
 export interface PushedVersion {
   readonly decisionID: DecisionID;
   readonly version: number;
@@ -95,6 +103,10 @@ export interface PushStore {
   // The text of each version asked for that is still current, in one snapshot. A version that a
   // later write replaced, retracted or corrected is left out.
   readonly readDecisionTexts: (versions: readonly PushedVersion[]) => Promise<DecisionText[]>;
+
+  // Where the phrase first matches, by the same rule as `matchTriggers`, in the first text that holds
+  // it, or null when none does.
+  readonly readPhraseSpan: (texts: readonly string[], phrase: string) => Promise<PhraseSpan | null>;
 
   // 0 for a session and transcript with no cursor.
   readonly readCursor: (sessionID: string, transcriptPath: string) => Promise<number>;

@@ -1,5 +1,5 @@
 import type { ListInput, LoggedCheck, PushCheck, PushDeps } from '../types.ts';
-import { findExcerpt } from './find-excerpt.ts';
+import { buildExcerpt } from './build-excerpt.ts';
 
 const DEFAULT_LIMIT = 50;
 
@@ -39,13 +39,7 @@ async function readPushCheck(deps: PushDeps, check: LoggedCheck): Promise<PushCh
     cwd: check.cwd,
     moment: check.moment,
     source: { transcriptPath: check.transcriptPath, from: check.from, to: check.to },
-    matches: check.matches.map((match) => ({
-      decisionID: match.decisionID,
-      version: match.version,
-      phrase: match.phrase,
-      excerpt: texts === null ? null : findExcerpt(texts, match.phrase),
-      outcome: match.outcome,
-    })),
+    matches: await readMatches(deps, check, texts),
   };
 }
 
@@ -73,4 +67,48 @@ async function readCheckedTexts(deps: PushDeps, check: LoggedCheck): Promise<str
       : after;
 
   return owner === null ? [...read.texts] : [owner, ...read.texts];
+}
+
+// Each match with its excerpt. Matches of one phrase share one excerpt, read once.
+async function readMatches(
+  deps: PushDeps,
+  check: LoggedCheck,
+  texts: readonly string[] | null,
+): Promise<PushCheck['matches'][number][]> {
+  const excerpts = new Map<string, string | null>();
+
+  const matches: PushCheck['matches'][number][] = [];
+
+  for (const match of check.matches) {
+    let excerpt = excerpts.get(match.phrase);
+
+    if (excerpt === undefined) {
+      excerpt = texts === null ? null : await readExcerpt(deps, texts, match.phrase);
+
+      excerpts.set(match.phrase, excerpt);
+    }
+
+    matches.push({
+      decisionID: match.decisionID,
+      version: match.version,
+      phrase: match.phrase,
+      excerpt,
+      outcome: match.outcome,
+    });
+  }
+
+  return matches;
+}
+
+// The excerpt around the phrase, found by the matcher's own rule, or null when no text holds it.
+async function readExcerpt(
+  deps: PushDeps,
+  texts: readonly string[],
+  phrase: string,
+): Promise<string | null> {
+  const span = await deps.store.readPhraseSpan(texts, phrase);
+
+  const text = span === null ? undefined : texts[span.textIndex];
+
+  return span === null || text === undefined ? null : buildExcerpt(text, span);
 }

@@ -253,6 +253,29 @@ export function resolvePushMatchContract(): ContractCase[] {
         expect(matches.map((match) => match.version)).toStrictEqual([2]);
       },
     ],
+    [
+      'finds where a phrase matches in the first text that holds it, whatever its case',
+      async (harness) => {
+        const span = await harness.pushStore.readPhraseSpan(
+          ['nothing here', 'Paint the Blue Door now'],
+          'blue door',
+        );
+
+        expect(span).toStrictEqual({ textIndex: 1, start: 10, end: 19 });
+      },
+    ],
+    [
+      'finds no phrase in a longer word, and none for a phrase with no words',
+      async (harness) => {
+        const spans = [
+          await harness.pushStore.readPhraseSpan(['we opened the blue doorway'], 'blue door'),
+          await harness.pushStore.readPhraseSpan(['anything --- here'], '---'),
+          await harness.pushStore.readPhraseSpan([], 'blue door'),
+        ];
+
+        expect(spans).toStrictEqual([null, null, null]);
+      },
+    ],
   ];
 }
 

@@ -9,6 +9,7 @@ import { readLatestVersions } from '../read-latest-versions.ts';
 import type { StoreTables } from '../types.ts';
 import { readChecks } from './read-checks.ts';
 import { readHistory } from './read-history.ts';
+import { readPhraseSpan } from './read-phrase-span.ts';
 import { readStems } from './read-stems.ts';
 
 export interface SQLitePushStore {
@@ -67,6 +68,7 @@ export function createPushStore(
         versions.filter((version) => triggers.isCurrent(version.decisionID, version.version)),
       );
     },
+    readPhraseSpan: (texts, phrase) => readPhraseSpan(db, texts, phrase),
     readCursor: async (sessionID, transcriptPath) => {
       const row = await db
         .selectFrom('push_cursors')

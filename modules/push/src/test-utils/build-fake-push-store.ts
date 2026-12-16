@@ -3,6 +3,7 @@ import { buildTriggerIndex } from '../match/build-trigger-index.ts';
 import { readDecisionTexts } from '../match/read-decision-texts.ts';
 import type { LoggedCheck, PushHistory, PushListQuery, PushStore } from '../types.ts';
 import { buildLowercaseTokenizer } from './build-lowercase-tokenizer.ts';
+import { findLowercaseSpan } from './find-lowercase-span.ts';
 
 // The in-memory second adapter of PushStore, on the decisions of the DecisionStore it is given. It
 // matches lower-cased words with no stemming, so the stemming tests run only against store-sqlite.
@@ -35,6 +36,7 @@ export function buildFakePushStore(decisions: Pick<DecisionStore, 'readSnapshot'
         versions.filter((version) => triggers.isCurrent(version.decisionID, version.version)),
       );
     },
+    readPhraseSpan: (texts, phrase) => Promise.resolve(findLowercaseSpan(texts, phrase)),
     readCursor: (sessionID, transcriptPath) =>
       Promise.resolve(cursors.get(buildCursorKey(sessionID, transcriptPath)) ?? 0),
     readHistory: (sessionID, nowMs) => {

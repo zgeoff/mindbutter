@@ -148,3 +148,18 @@ test('it counts the words of a phrase as SQLite tokenizes them, a decomposed acc
 
   expect(matches.map((match) => match.wordCounts)).toStrictEqual([new Map([['résume review', 2]])]);
 });
+
+test.each([
+  ['a plural', 'paint the Blue Doors today', 'blue door', { textIndex: 0, start: 10, end: 20 }],
+  [
+    'an accented word',
+    'my résumé reviews are due',
+    'resume review',
+    { textIndex: 0, start: 3, end: 17 },
+  ],
+])('it finds a phrase by its stems in %s', async (_name, text, phrase, span) => {
+  const ctx = await setupTest();
+  const found = await ctx.pushStore.readPhraseSpan([text], phrase);
+
+  expect(found).toStrictEqual(span);
+});
