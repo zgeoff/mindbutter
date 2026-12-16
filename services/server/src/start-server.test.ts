@@ -569,11 +569,12 @@ test('it lists the push log over RPC and over MCP, with the excerpt of the match
 });
 
 test.each([
-  ['the first check after the start, with one match', 'I will paint widget77 alpha.', 1],
-  ['a check that every decision matches', 'I will paint the blue door.', 3],
+  ['the first check after the start, with one match', 0, 'I will paint widget77 alpha.', 1],
+  ['a check after an earlier one, with one match', 1, 'I will paint widget77 alpha.', 1],
+  ['a check that every decision matches', 0, 'I will paint the blue door.', 3],
 ])(
   'it answers pushes.check within 200 ms with 10,000 decisions in the store: %s',
-  async (_name, agentText, pushedCount) => {
+  async (_name, earlierChecks, agentText, pushedCount) => {
     const folder = createTempDir('mindbutter-test-ten-thousand');
     const dbPath = join(folder.path, 'mindbutter.db');
     const transcriptPath = join(folder.path, 'session.jsonl');
@@ -609,6 +610,16 @@ test.each([
     );
 
     await Bun.write(transcriptPath, buildAssistantLine(agentText));
+
+    for (let index = 0; index < earlierChecks; index += 1) {
+      await client.pushes.check({
+        sessionID: `earlier-${index}`,
+        cwd: folder.path,
+        transcriptPath,
+        moment: 'tool',
+        prompt: null,
+      });
+    }
 
     const startedMs = performance.now();
 
