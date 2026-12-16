@@ -39,11 +39,11 @@ await client.decisions.record({
 Correct it, retract it, read it, list, search and build the index:
 
 ```ts
-await client.decisions.correct({ decisionID: 'dec_7Hq2', version: 1, changes: { holds: 'everywhere' }, reason: 'The owner said this holds in every repo.', ...writer });
+await client.decisions.correct({ decisionID: 'dec_7Hq2', latestVersion: 1, changes: { holds: 'everywhere' }, reason: 'The owner said this holds in every repo.', ...writer });
 // → { kind: 'corrected', decisionID: 'dec_7Hq2', version: 2 }
 //   or throws ORPCError STALE_VERSION, data { decisionID: 'dec_7Hq2', current: 2 }
 
-await client.decisions.retract({ decisionID: 'dec_7Hq2', version: 2, reason: 'An agent chose this; the owner never did.', ...writer });
+await client.decisions.retract({ decisionID: 'dec_7Hq2', latestVersion: 2, reason: 'An agent chose this; the owner never did.', ...writer });
 // → { kind: 'retracted', decisionID: 'dec_7Hq2', version: 3 }
 
 await client.decisions.get({ decisionID: 'dec_7Hq2' });
@@ -90,13 +90,13 @@ interface DecisionFields {
 type RecordInput = DecisionFields & Writer;
 type CorrectInput = Writer & {
   decisionID: DecisionID;
-  version: number; // the latest version the agent read
+  latestVersion: number; // the latest version the agent read
   // At least one field; `replaces` replaces the whole list; `where` fixes where the decision holds.
   changes: Partial<DecisionFields & { where: Decision['where'] }>;
   reason: string; // not empty
   restore?: true; // required to correct a retracted decision, which makes it current again
 };
-type RetractInput = Writer & { decisionID: DecisionID; version: number; reason: string };
+type RetractInput = Writer & { decisionID: DecisionID; latestVersion: number; reason: string };
 type Written = { kind: 'recorded' | 'corrected' | 'retracted'; decisionID: DecisionID; version: number };
 
 // Typed errors, each declared on the procedures that return it, with its data:
@@ -209,6 +209,15 @@ mindbutter serve                # the daemon: RPC at /rpc and MCP at /mcp on 127
   decisions it left out, and the owner uses `list` to see what the store holds.
 - **A correction of a retracted decision needs `restore`.** An agent fixing a typo on a retracted
   record would otherwise bring it back by accident.
+
+- **The version the agent read is `latestVersion`.** `@zgeoff/orpc-cli` reserves `--version` for the
+  CLI's own version, so a field named `version` on `correct` and `retract` gives no command.
+- **The CLI names a flag by kebab-casing its field,** so `sessionID` is `--session-i-d` and
+  `decisionID` is the positional `<decision-i-d>`. The index header gives the exact flag.
+- **`search` and `index` are placeholders until their parts land.** `search` ranks by keywords in
+  each decision's title, trigger phrases and owner words, and returns `searchMode: 'keyword'`.
+  `index` lists the decision titles that hold at the place, under the header that carries the
+  session ID.
 
 ## Builder decides
 

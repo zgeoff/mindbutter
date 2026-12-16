@@ -14,6 +14,7 @@ interface TestCLIRun {
 export async function runTestCLI(run: TestCLIRun) {
   const stdout: string[] = [];
   const stderr: string[] = [];
+  const logs: string[] = [];
 
   const exitCode = await runMindbutter({
     argv: run.argv,
@@ -31,8 +32,28 @@ export async function runTestCLI(run: TestCLIRun) {
     readStdin: () => Promise.resolve(run.stdin ?? ''),
     fetch: (url, init) => fetch(url, init),
     waitForStopSignal: run.waitForStopSignal ?? (() => Promise.resolve()),
-    writeLog: () => null,
+    writeLog: (text) => {
+      logs.push(text);
+    },
   });
 
-  return { exitCode, stdout: stdout.join(''), stderr: stderr.join('') };
+  return {
+    exitCode,
+    stdout: stdout.join(''),
+    stderr: stderr.join(''),
+    stdoutJSON: parseJSON(stdout.join('')),
+    stderrJSON: parseJSON(stderr.join('')),
+    logs,
+  };
+}
+
+// The JSON that the CLI printed, or undefined when it printed none.
+function parseJSON(text: string): unknown {
+  try {
+    const value: unknown = JSON.parse(text);
+
+    return value;
+  } catch {
+    return undefined;
+  }
 }

@@ -1,7 +1,7 @@
 import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 
-export interface AttachSourceCall {
+interface AttachSourceCall {
   readonly decisionID: string;
   readonly version: number;
   readonly transcriptPath: string;

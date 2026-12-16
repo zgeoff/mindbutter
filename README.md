@@ -14,13 +14,15 @@
 agent that needs them. Its store holds small decisions made inside a piece of work and broad ones
 that hold everywhere. It keeps decisions only, and leaves out the permissions you grant agents. It
 has the decisions module, which records, corrects, retracts and reads decisions, with a SQLite store
-and a git workspace reader behind it. The CLI is a placeholder.
+and a git workspace reader behind it. A local daemon serves the decisions over RPC and MCP, and the
+CLI calls it.
 
 ## Quick start
 
 ```sh
 bun install
-bun apps/cli/src/cli.ts --help
+bun apps/cli/src/main.ts serve &
+bun apps/cli/src/main.ts decisions list --human
 ```
 
 ## Checks

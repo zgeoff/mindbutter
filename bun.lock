@@ -60,15 +60,11 @@
       "name": "@mindbutter/cli",
       "version": "0.0.1",
       "bin": {
-        "mindbutter": "./src/cli.ts",
+        "mindbutter": "./src/main.ts",
       },
       "dependencies": {
-        "@logtape/logtape": "catalog:",
         "@mindbutter/contract": "workspace:*",
-        "@mindbutter/decisions": "workspace:*",
         "@mindbutter/server": "workspace:*",
-        "@mindbutter/store-sqlite": "workspace:*",
-        "@mindbutter/workspace-git": "workspace:*",
         "@orpc/client": "catalog:",
         "@orpc/contract": "catalog:",
         "@orpc/mcp": "catalog:",
@@ -90,9 +86,6 @@
         "@orpc/openapi": "catalog:",
         "tiny-invariant": "catalog:",
         "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@zgeoff/testing": "catalog:",
       },
     },
     "modules/decisions": {

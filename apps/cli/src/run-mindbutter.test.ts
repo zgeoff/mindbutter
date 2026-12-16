@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { startTestServer } from '@mindbutter/server/test-utils/start-test-server';
 import { buildRecordJSON } from './test-utils/build-record-json.ts';
+import { parseWritten } from './test-utils/parse-written.ts';
 import { runTestCLI } from './test-utils/run-test-cli.ts';
 
 async function setupTest() {
@@ -24,7 +25,7 @@ test('it records a decision with the folder and the session filled in', async ()
   const ctx = await setupTest();
   const recorded = await ctx.run(['decisions', 'record', '--input', ctx.record]);
 
-  expect([recorded.exitCode, JSON.parse(recorded.stdout)]).toStrictEqual([
+  expect([recorded.exitCode, recorded.stdoutJSON]).toStrictEqual([
     0,
     { kind: 'recorded', decisionID: expect.stringMatching(/^dec_/u), version: 1 },
   ]);
@@ -40,11 +41,11 @@ test('it keeps the session that the input gives over the environment', async () 
     buildRecordJSON({ sessionID: 'other-session' }),
   ]);
 
-  const decisionID = JSON.parse(recorded.stdout).decisionID;
+  const written = parseWritten(recorded.stdout);
 
-  const read = await ctx.run(['decisions', 'get', decisionID]);
+  const read = await ctx.run(['decisions', 'get', written.decisionID]);
 
-  expect(JSON.parse(read.stdout).where.sessionID).toBe('other-session');
+  expect(read.stdoutJSON).toMatchObject({ where: { sessionID: 'other-session' } });
 });
 
 test('it lists decisions of every session, because list takes no place from the environment', async () => {
@@ -59,14 +60,16 @@ test('it lists decisions of every session, because list takes no place from the 
 
   const listed = await ctx.run(['decisions', 'list']);
 
-  expect(JSON.parse(listed.stdout).decisions).toHaveLength(1);
+  expect(listed.stdoutJSON).toMatchObject({ decisions: [{ decisionID: expect.any(String) }] });
 });
 
 test('it fills the folder and the session into the index command, which takes no flag', async () => {
   const ctx = await setupTest();
   const result = await ctx.run(['decisions', 'index']);
 
-  expect(JSON.parse(result.stdout).text).toContain(`Session ID: ${ctx.session}`);
+  expect(result.stdoutJSON).toMatchObject({
+    text: expect.stringContaining(`Session ID: ${ctx.session}`),
+  });
 });
 
 test('it prints readable text with --human', async () => {
@@ -80,7 +83,7 @@ test('it exits 1 with the typed error of a refusal', async () => {
   const ctx = await setupTest();
   const result = await ctx.run(['decisions', 'get', 'dec_missing']);
 
-  expect([result.exitCode, JSON.parse(result.stderr)]).toStrictEqual([
+  expect([result.exitCode, result.stderrJSON]).toStrictEqual([
     1,
     {
       error: {
@@ -110,9 +113,7 @@ test('it attaches the transcript place of an MCP write through the post-tool-use
   const ctx = await setupTest();
   const recorded = await ctx.run(['decisions', 'record', '--input', ctx.record]);
 
-  const written = JSON.parse(recorded.stdout);
-  const decisionID = written.decisionID;
-  const version = written.version;
+  const written = parseWritten(recorded.stdout);
 
   const hook = await ctx.run(
     ['hook', 'post-tool-use'],
@@ -120,21 +121,19 @@ test('it attaches the transcript place of an MCP write through the post-tool-use
       tool_name: 'mcp__mindbutter__mindbutter_decisions_record',
       tool_use_id: 'toolu_01',
       transcript_path: '/home/ada/.claude/projects/kite/s1.jsonl',
-      tool_response: { structuredContent: { kind: 'recorded', decisionID, version } },
+      tool_response: { structuredContent: { kind: 'recorded', ...written } },
     }),
   );
 
-  const read = await ctx.run(['decisions', 'get', decisionID]);
+  const read = await ctx.run(['decisions', 'get', written.decisionID]);
 
-  expect([
-    hook.exitCode,
-    hook.stdout,
-    JSON.parse(read.stdout).versions[0].transcript,
-  ]).toStrictEqual([
-    0,
-    '{}\n',
-    { path: '/home/ada/.claude/projects/kite/s1.jsonl', toolUseID: 'toolu_01' },
-  ]);
+  expect([hook.exitCode, hook.stdout]).toStrictEqual([0, '{}\n']);
+
+  expect(read.stdoutJSON).toMatchObject({
+    versions: [
+      { transcript: { path: '/home/ada/.claude/projects/kite/s1.jsonl', toolUseID: 'toolu_01' } },
+    ],
+  });
 });
 
 test('it ignores a hook call for another tool', async () => {

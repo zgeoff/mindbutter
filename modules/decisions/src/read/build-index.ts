@@ -1,7 +1,7 @@
 import type { DecisionSummary, Holds, IndexResult, Place, Where } from '../types.ts';
 
 // The index's character limit, as decision 0007 sets it.
-export const INDEX_LIMIT = 10_000;
+const INDEX_LIMIT = 10_000;
 
 // Room kept for the count line.
 const COUNT_LINE_RESERVE = 300;

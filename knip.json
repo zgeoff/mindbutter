@@ -4,6 +4,6 @@
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
   "workspaces": {
     ".": { "entry": ["rig.config.ts"] },
-    "{modules,adapters}/*": { "entry": ["src/**/*.test.ts"] }
+    "{apps,services,modules,adapters,libs}/*": { "entry": ["src/**/*.test.ts"] }
   }
 }

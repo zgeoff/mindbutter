@@ -5,7 +5,9 @@ const config = buildCLIConfig({
   env: {},
   readStdin: () => Promise.resolve(''),
   waitForStopSignal: () => Promise.resolve(),
-  writeLog: () => null,
+  writeLog: (text) => {
+    process.stderr.write(text);
+  },
 });
 
 await Bun.write(new URL('../apps/cli/cli.json', import.meta.url), buildCLISnapshot(config));

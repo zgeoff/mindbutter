@@ -21,7 +21,11 @@
           },
           "data": {}
         },
-        "required": ["defined", "code", "message"]
+        "required": [
+          "defined",
+          "code",
+          "message"
+        ]
       },
       "NotFound": {
         "title": "NOT_FOUND",
@@ -43,11 +47,18 @@
                 "type": "string"
               }
             },
-            "required": ["decisionID"],
+            "required": [
+              "decisionID"
+            ],
             "additionalProperties": false
           }
         },
-        "required": ["defined", "code", "message", "data"]
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "data"
+        ]
       },
       "ReplacesWider": {
         "title": "REPLACES_WIDER",
@@ -69,11 +80,18 @@
                 "type": "string"
               }
             },
-            "required": ["decisionID"],
+            "required": [
+              "decisionID"
+            ],
             "additionalProperties": false
           }
         },
-        "required": ["defined", "code", "message", "data"]
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "data"
+        ]
       },
       "NoRepo": {
         "title": "NO_REPO",
@@ -95,11 +113,18 @@
                 "type": "string"
               }
             },
-            "required": ["cwd"],
+            "required": [
+              "cwd"
+            ],
             "additionalProperties": false
           }
         },
-        "required": ["defined", "code", "message", "data"]
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "data"
+        ]
       },
       "NoBranch": {
         "title": "NO_BRANCH",
@@ -121,11 +146,18 @@
                 "type": "string"
               }
             },
-            "required": ["cwd"],
+            "required": [
+              "cwd"
+            ],
             "additionalProperties": false
           }
         },
-        "required": ["defined", "code", "message", "data"]
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "data"
+        ]
       },
       "Retracted": {
         "title": "RETRACTED",
@@ -147,11 +179,18 @@
                 "type": "string"
               }
             },
-            "required": ["decisionID"],
+            "required": [
+              "decisionID"
+            ],
             "additionalProperties": false
           }
         },
-        "required": ["defined", "code", "message", "data"]
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "data"
+        ]
       },
       "StaleVersion": {
         "title": "STALE_VERSION",
@@ -178,11 +217,19 @@
                 "maximum": 9007199254740991
               }
             },
-            "required": ["decisionID", "current"],
+            "required": [
+              "decisionID",
+              "current"
+            ],
             "additionalProperties": false
           }
         },
-        "required": ["defined", "code", "message", "data"]
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "data"
+        ]
       },
       "ReplacesCycle": {
         "title": "REPLACES_CYCLE",
@@ -207,11 +254,18 @@
                 }
               }
             },
-            "required": ["decisionIDs"],
+            "required": [
+              "decisionIDs"
+            ],
             "additionalProperties": false
           }
         },
-        "required": ["defined", "code", "message", "data"]
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "data"
+        ]
       },
       "AlreadyRetracted": {
         "title": "ALREADY_RETRACTED",
@@ -233,11 +287,18 @@
                 "type": "string"
               }
             },
-            "required": ["decisionID"],
+            "required": [
+              "decisionID"
+            ],
             "additionalProperties": false
           }
         },
-        "required": ["defined", "code", "message", "data"]
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "data"
+        ]
       }
     }
   },
@@ -285,13 +346,21 @@
                           "description": "Why the owner turned it down."
                         }
                       },
-                      "required": ["option", "why"]
+                      "required": [
+                        "option",
+                        "why"
+                      ]
                     },
                     "description": "The options the owner turned down. Pass an empty list when the owner weighed no other option."
                   },
                   "holds": {
                     "type": "string",
-                    "enum": ["session", "branch", "repo", "everywhere"],
+                    "enum": [
+                      "session",
+                      "branch",
+                      "repo",
+                      "everywhere"
+                    ],
                     "description": "Where the decision holds. session: this session only. branch: the branch it was made on. repo: every branch of the repo. everywhere: every repo."
                   },
                   "replaces": {
@@ -363,7 +432,11 @@
                   "properties": {
                     "kind": {
                       "type": "string",
-                      "enum": ["recorded", "corrected", "retracted"]
+                      "enum": [
+                        "recorded",
+                        "corrected",
+                        "retracted"
+                      ]
                     },
                     "decisionID": {
                       "type": "string"
@@ -375,7 +448,11 @@
                       "description": "The version this write made. Pass it as `version` to correct or retract the decision later."
                     }
                   },
-                  "required": ["kind", "decisionID", "version"],
+                  "required": [
+                    "kind",
+                    "decisionID",
+                    "version"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -497,13 +574,21 @@
                               "description": "Why the owner turned it down."
                             }
                           },
-                          "required": ["option", "why"]
+                          "required": [
+                            "option",
+                            "why"
+                          ]
                         },
                         "description": "The options the owner turned down. Pass an empty list when the owner weighed no other option."
                       },
                       "holds": {
                         "type": "string",
-                        "enum": ["session", "branch", "repo", "everywhere"],
+                        "enum": [
+                          "session",
+                          "branch",
+                          "repo",
+                          "everywhere"
+                        ],
                         "description": "Where the decision holds. session: this session only. branch: the branch it was made on. repo: every branch of the repo. everywhere: every repo."
                       },
                       "replaces": {
@@ -536,18 +621,28 @@
                         "properties": {
                           "repo": {
                             "description": "The repo as host and path, such as github.com/acme/kite, or null outside a repo.",
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "branch": {
                             "description": "The branch, or null outside a repo or on a detached HEAD.",
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "sessionID": {
                             "type": "string",
                             "description": "The session the decision was made in."
                           }
                         },
-                        "required": ["repo", "branch", "sessionID"]
+                        "required": [
+                          "repo",
+                          "branch",
+                          "sessionID"
+                        ]
                       }
                     },
                     "description": "The fields to change, each with its new value. Give at least one."
@@ -586,7 +681,11 @@
                   "properties": {
                     "kind": {
                       "type": "string",
-                      "enum": ["recorded", "corrected", "retracted"]
+                      "enum": [
+                        "recorded",
+                        "corrected",
+                        "retracted"
+                      ]
                     },
                     "decisionID": {
                       "type": "string"
@@ -598,7 +697,11 @@
                       "description": "The version this write made. Pass it as `version` to correct or retract the decision later."
                     }
                   },
-                  "required": ["kind", "decisionID", "version"],
+                  "required": [
+                    "kind",
+                    "decisionID",
+                    "version"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -699,7 +802,14 @@
                     "description": "Why the record is withdrawn, such as \"An agent chose this; the owner never did.\""
                   }
                 },
-                "required": ["cwd", "sessionID", "agent", "decisionID", "latestVersion", "reason"]
+                "required": [
+                  "cwd",
+                  "sessionID",
+                  "agent",
+                  "decisionID",
+                  "latestVersion",
+                  "reason"
+                ]
               }
             }
           }
@@ -714,7 +824,11 @@
                   "properties": {
                     "kind": {
                       "type": "string",
-                      "enum": ["recorded", "corrected", "retracted"]
+                      "enum": [
+                        "recorded",
+                        "corrected",
+                        "retracted"
+                      ]
                     },
                     "decisionID": {
                       "type": "string"
@@ -726,7 +840,11 @@
                       "description": "The version this write made. Pass it as `version` to correct or retract the decision later."
                     }
                   },
-                  "required": ["kind", "decisionID", "version"],
+                  "required": [
+                    "kind",
+                    "decisionID",
+                    "version"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -788,7 +906,9 @@
                     "description": "A decision's ID, such as dec_7Hq2, as the tools that write and list decisions return it."
                   }
                 },
-                "required": ["decisionID"]
+                "required": [
+                  "decisionID"
+                ]
               }
             }
           }
@@ -809,23 +929,37 @@
                       "properties": {
                         "repo": {
                           "description": "The repo as host and path, such as github.com/acme/kite, or null outside a repo.",
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "branch": {
                           "description": "The branch, or null outside a repo or on a detached HEAD.",
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "sessionID": {
                           "type": "string",
                           "description": "The session the decision was made in."
                         }
                       },
-                      "required": ["repo", "branch", "sessionID"],
+                      "required": [
+                        "repo",
+                        "branch",
+                        "sessionID"
+                      ],
                       "additionalProperties": false
                     },
                     "state": {
                       "type": "string",
-                      "enum": ["current", "replaced", "retracted"],
+                      "enum": [
+                        "current",
+                        "replaced",
+                        "retracted"
+                      ],
                       "description": "current: the decision stands. replaced: a newer decision replaced it. retracted: it was never the owner's decision."
                     },
                     "replacedBy": {
@@ -872,14 +1006,22 @@
                                   "description": "Why the owner turned it down."
                                 }
                               },
-                              "required": ["option", "why"],
+                              "required": [
+                                "option",
+                                "why"
+                              ],
                               "additionalProperties": false
                             },
                             "description": "The options the owner turned down. Pass an empty list when the owner weighed no other option."
                           },
                           "holds": {
                             "type": "string",
-                            "enum": ["session", "branch", "repo", "everywhere"],
+                            "enum": [
+                              "session",
+                              "branch",
+                              "repo",
+                              "everywhere"
+                            ],
                             "description": "Where the decision holds. session: this session only. branch: the branch it was made on. repo: every branch of the repo. everywhere: every repo."
                           },
                           "replaces": {
@@ -923,7 +1065,9 @@
                                     "const": "recorded"
                                   }
                                 },
-                                "required": ["kind"],
+                                "required": [
+                                  "kind"
+                                ],
                                 "additionalProperties": false
                               },
                               {
@@ -937,7 +1081,10 @@
                                     "type": "string"
                                   }
                                 },
-                                "required": ["kind", "reason"],
+                                "required": [
+                                  "kind",
+                                  "reason"
+                                ],
                                 "additionalProperties": false
                               },
                               {
@@ -951,7 +1098,10 @@
                                     "type": "string"
                                   }
                                 },
-                                "required": ["kind", "reason"],
+                                "required": [
+                                  "kind",
+                                  "reason"
+                                ],
                                 "additionalProperties": false
                               }
                             ]
@@ -980,7 +1130,12 @@
                                 "description": "When this version was written, as ISO 8601 in UTC."
                               }
                             },
-                            "required": ["cwd", "sessionID", "agent", "writtenAt"],
+                            "required": [
+                              "cwd",
+                              "sessionID",
+                              "agent",
+                              "writtenAt"
+                            ],
                             "additionalProperties": false
                           },
                           "where": {
@@ -988,18 +1143,28 @@
                             "properties": {
                               "repo": {
                                 "description": "The repo as host and path, such as github.com/acme/kite, or null outside a repo.",
-                                "type": ["string", "null"]
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "branch": {
                                 "description": "The branch, or null outside a repo or on a detached HEAD.",
-                                "type": ["string", "null"]
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "sessionID": {
                                 "type": "string",
                                 "description": "The session the decision was made in."
                               }
                             },
-                            "required": ["repo", "branch", "sessionID"],
+                            "required": [
+                              "repo",
+                              "branch",
+                              "sessionID"
+                            ],
                             "additionalProperties": false
                           },
                           "transcript": {
@@ -1014,7 +1179,10 @@
                                     "type": "string"
                                   }
                                 },
-                                "required": ["path", "toolUseID"],
+                                "required": [
+                                  "path",
+                                  "toolUseID"
+                                ],
                                 "additionalProperties": false
                               },
                               {
@@ -1044,7 +1212,13 @@
                       "description": "Every version, oldest first."
                     }
                   },
-                  "required": ["decisionID", "where", "state", "replacedBy", "versions"],
+                  "required": [
+                    "decisionID",
+                    "where",
+                    "state",
+                    "replacedBy",
+                    "versions"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -1094,13 +1268,22 @@
                   "holds": {
                     "description": "List only decisions on this rung. With cwd and sessionID, the rung the index shows a decision on; without, the rung it is stored on.",
                     "type": "string",
-                    "enum": ["session", "branch", "repo", "everywhere"]
+                    "enum": [
+                      "session",
+                      "branch",
+                      "repo",
+                      "everywhere"
+                    ]
                   },
                   "states": {
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": ["current", "replaced", "retracted"],
+                      "enum": [
+                        "current",
+                        "replaced",
+                        "retracted"
+                      ],
                       "description": "current: the decision stands. replaced: a newer decision replaced it. retracted: it was never the owner's decision."
                     },
                     "description": "The states to include. Leave it out to include only current decisions."
@@ -1135,7 +1318,12 @@
                           },
                           "holds": {
                             "type": "string",
-                            "enum": ["session", "branch", "repo", "everywhere"],
+                            "enum": [
+                              "session",
+                              "branch",
+                              "repo",
+                              "everywhere"
+                            ],
                             "description": "Where the decision holds. session: this session only. branch: the branch it was made on. repo: every branch of the repo. everywhere: every repo."
                           },
                           "where": {
@@ -1143,23 +1331,37 @@
                             "properties": {
                               "repo": {
                                 "description": "The repo as host and path, such as github.com/acme/kite, or null outside a repo.",
-                                "type": ["string", "null"]
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "branch": {
                                 "description": "The branch, or null outside a repo or on a detached HEAD.",
-                                "type": ["string", "null"]
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "sessionID": {
                                 "type": "string",
                                 "description": "The session the decision was made in."
                               }
                             },
-                            "required": ["repo", "branch", "sessionID"],
+                            "required": [
+                              "repo",
+                              "branch",
+                              "sessionID"
+                            ],
                             "additionalProperties": false
                           },
                           "state": {
                             "type": "string",
-                            "enum": ["current", "replaced", "retracted"],
+                            "enum": [
+                              "current",
+                              "replaced",
+                              "retracted"
+                            ],
                             "description": "current: the decision stands. replaced: a newer decision replaced it. retracted: it was never the owner's decision."
                           },
                           "version": {
@@ -1186,7 +1388,9 @@
                       }
                     }
                   },
-                  "required": ["decisions"],
+                  "required": [
+                    "decisions"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -1231,13 +1435,21 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": ["current", "replaced", "retracted"],
+                      "enum": [
+                        "current",
+                        "replaced",
+                        "retracted"
+                      ],
                       "description": "current: the decision stands. replaced: a newer decision replaced it. retracted: it was never the owner's decision."
                     },
                     "description": "The states to include. Leave it out to include only current decisions."
                   }
                 },
-                "required": ["cwd", "sessionID", "query"]
+                "required": [
+                  "cwd",
+                  "sessionID",
+                  "query"
+                ]
               }
             }
           }
@@ -1252,7 +1464,11 @@
                   "properties": {
                     "searchMode": {
                       "type": "string",
-                      "enum": ["hybrid", "keyword", "keyword-fallback"],
+                      "enum": [
+                        "hybrid",
+                        "keyword",
+                        "keyword-fallback"
+                      ],
                       "description": "How the matches were ranked: hybrid by keywords and meaning, keyword by keywords only, keyword-fallback by keywords because the meaning search was not ready."
                     },
                     "unencoded": {
@@ -1274,7 +1490,12 @@
                           },
                           "holds": {
                             "type": "string",
-                            "enum": ["session", "branch", "repo", "everywhere"],
+                            "enum": [
+                              "session",
+                              "branch",
+                              "repo",
+                              "everywhere"
+                            ],
                             "description": "Where the decision holds. session: this session only. branch: the branch it was made on. repo: every branch of the repo. everywhere: every repo."
                           },
                           "where": {
@@ -1282,23 +1503,37 @@
                             "properties": {
                               "repo": {
                                 "description": "The repo as host and path, such as github.com/acme/kite, or null outside a repo.",
-                                "type": ["string", "null"]
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "branch": {
                                 "description": "The branch, or null outside a repo or on a detached HEAD.",
-                                "type": ["string", "null"]
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "sessionID": {
                                 "type": "string",
                                 "description": "The session the decision was made in."
                               }
                             },
-                            "required": ["repo", "branch", "sessionID"],
+                            "required": [
+                              "repo",
+                              "branch",
+                              "sessionID"
+                            ],
                             "additionalProperties": false
                           },
                           "state": {
                             "type": "string",
-                            "enum": ["current", "replaced", "retracted"],
+                            "enum": [
+                              "current",
+                              "replaced",
+                              "retracted"
+                            ],
                             "description": "current: the decision stands. replaced: a newer decision replaced it. retracted: it was never the owner's decision."
                           },
                           "version": {
@@ -1335,7 +1570,11 @@
                       }
                     }
                   },
-                  "required": ["searchMode", "unencoded", "hits"],
+                  "required": [
+                    "searchMode",
+                    "unencoded",
+                    "hits"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -1366,7 +1605,10 @@
                     "description": "Your own session ID, copied from the header of the mindbutter index, such as 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40. On the CLI, leave it out to use CLAUDE_CODE_SESSION_ID."
                   }
                 },
-                "required": ["cwd", "sessionID"]
+                "required": [
+                  "cwd",
+                  "sessionID"
+                ]
               }
             }
           }
@@ -1396,7 +1638,11 @@
                       "description": "How many decision lines the text left out to stay inside its limit."
                     }
                   },
-                  "required": ["text", "shown", "dropped"],
+                  "required": [
+                    "text",
+                    "shown",
+                    "dropped"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -1437,7 +1683,12 @@
                     "description": "The ID of the tool call that wrote the version."
                   }
                 },
-                "required": ["decisionID", "version", "transcriptPath", "toolUseID"]
+                "required": [
+                  "decisionID",
+                  "version",
+                  "transcriptPath",
+                  "toolUseID"
+                ]
               }
             }
           }
@@ -1455,7 +1706,9 @@
                       "const": "attached"
                     }
                   },
-                  "required": ["kind"],
+                  "required": [
+                    "kind"
+                  ],
                   "additionalProperties": false
                 }
               }
