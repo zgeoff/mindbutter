@@ -40,9 +40,8 @@ and a compaction. `UserPromptSubmit` checks the owner's message, and `PostToolUs
 }
 ```
 
-Register the MCP server under the name `mindbutter`, because the post-tool-use hook attaches a write
-only for a tool named `mcp__mindbutter__` followed by the tool's name. Run this command to add the
-server to `~/.claude.json`.
+Register the MCP server as `mindbutter` in `~/.claude.json`. The post-tool-use hook links a write to
+the transcript only when the tool name starts with `mcp__mindbutter__`.
 
 ```sh
 claude mcp add --transport http --scope user mindbutter http://127.0.0.1:4917/mcp
@@ -103,11 +102,14 @@ If a hook times out or fails, check `mindbutter/hook.log` under `$XDG_STATE_HOME
 
 To change the port or database, set `MINDBUTTER_PORT` or `MINDBUTTER_DB` for both the server and the
 hooks. Use an absolute path for the SQLite file. By default, mindbutter listens on port 4917 and
-stores decisions under `$XDG_DATA_HOME`. If you change the port, update the MCP URL too.
+stores decisions under `$XDG_DATA_HOME` (default `~/.local/share`). If you change the port, update
+the MCP URL too.
 
 ## Search by meaning
 
-You can skip `bun run models` for keyword search. To search by meaning, run it once from the repo
-root and restart the server. Bun downloads about 23 MB to `$MINDBUTTER_MODEL_DIR` or under
-`$XDG_DATA_HOME`. The download script verifies each file against its SHA-256 checksum. If the server
-can't load the model, it logs the reason and searches by keyword.
+To search by meaning, run `bun run models` once from the repo root and restart the server. For
+keyword search alone, skip this step.
+
+Bun downloads about 23 MB to `$MINDBUTTER_MODEL_DIR` or under `$XDG_DATA_HOME`. The download script
+verifies each file against its SHA-256 checksum. If the server can't load the model, it logs the
+reason and searches by keyword.

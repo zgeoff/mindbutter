@@ -12,8 +12,7 @@
   </p>
 </div>
 
-**mindbutter** remembers what you decide in one coding session so you don't have to tell the next
-agent all over again.
+**mindbutter** remembers your decisions across Claude Code and Codex sessions on the same machine.
 
 ```text
 You → Claude Code     In this repo, keep postal codes as strings.
@@ -45,8 +44,9 @@ mindbutter decisions list --human
 ```
 
 On a fresh install you'll see `No decisions.`
-[Connect Claude Code or Codex](./docs/guides/install.md), then ask your agent to remember a decision
-for this repo. Start a fresh session in the same repo and ask why you made that choice.
+[Connect Claude Code or Codex](./docs/guides/install.md), then tell your agent what you chose for
+this repo and why. Ask it to record the decision. Start a fresh session in the same repo and ask why
+you made that choice.
 
 ## Features
 
