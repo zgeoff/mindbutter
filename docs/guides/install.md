@@ -1,6 +1,6 @@
 # Install the hooks and the MCP server
 
-Follow the [quick start](../../README.md#quick-start) to put `mindbutter` on your PATH. Keep
+Follow the [installation steps](../../README.md#installation) to put `mindbutter` on your PATH. Keep
 `mindbutter serve` running. Add the hooks and the MCP server to [Claude Code](#claude-code),
 [Codex](#codex) or both.
 

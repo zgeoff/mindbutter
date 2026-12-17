@@ -7,72 +7,69 @@
 
   <p>
     <a href="./docs/README.md">Documentation</a> •
-    <a href="#quick-start">Quick start</a> •
-    <a href="./docs/guides/install.md">Connect Claude Code or Codex</a>
+    <a href="#installation">Installation</a> •
+    <a href="#features">Features</a>
   </p>
 </div>
 
-**mindbutter** remembers your decisions across Claude Code and Codex sessions on the same machine.
+You told Claude why you're not using that dumb library for the 9th time. Now Codex has just
+suggested it again. Ugh.
+
+**mindbutter** remembers your decisions so you don't have to keep making them.
 
 ```text
-You → Claude Code     In this repo, keep postal codes as strings.
-                      We lost the leading zero in 02139 on the last import.
+You      We're not using left-pad. I'm pretty confident
+         we can handle padding a string ourselves.
 
-You → Codex           Add a postal code column to the customer export.
-      Codex           I'll use a string and check that 02139 survives the export.
+Claude   Fair enough. I've recorded that for this repo.
+
+                      ... three weeks later ...
+
+You      Hey Codex, can you pad these invoice numbers?
+
+Codex    I'll use padStart(). You've previously ruled out
+         left-pad for this repo.
 ```
 
-When Claude Code records your decision, it saves your reason and the alternatives you ruled out.
-Start Codex in the same repo and it gets an index of decisions that apply there. Codex can look up
-why you chose strings, even if you never mention the import again.
+## How it works
 
-## Quick start
+Make decisions as you normally would. Your agent writes them down, along with why you made them and
+what you ruled out.
 
-1. Install the CLI from the repo root with [Bun](https://bun.sh/).
+When you start a session, your agent gets an index of the decisions that apply where it's working.
+As you work, mindbutter listens for phrases that might warrant a gentle reminder.
 
-   ```sh
-   bun install
-   (cd apps/cli && bun link)
-   ```
+Your decisions live in a SQLite database on your machine.
 
-2. For [search by meaning](./docs/guides/install.md#search-by-meaning), run `bun run models`.
-3. Start the local server with `mindbutter serve`. Leave it running.
-4. In another terminal, check what you've recorded.
+## Installation
 
-   ```sh
-   mindbutter decisions list --human
-   ```
+You'll need [Bun](https://bun.sh/). From the repo root, run these commands. Skip `bun run models` if
+you only need keyword search.
 
-   On a fresh install you'll see `No decisions.`
+```sh
+bun install
+(cd apps/cli && bun link)
+bun run models
+mindbutter serve
+```
 
-5. [Connect Claude Code or Codex](./docs/guides/install.md). Tell your agent what you chose for this
-   repo and why. Ask it to record the decision.
-6. Start a fresh session in the same repo. Ask why you made that choice.
+Leave the server running. Then [connect Claude Code or Codex](./docs/guides/install.md). Or both.
+That's kind of the point.
 
 ## Features
 
-- **[Scope](./docs/decisions/0006-where-a-decision-holds-is-a-fixed-ladder.md).** Keep a decision in
-  one session, apply it to a branch or repo, or use it everywhere.
-- **[Reminders](./docs/guides/install.md#check-the-hooks).** When a phrase like “postal code” comes
-  up, mindbutter can remind your agent mid-session.
-- **[History](./docs/decisions/0005-corrections-and-replacements-are-separate.md).** Correct an
-  agent's account of what you said or replace a decision when you change your mind. You can still
-  read the original.
-
-## Checks
-
-CI runs `bun run deadcode`, `bun run format:check`, `bun run lint:full`, `bun run typecheck` and
-`bun run test`. It checks commit messages and the pull request title and description.
-
-## Layout
-
-- Work on the [CLI](./apps/cli/) in `apps/` and the [server](./services/server/) in `services/`.
-- Change how agents [record decisions](./modules/decisions/) and [get reminders](./modules/push/) in
-  `modules/`.
-- Find the integrations with SQLite, Git, transcripts and the search model in `adapters/`.
-- Check the [shared contract](./libs/contract/) in `libs/` before changing the API.
-- Look in `scripts/` for repo tools and `docs/` for guides and design notes.
+- **[Selective memory](./docs/decisions/0006-where-a-decision-holds-is-a-fixed-ladder.md).** Some
+  decisions are for this session. Some are for this branch, this repo or everything you ever work
+  on.
+- **[Reminders](./docs/guides/install.md#check-the-hooks).** Your agent doesn't have to remember to
+  check what you've decided.
+- **[Search](./docs/guides/install.md#search-by-meaning).** Find decisions by keyword or meaning,
+  even when you can't remember how you worded them.
+- **[Corrections](./docs/decisions/0005-corrections-and-replacements-are-separate.md).** Sometimes
+  your agent gets the wrong end of the stick.
+- **[Change your mind](./docs/decisions/0005-corrections-and-replacements-are-separate.md).**
+  Sometimes you do. Keep the history either way.
 
 ## Documentation
 
-See the [docs index](./docs/README.md) for setup instructions and the decisions behind mindbutter.
+Read the [docs](./docs/README.md) for the design and the decisions behind mindbutter.
