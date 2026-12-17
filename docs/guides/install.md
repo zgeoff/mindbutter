@@ -93,9 +93,9 @@ url = "http://127.0.0.1:4917/mcp"
 
 ## Check the hooks
 
-1. Ask your agent to record a repo decision with a trigger phrase you choose.
-2. Start a fresh session in the same repo. Ask your agent to quote the decision title from its
-   session-start list without calling any tools.
+1. Ask your agent to record a repo decision with a distinctive trigger phrase.
+2. Start a fresh session in the same repo. Leave the trigger phrase out of your first prompt. Ask
+   your agent to quote the decision title from its session-start list without calling any tools.
 3. Use the trigger phrase in your next prompt.
 4. Run `mindbutter pushes list --human`. Look for your phrase and `pushed` under the prompt for that
    session.

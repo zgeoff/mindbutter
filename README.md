@@ -28,17 +28,16 @@ why you chose strings, even if you never mention the import again.
 
 ## Quick start
 
-1. From the repo root, install the CLI with [Bun](https://bun.sh/) and start the local server. For
-   [search by meaning](./docs/guides/install.md#search-by-meaning), run `bun run models` before
-   `mindbutter serve`.
+1. Install the CLI from the repo root with [Bun](https://bun.sh/).
 
    ```sh
    bun install
    (cd apps/cli && bun link)
-   mindbutter serve
    ```
 
-2. Leave the server running. In another terminal, check what you've recorded.
+2. For [search by meaning](./docs/guides/install.md#search-by-meaning), run `bun run models`.
+3. Start the local server with `mindbutter serve`. Leave it running.
+4. In another terminal, check what you've recorded.
 
    ```sh
    mindbutter decisions list --human
@@ -46,9 +45,9 @@ why you chose strings, even if you never mention the import again.
 
    On a fresh install you'll see `No decisions.`
 
-3. [Connect Claude Code or Codex](./docs/guides/install.md). Tell your agent what you chose for this
+5. [Connect Claude Code or Codex](./docs/guides/install.md). Tell your agent what you chose for this
    repo and why. Ask it to record the decision.
-4. Start a fresh session in the same repo. Ask why you made that choice.
+6. Start a fresh session in the same repo. Ask why you made that choice.
 
 ## Features
 
