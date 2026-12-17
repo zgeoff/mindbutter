@@ -23,30 +23,32 @@ You → Codex           Add a postal code column to the customer export.
 ```
 
 When Claude Code records your decision, it saves your reason and the alternatives you ruled out.
-Start Codex in the same repo and it gets a list of the decisions that apply there. Codex can look up
+Start Codex in the same repo and it gets an index of decisions that apply there. Codex can look up
 why you chose strings, even if you never mention the import again.
 
 ## Quick start
 
-From the repo root, install the CLI with [Bun](https://bun.sh/) and start the local server.
+1. From the repo root, install the CLI with [Bun](https://bun.sh/) and start the local server. For
+   [search by meaning](./docs/guides/install.md#search-by-meaning), run `bun run models` before
+   `mindbutter serve`.
 
-```sh
-bun install
-bun run models
-(cd apps/cli && bun link)
-mindbutter serve
-```
+   ```sh
+   bun install
+   (cd apps/cli && bun link)
+   mindbutter serve
+   ```
 
-Leave the server running. In another terminal, check what you've recorded.
+2. Leave the server running. In another terminal, check what you've recorded.
 
-```sh
-mindbutter decisions list --human
-```
+   ```sh
+   mindbutter decisions list --human
+   ```
 
-On a fresh install you'll see `No decisions.`
-[Connect Claude Code or Codex](./docs/guides/install.md), then tell your agent what you chose for
-this repo and why. Ask it to record the decision. Start a fresh session in the same repo and ask why
-you made that choice.
+   On a fresh install you'll see `No decisions.`
+
+3. [Connect Claude Code or Codex](./docs/guides/install.md). Tell your agent what you chose for this
+   repo and why. Ask it to record the decision.
+4. Start a fresh session in the same repo. Ask why you made that choice.
 
 ## Features
 

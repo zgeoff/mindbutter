@@ -6,51 +6,60 @@ Follow the [quick start](../../README.md#quick-start) to put `mindbutter` on you
 
 ## Claude Code
 
-Add the hooks to `~/.claude/settings.json`. `SessionStart` runs on a new session, a resume, a clear
-and a compaction. `UserPromptSubmit` checks the owner's message, and `PostToolUse` and
-`PostToolUseFailure` check the agent's text after each tool call, so neither has a matcher.
-`PostToolUse` also attaches each mindbutter write's place in the transcript:
+1. Add the hooks to `~/.claude/settings.json`. `SessionStart` runs on a new session, a resume, a
+   clear and a compaction. `UserPromptSubmit` checks the owner's message, and `PostToolUse` and
+   `PostToolUseFailure` check the agent's text after each tool call, so neither has a matcher.
+   `PostToolUse` also attaches each mindbutter write's place in the transcript.
 
-```json
-{
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [{ "type": "command", "command": "mindbutter hook session-start", "timeout": 5 }]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          { "type": "command", "command": "mindbutter hook user-prompt-submit", "timeout": 5 }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "hooks": [{ "type": "command", "command": "mindbutter hook post-tool-use", "timeout": 5 }]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "hooks": [{ "type": "command", "command": "mindbutter hook post-tool-use", "timeout": 5 }]
-      }
-    ]
-  }
-}
-```
+   ```json
+   {
+     "hooks": {
+       "SessionStart": [
+         {
+           "hooks": [
+             { "type": "command", "command": "mindbutter hook session-start", "timeout": 5 }
+           ]
+         }
+       ],
+       "UserPromptSubmit": [
+         {
+           "hooks": [
+             { "type": "command", "command": "mindbutter hook user-prompt-submit", "timeout": 5 }
+           ]
+         }
+       ],
+       "PostToolUse": [
+         {
+           "hooks": [
+             { "type": "command", "command": "mindbutter hook post-tool-use", "timeout": 5 }
+           ]
+         }
+       ],
+       "PostToolUseFailure": [
+         {
+           "hooks": [
+             { "type": "command", "command": "mindbutter hook post-tool-use", "timeout": 5 }
+           ]
+         }
+       ]
+     }
+   }
+   ```
 
-Register the MCP server as `mindbutter` in `~/.claude.json`. The post-tool-use hook links a write to
-the transcript only when the tool name starts with `mcp__mindbutter__`.
+2. Register the MCP server as `mindbutter` in `~/.claude.json`. The post-tool-use hook links a write
+   to the transcript only when the tool name starts with `mcp__mindbutter__`.
 
-```sh
-claude mcp add --transport http --scope user mindbutter http://127.0.0.1:4917/mcp
-```
+   ```sh
+   claude mcp add --transport http --scope user mindbutter http://127.0.0.1:4917/mcp
+   ```
 
 ## Codex
 
-Add the hooks and the MCP server to `~/.codex/config.toml`. `additionalContextLimit` lifts Codex's
-default cut of a hook's added context, about 2,500 tokens, to 4,000 tokens:
+1. Add the settings below to `~/.codex/config.toml`.
+2. Open `/hooks` in Codex and trust the three hooks so Codex can run them.
+
+Codex runs `PostToolUse` after a failed command too. With `additionalContextLimit` set to 4,000,
+Codex can include up to 4,000 tokens from the session-start hook.
 
 ```toml
 [features]
@@ -82,34 +91,36 @@ timeout = 5
 url = "http://127.0.0.1:4917/mcp"
 ```
 
-Codex has no `PostToolUseFailure` event: it runs `PostToolUse` after a failed command too. Codex
-runs a hook only after you trust it: open `/hooks` in Codex and trust the three hooks once.
-
 ## Check the hooks
 
-Start a session and ask your agent which decisions apply here. The session-start hook reads the list
-directly from SQLite if the server is down. Keep the server running for searches, writes and
-reminders.
+1. Ask your agent to record a repo decision with a trigger phrase you choose.
+2. Start a fresh session in the same repo. Ask your agent to quote the decision title from its
+   session-start list without calling any tools.
+3. Use the trigger phrase in your next prompt.
+4. Run `mindbutter pushes list --human`. Look for your phrase and `pushed` under the prompt for that
+   session.
 
-Run `mindbutter pushes list` to see which phrases matched, newest first. If your agent sends no
-`transcript_path`, mindbutter checks only your prompt, skips the text after tool calls and saves no
-transcript link with a write.
+If the server is down, the session-start hook tries to read the list from SQLite. Keep the server
+running for searches, writes and reminders.
+
+If your agent sends no `transcript_path`, mindbutter checks only your prompt, skips the text after
+tool calls and saves no transcript link with a write.
 
 If a hook times out or fails, check `mindbutter/hook.log` under `$XDG_STATE_HOME` (default
 `~/.local/state`).
 
 ## Change the server settings
 
-To change the port or database, set `MINDBUTTER_PORT` or `MINDBUTTER_DB` for both the server and the
-hooks. Use an absolute path for the SQLite file. By default, mindbutter listens on port 4917 and
-stores decisions under `$XDG_DATA_HOME` (default `~/.local/share`). If you change the port, update
-the MCP URL too.
+- To use a port other than 4917, set `MINDBUTTER_PORT` for the server, hooks and CLI. Update the MCP
+  URL to match.
+- To store decisions outside `$XDG_DATA_HOME` (default `~/.local/share`), set `MINDBUTTER_DB` to the
+  same absolute SQLite file path for the server and hooks.
 
 ## Search by meaning
 
-To search by meaning, run `bun run models` once from the repo root and restart the server. For
-keyword search alone, skip this step.
+For keyword search alone, skip `bun run models`. To search by meaning, run it once from the repo
+root and restart the server.
 
-Bun downloads about 23 MB to `$MINDBUTTER_MODEL_DIR` or under `$XDG_DATA_HOME`. The download script
-verifies each file against its SHA-256 checksum. If the server can't load the model, it logs the
-reason and searches by keyword.
+The script downloads about 23 MB under `$XDG_DATA_HOME` and verifies each file against its SHA-256
+checksum. To use another folder, set `MINDBUTTER_MODEL_DIR` for both the script and the server. If
+the server can't load the model, it logs the reason and searches by keyword.
