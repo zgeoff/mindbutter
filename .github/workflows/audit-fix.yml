@@ -33,7 +33,7 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository)
     permissions:
       contents: read
-    uses: zgeoff/tools/.github/workflows/audit-fix.yml@15cafe834e62c92d20b0e8cf2a7275f7f8d9570f # main
+    uses: zgeoff/tools/.github/workflows/audit-fix.yml@b80d7af7fe18b0337c1072cc95f50e29dd3e3ad9 # main
     secrets:
       REPO_SYNC_APP_CLIENT_ID: ${{ secrets.REPO_SYNC_APP_CLIENT_ID }}
       REPO_SYNC_APP_PRIVATE_KEY: ${{ secrets.REPO_SYNC_APP_PRIVATE_KEY }}
