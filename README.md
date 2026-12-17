@@ -6,67 +6,70 @@
   </p>
 
   <p>
-    <a href="./docs/README.md">Documentation</a>
+    <a href="./docs/README.md">Documentation</a> •
+    <a href="#installation">Installation</a> •
+    <a href="#features">Features</a>
   </p>
 </div>
 
-**mindbutter** is an early project that remembers the decisions you make and gets them to every
-coding agent that needs them. It stores small decisions made inside a piece of work and broad ones
-that hold everywhere. It stores decisions only, not the permissions you grant agents. The decisions
-module records, corrects, retracts and reads decisions, with a SQLite store and a git workspace
-reader behind it. A local daemon serves the decisions over RPC and MCP, and the CLI calls it. A
-`SessionStart` hook gives each session the index of the decisions that hold where it runs. When the
-owner speaks or the agent acts, hooks match the new text against each decision's trigger phrases and
-push a matching decision into the agent's context. `mindbutter pushes list` shows the checks, newest
-first, 50 at a time by default.
+You told Claude why you're not using that dumb library for the 9th time. Now Codex has just
+suggested it again. Ugh.
 
-## Quick start
+**mindbutter** remembers your decisions so you don't have to keep making them.
+
+```text
+You      We're not using left-pad. I'm pretty confident
+         we can handle padding a string ourselves.
+
+Claude   Fair enough. I've recorded that for this repo.
+
+                      ... three weeks later ...
+
+You      Hey Codex, can you pad these invoice numbers?
+
+Codex    I'll use padStart(). You've previously ruled out
+         left-pad for this repo.
+```
+
+## How it works
+
+Make decisions as you normally would. Your agent writes them down, along with why you made them and
+what you ruled out.
+
+When you start a session, your agent gets an index of the decisions that apply where it's working.
+As you work, mindbutter listens for phrases that might warrant a gentle reminder.
+
+Your decisions live in a SQLite database on your machine.
+
+## Installation
+
+You'll need [Bun](https://bun.sh/). From the repo root, run these commands. Skip `bun run models` if
+you only need keyword search.
 
 ```sh
 bun install
+(cd apps/cli && bun link)
 bun run models
-bun apps/cli/src/main.ts serve &
-bun apps/cli/src/main.ts decisions list --human
+mindbutter serve
 ```
 
-## Install
+Leave the server running. Then [connect Claude Code or Codex](./docs/guides/install.md). Or both.
+That's kind of the point.
 
-Install by hand, with no plugin. Put the `mindbutter` command on your path with `bun link` in
-`apps/cli`, and keep `mindbutter serve` running. With no daemon, the session-start hook reads the
-database file itself and prints the index, and every other hook pushes nothing.
+## Features
 
-To search by meaning, run `bun run models` once. It downloads the model, about 23 MB, into
-`$MINDBUTTER_MODEL_DIR` or under `$XDG_DATA_HOME`, and checks each file against its pinned SHA-256.
-The daemon loads the model at start. Without the model, the daemon logs why, and search ranks by
-keywords alone, with `searchMode` set to `keyword` in each result.
-
-The daemon listens on `$MINDBUTTER_PORT` (default 4917) and keeps its database at `$MINDBUTTER_DB`,
-or under `$XDG_DATA_HOME`, and the database path must be absolute. Set the same variables where the
-hooks run when you change either. When a hook sends no `transcript_path`, as Codex may, the write
-keeps no transcript link, the prompt hook checks the owner's message alone, and the tool hook checks
-nothing.
-
-Each hook answers within 1 second and always exits 0. When it can't answer, it pushes nothing and
-appends one line to `mindbutter/hook.log` under `$XDG_STATE_HOME` (default `~/.local/state`).
-
-Then add the hooks and the MCP server to Claude Code or Codex, as
-[Install the hooks and the MCP server](./docs/guides/install.md) shows.
-
-## Checks
-
-- The pre-push hook runs the chex baseline, which includes typecheck, lint and the docs checks, so
-  don't run them by hand first.
-- CI runs `bun run deadcode`, `bun run format:check`, `bun run lint:full`, `bun run typecheck` and
-  `bun run test`, and also checks commit messages and the PR title.
-- `bun run format` writes the formatting.
-
-## Layout
-
-- `apps/`, `services/`, `modules/`, `adapters/` and `libs/` hold the `@mindbutter/*` workspace
-  packages, as [AGENTS.md](./AGENTS.md) lays out.
-- `scripts/` holds the repo tooling.
-- `docs/` holds the documentation.
+- **[Selective memory](./docs/decisions/0006-where-a-decision-holds-is-a-fixed-ladder.md).** Some
+  decisions are for this session. Some are for this branch, this repo or everything you ever work
+  on.
+- **[Reminders](./docs/guides/install.md#check-the-hooks).** Your agent doesn't have to remember to
+  check what you've decided.
+- **[Search](./docs/guides/install.md#search-by-meaning).** Find decisions by keyword or meaning,
+  even when you can't remember how you worded them.
+- **[Corrections](./docs/decisions/0005-corrections-and-replacements-are-separate.md).** Sometimes
+  your agent gets the wrong end of the stick.
+- **[Change your mind](./docs/decisions/0005-corrections-and-replacements-are-separate.md).**
+  Sometimes you do. Keep the history either way.
 
 ## Documentation
 
-The [docs index](./docs/README.md) lists every doc.
+Read the [docs](./docs/README.md) for the design and the decisions behind mindbutter.
