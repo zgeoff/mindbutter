@@ -12,6 +12,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./config": "./src/config/parse-server-config.ts",
     "./test-utils/*": "./src/test-utils/*.ts"
   },
   "scripts": {

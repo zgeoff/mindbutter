@@ -1,7 +1,7 @@
 import { getLogger } from '@logtape/logtape';
 import { createDecisions } from '@mindbutter/decisions';
 import type { DecisionStore, Place } from '@mindbutter/decisions';
-import { parseServerConfig } from '@mindbutter/server';
+import { parseServerConfig } from '@mindbutter/server/config';
 import { openReadOnlySQLiteStore } from '@mindbutter/store-sqlite';
 import { createGitWorkspace } from '@mindbutter/workspace-git';
 import { systemClock } from '@zgeoff/std';

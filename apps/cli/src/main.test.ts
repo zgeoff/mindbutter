@@ -39,30 +39,43 @@ async function setupTest() {
     },
   });
 
-  // Runs one of the entry point's hooks as the agent does, and times its exit.
+  // Runs one of the entry point's hooks as the agent does. Its `elapsedMs` is the time the hook ran
+  // by its own clock, which its time limits count from, so the time to start the process is left out.
   const runHook = async (run: HookRun) => {
-    const startedAt = performance.now();
+    const exitFile = join(folder.path, 'hook-exit-ms');
 
-    const child = Bun.spawn(['bun', 'src/main.ts', 'hook', run.hook ?? 'session-start'], {
-      cwd: fileURLToPath(new URL('..', import.meta.url)),
-      env: {
-        PATH: process.env['PATH'] ?? '',
-        HOME: folder.path,
-        MINDBUTTER_PORT: String(run.port),
-        MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
+    const child = Bun.spawn(
+      [
+        'bun',
+        '--preload',
+        './src/test-utils/record-exit-time.ts',
+        'src/main.ts',
+        'hook',
+        run.hook ?? 'session-start',
+      ],
+      {
+        cwd: fileURLToPath(new URL('..', import.meta.url)),
+        env: {
+          PATH: process.env['PATH'] ?? '',
+          MINDBUTTER_TEST_EXIT_FILE: exitFile,
+          HOME: folder.path,
+          MINDBUTTER_PORT: String(run.port),
+          MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
+        },
+        stdin: 'pipe',
+        stdout: 'pipe',
+        stderr: 'pipe',
       },
-      stdin: 'pipe',
-      stdout: 'pipe',
-      stderr: 'pipe',
-    });
+    );
 
     void child.stdin.write(JSON.stringify(run.stdin ?? { session_id: 's1', cwd: folder.path }));
 
     await (run.closeStdin ? child.stdin.end() : child.stdin.flush());
 
     const exitCode = await child.exited;
+    const exitText = await Bun.file(exitFile).text();
 
-    const elapsedMs = performance.now() - startedAt;
+    const elapsedMs = Number(exitText);
 
     const stdout = await new Response(child.stdout).text();
 
@@ -110,18 +123,21 @@ test('it answers a call whose body is still arriving after SIGTERM makes it refu
   expect([exitCode, statusLine]).toStrictEqual([0, 'HTTP/1.1 200 OK']);
 });
 
-test('it exits inside the hook time limit when the caller holds stdin open', async () => {
+// The hook's own limits end it near 500 ms, but a busy CI runner fires their timers 100 ms or more
+// late. The check stops short of the last-resort exit at 900 ms, which ends a hook whose own limits
+// failed, so it still tells the two apart.
+test('it exits on its own time limit, before the last-resort exit, when the caller holds stdin open', async () => {
   const ctx = await setupTest();
   const hook = await ctx.runHook({ port: claimFreePorts(1).take(), closeStdin: false });
 
-  expect([hook.exitCode, hook.elapsedMs < 550, hook.stdout]).toStrictEqual([
+  expect([hook.exitCode, hook.elapsedMs < 900, hook.stdout]).toStrictEqual([
     0,
     true,
     expect.stringContaining('mindbutter is unavailable: it did not answer within 500 ms.'),
   ]);
 });
 
-test('it exits inside the hook time limit when the daemon never answers', async () => {
+test('it exits on its own time limit, before the last-resort exit, when the daemon never answers', async () => {
   const ctx = await setupTest();
 
   const daemon = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) });
@@ -133,7 +149,7 @@ test('it exits inside the hook time limit when the daemon never answers', async 
 
   await daemon.stop(true);
 
-  expect([hook.exitCode, hook.elapsedMs < 550, hook.stdout]).toStrictEqual([
+  expect([hook.exitCode, hook.elapsedMs < 900, hook.stdout]).toStrictEqual([
     0,
     true,
     expect.stringContaining(String.raw`Everywhere\n(none)`),

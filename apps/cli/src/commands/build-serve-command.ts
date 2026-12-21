@@ -1,6 +1,5 @@
 import { getLogger } from '@logtape/logtape';
 import type { contract } from '@mindbutter/contract';
-import { parseServerConfig, startServer } from '@mindbutter/server';
 import type { ServerConfig, ServerHandle } from '@mindbutter/server';
 import type { ExtraCommand } from '@zgeoff/orpc-cli';
 import type { CLIDeps } from '../types.ts';
@@ -15,13 +14,19 @@ export function buildServeCommand(
       'Runs the daemon: RPC at /rpc and MCP at /mcp on 127.0.0.1, on $MINDBUTTER_PORT (default 4917).',
     args: {},
     run: async () => {
-      const config = parseServerConfig(deps.env);
+      // Every hook loads this file too, and the daemon's own imports would eat into a hook's time
+      // limit, so only `serve` loads them.
+      const daemon = await import('@mindbutter/server');
+
+      const config = daemon.parseServerConfig(deps.env);
 
       if (config.kind === 'refused') {
         return { kind: 'usage', message: config.message };
       }
 
-      const started = await startOrRefuse(config.config);
+      const started = await startOrRefuse(config.config, () =>
+        daemon.startServer(config.config, { logger: getLogger(['mindbutter']) }),
+      );
 
       if (started.kind === 'refused') {
         return { kind: 'unavailable', message: started.message };
@@ -41,12 +46,12 @@ type Started =
   | { readonly kind: 'started'; readonly server: ServerHandle }
   | { readonly kind: 'refused'; readonly message: string };
 
-async function startOrRefuse(config: ServerConfig): Promise<Started> {
+async function startOrRefuse(
+  config: ServerConfig,
+  start: () => Promise<ServerHandle>,
+): Promise<Started> {
   try {
-    return {
-      kind: 'started',
-      server: await startServer(config, { logger: getLogger(['mindbutter']) }),
-    };
+    return { kind: 'started', server: await start() };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
 
