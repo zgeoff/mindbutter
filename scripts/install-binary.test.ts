@@ -21,9 +21,9 @@ test('it copies the binary and its library out of the build folder and links bun
   const ctx = setupTest();
   const built = join(ctx.folder.path, 'dist');
 
-  writeTreeFiles(built, { mindbutter: 'binary v1', 'lib/libonnxruntime.so.1': 'library v1' });
+  await writeTreeFiles(built, { mindbutter: 'binary v1', 'lib/libonnxruntime.so.1': 'library v1' });
 
-  writeTreeFiles(ctx.home, {
+  await writeTreeFiles(ctx.home, {
     '.bun/bin/mindbutter': {
       symlink: '../install/global/node_modules/@mindbutter/cli/src/main.ts',
     },
@@ -55,8 +55,12 @@ test('it links to the new copy and removes the old one when it installs over an 
   const first = join(ctx.folder.path, 'first');
   const second = join(ctx.folder.path, 'second');
 
-  writeTreeFiles(first, { mindbutter: 'binary v1', 'lib/libonnxruntime.so.1': 'library v1' });
-  writeTreeFiles(second, { mindbutter: 'binary v2', 'lib/libonnxruntime.so.1': 'library v2' });
+  await writeTreeFiles(first, { mindbutter: 'binary v1', 'lib/libonnxruntime.so.1': 'library v1' });
+
+  await writeTreeFiles(second, {
+    mindbutter: 'binary v2',
+    'lib/libonnxruntime.so.1': 'library v2',
+  });
 
   await ctx.install(first);
 
@@ -76,7 +80,7 @@ test('it installs under $XDG_DATA_HOME and links in $BUN_INSTALL/bin when both a
   const ctx = setupTest();
   const built = join(ctx.folder.path, 'dist');
 
-  writeTreeFiles(built, { mindbutter: 'binary v1', 'lib/libonnxruntime.so.1': 'library v1' });
+  await writeTreeFiles(built, { mindbutter: 'binary v1', 'lib/libonnxruntime.so.1': 'library v1' });
 
   const dataHome = join(ctx.folder.path, 'data');
   const bunHome = join(ctx.folder.path, 'bun');
@@ -96,7 +100,7 @@ test('it installs under ~/.local/share when $XDG_DATA_HOME is relative', async (
   const ctx = setupTest();
   const built = join(ctx.folder.path, 'dist');
 
-  writeTreeFiles(built, { mindbutter: 'binary v1', 'lib/libonnxruntime.so.1': 'library v1' });
+  await writeTreeFiles(built, { mindbutter: 'binary v1', 'lib/libonnxruntime.so.1': 'library v1' });
 
   const result = await ctx.install(built, { XDG_DATA_HOME: 'data' });
 
@@ -113,7 +117,7 @@ test('it refuses with exit code 1 and names the build command when the build fol
   const ctx = setupTest();
   const built = join(ctx.folder.path, 'dist');
 
-  writeTreeFiles(built, { 'lib/libonnxruntime.so.1': 'library v1' });
+  await writeTreeFiles(built, { 'lib/libonnxruntime.so.1': 'library v1' });
 
   const result = await ctx.install(built);
 
