@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { openSplitRequest } from '@mindbutter/server/test-utils/open-split-request';
 import { postToServer } from '@mindbutter/server/test-utils/post-to-server';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { claimFreePorts, start } from '@zgeoff/testing/process';
 import { z } from 'zod';
+import { readTestBinary } from './test-utils/read-test-binary.ts';
 
 interface HookRun {
   readonly port: number;
@@ -21,54 +21,49 @@ async function setupTest() {
   const folder = createTempDir('mindbutter-test-main');
   const port = claimFreePorts(1).take();
 
-  const daemon = await start(['bun', 'src/main.ts', 'serve'], {
-    cwd: fileURLToPath(new URL('..', import.meta.url)),
-    port,
-    env: {
-      MINDBUTTER_PORT: String(port),
-      MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
-    },
-    ready: {
-      check: async () => {
-        const answer = await postToServer({
-          url: `http://127.0.0.1:${port}/rpc/decisions/list`,
-          body: { json: {} },
-        }).catch(() => ({ status: 0, text: '' }));
+  const binary = await readTestBinary();
 
-        return answer.status === 200;
+  // Starts the daemon from the binary, on the port that `port` holds.
+  const startDaemon = () =>
+    start([binary, 'serve'], {
+      cwd: folder.path,
+      port,
+      env: {
+        MINDBUTTER_TEST_EXIT_FILE: join(folder.path, 'daemon-exit.json'),
+        MINDBUTTER_PORT: String(port),
+        MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
       },
-    },
-  });
+      ready: {
+        check: async () => {
+          const answer = await postToServer({
+            url: `http://127.0.0.1:${port}/rpc/decisions/list`,
+            body: { json: {} },
+          }).catch(() => ({ status: 0, text: '' }));
 
-  // Runs one of the entry point's hooks as the agent does. Its `elapsedMs` is the time the hook ran
-  // by its own clock, which its time limits count from, so the time to start the process is left out.
-  // `lastResortExit` says whether the 900 ms last-resort exit ended it.
+          return answer.status === 200;
+        },
+      },
+    });
+
+  // Runs one of the compiled binary's hooks as the agent does. Its `elapsedMs` is the time the hook
+  // ran by its own clock, which its time limits count from, so the time to start the process is left
+  // out. `lastResortExit` says whether the 900 ms last-resort exit ended it.
   const runHook = async (run: HookRun) => {
     const exitFile = join(folder.path, 'hook-exit.json');
 
-    const child = Bun.spawn(
-      [
-        'bun',
-        '--preload',
-        './src/test-utils/record-exit.ts',
-        'src/main.ts',
-        'hook',
-        run.hook ?? 'session-start',
-      ],
-      {
-        cwd: fileURLToPath(new URL('..', import.meta.url)),
-        env: {
-          PATH: process.env['PATH'] ?? '',
-          MINDBUTTER_TEST_EXIT_FILE: exitFile,
-          HOME: folder.path,
-          MINDBUTTER_PORT: String(run.port),
-          MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
-        },
-        stdin: 'pipe',
-        stdout: 'pipe',
-        stderr: 'pipe',
+    const child = Bun.spawn([binary, 'hook', run.hook ?? 'session-start'], {
+      cwd: folder.path,
+      env: {
+        PATH: process.env['PATH'] ?? '',
+        MINDBUTTER_TEST_EXIT_FILE: exitFile,
+        HOME: folder.path,
+        MINDBUTTER_PORT: String(run.port),
+        MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
       },
-    );
+      stdin: 'pipe',
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
 
     void child.stdin.write(JSON.stringify(run.stdin ?? { session_id: 's1', cwd: folder.path }));
 
@@ -88,14 +83,15 @@ async function setupTest() {
     return { exitCode, elapsedMs: exit.ranMs, lastResortExit: exit.lastResortExit, stdout };
   };
 
-  return { daemon, port, runHook, stateHome: join(folder.path, '.local', 'state') };
+  return { startDaemon, port, runHook, stateHome: join(folder.path, '.local', 'state') };
 }
 
 test('it stops the daemon cleanly on SIGTERM, with exit code 0 and its stop logged', async () => {
   const ctx = await setupTest();
-  const exitCode = await ctx.daemon.stop('SIGTERM');
+  const daemon = await ctx.startDaemon();
+  const exitCode = await daemon.stop('SIGTERM');
 
-  expect([exitCode, ctx.daemon.output()]).toStrictEqual([
+  expect([exitCode, daemon.output()]).toStrictEqual([
     0,
     expect.stringContaining('mindbutter serve stopped'),
   ]);
@@ -103,6 +99,7 @@ test('it stops the daemon cleanly on SIGTERM, with exit code 0 and its stop logg
 
 test('it answers a call whose body is still arriving after SIGTERM makes it refuse new calls', async () => {
   const ctx = await setupTest();
+  const daemon = await ctx.startDaemon();
 
   const request = await openSplitRequest({
     port: ctx.port,
@@ -110,7 +107,7 @@ test('it answers a call whose body is still arriving after SIGTERM makes it refu
     body: { json: {} },
   });
 
-  const exited = ctx.daemon.stop('SIGTERM');
+  const exited = daemon.stop('SIGTERM');
 
   await waitFor(async () => {
     const answer = await postToServer({

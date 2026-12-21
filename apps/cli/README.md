@@ -19,5 +19,10 @@ JSON. Each hook answers within 1 second and always exits 0: when it can't answer
 prints `{}`, and appends one line to `mindbutter/hook.log` under `$XDG_STATE_HOME`. Register the MCP
 server under the name `mindbutter`: the hook attaches a write only when the tool name is
 `mcp__mindbutter__` followed by the tool, and skips the same tool under any other server name.
+
+`bun run build` at the repo root compiles the CLI into `apps/cli/dist/mindbutter`, a Linux x64
+binary, with the model runtime's library in `dist/lib/`. Keep `lib/` beside the binary, because
+`mindbutter serve` loads the library from there and searches by keyword only without it.
+
 `bun run render` at the repo root writes `cli.json`, the snapshot of the commands, and a test fails
 when it is stale. The design is in [Contract](../../docs/design/first-build/contract.md).

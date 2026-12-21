@@ -3,8 +3,10 @@
   "ignore": [".claude/**"],
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
   "workspaces": {
-    ".": { "entry": ["rig.config.ts"] },
-    "apps/cli": { "entry": ["src/**/*.test.ts", "src/test-utils/record-exit.ts"] },
+    ".": { "entry": ["rig.config.ts", "scripts/**/*.test.ts"] },
+    "apps/cli": {
+      "entry": ["src/**/*.test.ts", "src/compiled-main.ts", "src/test-utils/record-exit-main.ts"]
+    },
     "{apps,services,modules,adapters,libs}/*": { "entry": ["src/**/*.test.ts"] }
   }
 }

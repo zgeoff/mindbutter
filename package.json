@@ -64,6 +64,8 @@
     "typecheck": "bun run --filter '*' typecheck && tsrs --fast -p .",
     "models": "bun scripts/fetch-model.ts",
     "render": "bun scripts/render-contract.ts && bun scripts/render-cli.ts",
+    "build": "bun scripts/build-binary.ts",
+    "install:bin": "bun scripts/build-binary.ts && bun scripts/install-binary.ts",
     "check:docs": "chex prose length links readmes skill",
     "test": "rig unit",
     "test:related": "rig related"
