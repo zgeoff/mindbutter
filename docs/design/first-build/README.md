@@ -55,8 +55,8 @@ built.
 
 ## Decisions
 
-- **Records hold only the owner's decisions,** each with its reason, rejected options, where it
-  holds and its source. [0001](../../decisions/0001-records-hold-only-the-owners-decisions.md),
+- **Repo and everywhere records hold only the owner's decisions,** each with its reason, rejected
+  options, where it holds and its source. A session record is a scratchpad for a long task. [0001](../../decisions/0001-records-hold-only-the-owners-decisions.md),
   [0002](../../decisions/0002-a-record-keeps-the-why-and-its-source.md)
 - **Agents write records in their own words, and a record counts when written.**
   [0003](../../decisions/0003-agents-write-records-in-their-own-words.md),

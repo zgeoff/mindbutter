@@ -6,6 +6,7 @@ import { postToServer } from '@mindbutter/server/test-utils/post-to-server';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { claimFreePorts, start } from '@zgeoff/testing/process';
+import { z } from 'zod';
 
 interface HookRun {
   readonly port: number;
@@ -39,36 +40,52 @@ async function setupTest() {
     },
   });
 
-  // Runs one of the entry point's hooks as the agent does, and times its exit.
+  // Runs one of the entry point's hooks as the agent does. Its `elapsedMs` is the time the hook ran
+  // by its own clock, which its time limits count from, so the time to start the process is left out.
+  // `lastResortExit` says whether the 900 ms last-resort exit ended it.
   const runHook = async (run: HookRun) => {
-    const startedAt = performance.now();
+    const exitFile = join(folder.path, 'hook-exit.json');
 
-    const child = Bun.spawn(['bun', 'src/main.ts', 'hook', run.hook ?? 'session-start'], {
-      cwd: fileURLToPath(new URL('..', import.meta.url)),
-      env: {
-        PATH: process.env['PATH'] ?? '',
-        HOME: folder.path,
-        MINDBUTTER_PORT: String(run.port),
-        MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
+    const child = Bun.spawn(
+      [
+        'bun',
+        '--preload',
+        './src/test-utils/record-exit.ts',
+        'src/main.ts',
+        'hook',
+        run.hook ?? 'session-start',
+      ],
+      {
+        cwd: fileURLToPath(new URL('..', import.meta.url)),
+        env: {
+          PATH: process.env['PATH'] ?? '',
+          MINDBUTTER_TEST_EXIT_FILE: exitFile,
+          HOME: folder.path,
+          MINDBUTTER_PORT: String(run.port),
+          MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
+        },
+        stdin: 'pipe',
+        stdout: 'pipe',
+        stderr: 'pipe',
       },
-      stdin: 'pipe',
-      stdout: 'pipe',
-      stderr: 'pipe',
-    });
+    );
 
     void child.stdin.write(JSON.stringify(run.stdin ?? { session_id: 's1', cwd: folder.path }));
 
     await (run.closeStdin ? child.stdin.end() : child.stdin.flush());
 
     const exitCode = await child.exited;
+    const exitText = await Bun.file(exitFile).text();
 
-    const elapsedMs = performance.now() - startedAt;
+    const exit = z
+      .object({ ranMs: z.number(), lastResortExit: z.boolean() })
+      .parse(JSON.parse(exitText));
 
     const stdout = await new Response(child.stdout).text();
 
     await child.stdin.end();
 
-    return { exitCode, elapsedMs, stdout };
+    return { exitCode, elapsedMs: exit.ranMs, lastResortExit: exit.lastResortExit, stdout };
   };
 
   return { daemon, port, runHook, stateHome: join(folder.path, '.local', 'state') };
@@ -110,18 +127,18 @@ test('it answers a call whose body is still arriving after SIGTERM makes it refu
   expect([exitCode, statusLine]).toStrictEqual([0, 'HTTP/1.1 200 OK']);
 });
 
-test('it exits inside the hook time limit when the caller holds stdin open', async () => {
+test('it exits on its own time limit, not the last-resort exit, when the caller holds stdin open', async () => {
   const ctx = await setupTest();
   const hook = await ctx.runHook({ port: claimFreePorts(1).take(), closeStdin: false });
 
-  expect([hook.exitCode, hook.elapsedMs < 550, hook.stdout]).toStrictEqual([
+  expect([hook.exitCode, hook.lastResortExit, hook.stdout]).toStrictEqual([
     0,
-    true,
+    false,
     expect.stringContaining('mindbutter is unavailable: it did not answer within 500 ms.'),
   ]);
 });
 
-test('it exits inside the hook time limit when the daemon never answers', async () => {
+test('it exits on its own time limit, not the last-resort exit, when the daemon never answers', async () => {
   const ctx = await setupTest();
 
   const daemon = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) });
@@ -133,9 +150,9 @@ test('it exits inside the hook time limit when the daemon never answers', async 
 
   await daemon.stop(true);
 
-  expect([hook.exitCode, hook.elapsedMs < 550, hook.stdout]).toStrictEqual([
+  expect([hook.exitCode, hook.lastResortExit, hook.stdout]).toStrictEqual([
     0,
-    true,
+    false,
     expect.stringContaining(String.raw`Everywhere\n(none)`),
   ]);
 });

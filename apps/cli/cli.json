@@ -211,7 +211,7 @@
                   "type": "string"
                 },
                 "holds": {
-                  "description": "Where the decision holds. session: this session only. branch: the branch it was made on. repo: every branch of the repo. everywhere: every repo.",
+                  "description": "Where the decision holds. session: this session only, through compactions; the place for plans, permissions and working choices of a long task. branch: the work on the branch it was made on. repo: every later session in the repo, for a standing choice of the owner's. everywhere: every repo, only when the owner's words reach past this repo, never because the wording sounds general.",
                   "enum": [
                     "session",
                     "branch",
@@ -545,7 +545,7 @@
                   "type": "string"
                 },
                 "holds": {
-                  "description": "Where the decision holds. session: this session only. branch: the branch it was made on. repo: every branch of the repo. everywhere: every repo.",
+                  "description": "Where the decision holds. session: this session only, through compactions; the place for plans, permissions and working choices of a long task. branch: the work on the branch it was made on. repo: every later session in the repo, for a standing choice of the owner's. everywhere: every repo, only when the owner's words reach past this repo, never because the wording sounds general.",
                   "enum": [
                     "session",
                     "branch",
@@ -651,7 +651,7 @@
           "type": "string"
         },
         {
-          "description": "The owner's reason for the choice, as the owner gave it.",
+          "description": "The owner's reason for the choice, as the owner gave it. For a session record of an approval or a permission that came with no reason, write what the owner agreed to.",
           "field": "why",
           "flag": "why",
           "fromFile": false,
@@ -677,7 +677,7 @@
             "repo",
             "everywhere"
           ],
-          "description": "Where the decision holds. session: this session only. branch: the branch it was made on. repo: every branch of the repo. everywhere: every repo.",
+          "description": "Where the decision holds. session: this session only, through compactions; the place for plans, permissions and working choices of a long task. branch: the work on the branch it was made on. repo: every later session in the repo, for a standing choice of the owner's. everywhere: every repo, only when the owner's words reach past this repo, never because the wording sounds general.",
           "field": "holds",
           "flag": "holds",
           "fromFile": false,
@@ -944,7 +944,7 @@
                   "type": "string"
                 },
                 "holds": {
-                  "description": "Where the decision holds. session: this session only. branch: the branch it was made on. repo: every branch of the repo. everywhere: every repo.",
+                  "description": "Where the decision holds. session: this session only, through compactions; the place for plans, permissions and working choices of a long task. branch: the work on the branch it was made on. repo: every later session in the repo, for a standing choice of the owner's. everywhere: every repo, only when the owner's words reach past this repo, never because the wording sounds general.",
                   "enum": [
                     "session",
                     "branch",

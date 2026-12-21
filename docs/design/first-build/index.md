@@ -26,7 +26,7 @@ The index, for a session on a branch of a repo:
 ```text
 mindbutter: the owner's decisions that hold here. This session's ID is 6c1e0b9a-2f4d-4c8e-9a51-3d7b2e8f1c40.
 Before you ask the owner something or decide for them, check this list and search mindbutter.
-Record each decision the owner makes with mindbutter_decisions_record.
+Record a decision only when it meets the bar in mindbutter_decisions_record.
 
 Everywhere
 - dec_9Kx1 Pin every dependency to an exact version
