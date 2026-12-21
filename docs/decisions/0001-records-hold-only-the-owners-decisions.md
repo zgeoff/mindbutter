@@ -33,8 +33,7 @@ permissions through a compaction, and ends with the session.
 
 ## Rejected alternatives
 
-| Option                                       | Why not                                                         |
-| -------------------------------------------- | --------------------------------------------------------------- |
-| agents' design choices bind later agents too | an agent's choice carries no authority and invites more guesses |
-| one bar for every place a record holds       | a long task loses its working choices at each compaction        |
-| no permissions in the store at all           | a long task asks for the same permission again after compaction |
+| Option                                                      | Why not                                                                         |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| agents' design choices bind later agents too                | an agent's choice carries no authority and invites more guesses                 |
+| every record holds only the owner's decisions, and no permissions (until 2026-12) | a long task loses its working choices and asks again for permissions after each compaction |
