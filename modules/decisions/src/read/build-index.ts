@@ -20,7 +20,7 @@ export function buildIndex(
   const header = [
     `mindbutter: the owner's decisions that hold here. This session's ID is ${place.sessionID}.`,
     'Before you ask the owner something or decide for them, check this list and search mindbutter.',
-    'Record each decision the owner makes with mindbutter_decisions_record.',
+    'Record a decision only when it meets the bar in mindbutter_decisions_record.',
   ] as const;
 
   const sections = RUNGS.flatMap((rung) => {

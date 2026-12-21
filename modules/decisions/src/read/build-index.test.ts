@@ -304,7 +304,7 @@ test('it tells the agent how to list dropped decisions when even the shared flag
     text: [
       "mindbutter: the owner's decisions that hold here. This session's ID is s1.",
       'Before you ask the owner something or decide for them, check this list and search mindbutter.',
-      'Record each decision the owner makes with mindbutter_decisions_record.',
+      'Record a decision only when it meets the bar in mindbutter_decisions_record.',
       '- 100 more: mindbutter decisions list --holds session (add the flags on the last line)',
       'Run from the folder where this session started. Add --session-i-d with your session ID.',
     ].join('\n'),

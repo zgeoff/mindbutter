@@ -24,7 +24,7 @@
 Each decision record in [`decisions/`](./decisions/) holds one choice the owner made, the options
 the owner turned down, and why.
 
-- [0001: Records hold only the owner's decisions](./decisions/0001-records-hold-only-the-owners-decisions.md)
+- [0001: Repo and everywhere records hold only the owner's decisions](./decisions/0001-records-hold-only-the-owners-decisions.md)
 - [0002: A record keeps the reason, the rejected options and its source](./decisions/0002-a-record-keeps-the-why-and-its-source.md)
 - [0003: Agents write records in their own words](./decisions/0003-agents-write-records-in-their-own-words.md)
 - [0004: A record counts as soon as it is written](./decisions/0004-a-record-counts-when-written.md)
