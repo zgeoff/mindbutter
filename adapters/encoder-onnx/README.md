@@ -18,9 +18,9 @@ if (started.kind === 'started') {
   `resolveModelDir` returns `null` only when none of those variables and no `$HOME` is set.
 - `startONNXEncoder` checks the same checksums before it loads the model. For a missing or damaged
   file, it returns `unavailable` with the reason and never throws.
-- `loadONNXRuntime` loads the runtime library from a folder, before the encoder starts. A compiled
-  binary needs it, because the binding it unpacks to a temp folder can't find the library beside
-  itself.
+- To load the runtime library from a folder, call `loadONNXRuntime` before the encoder starts. A
+  compiled binary needs it because it unpacks the binding to a temp folder, where the binding can't
+  find the library.
 - Each text runs through the model alone, because the int8 graph quantizes a batch by its largest
   values.
 - `splitText` splits a text of more than 510 tokens into chunks of at most 100 tokens, at

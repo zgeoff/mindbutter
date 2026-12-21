@@ -56,7 +56,7 @@ mindbutter serve
 `bun run install:bin` builds mindbutter as one binary and copies it to `mindbutter/app` under
 `$XDG_DATA_HOME` (default `~/.local/share`). It links `mindbutter` in Bun's bin folder to that copy.
 Run it again after you pull, then restart the server. To run mindbutter from the source while you
-change it, run `(cd apps/cli && bun link)` in place of `bun run install:bin`.
+change it, run `(cd apps/cli && bun link)` instead of `bun run install:bin`.
 
 Leave the server running. Then [connect Claude Code or Codex](./docs/guides/install.md). Or both.
 That's kind of the point.
