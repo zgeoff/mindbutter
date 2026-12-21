@@ -1,11 +1,11 @@
 import { oc } from '@orpc/contract';
+import { mcp } from '@orpc/mcp';
 import { z } from 'zod';
-import { buildMCPToolMeta } from '../../build-mcp-tool-meta.ts';
 import { buildSinceSchema } from '../../schemas/build-since-schema.ts';
 import { decisionIDSchema } from '../../schemas/decision-id-schema.ts';
 import { pushCheckSchema } from '../../schemas/push-check-schema.ts';
 
-const meta = buildMCPToolMeta({
+const meta = mcp.tool({
   name: 'mindbutter_pushes_list',
   title: 'List the push log',
   description:

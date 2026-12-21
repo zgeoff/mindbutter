@@ -1,11 +1,11 @@
 import { oc } from '@orpc/contract';
-import { buildMCPToolMeta } from '../build-mcp-tool-meta.ts';
+import { mcp } from '@orpc/mcp';
 import { errors } from '../errors.ts';
 import { decisionFieldsSchema } from '../schemas/decision-fields-schema.ts';
 import { writerSchema } from '../schemas/writer-schema.ts';
 import { writtenSchema } from '../schemas/written-schema.ts';
 
-const meta = buildMCPToolMeta({
+const meta = mcp.tool({
   name: 'mindbutter_decisions_record',
   title: 'Record a decision of the owner',
   description:
