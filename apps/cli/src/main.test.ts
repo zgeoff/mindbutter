@@ -23,25 +23,27 @@ async function setupTest() {
 
   const binary = await readTestBinary();
 
-  const daemon = await start([binary, 'serve'], {
-    cwd: folder.path,
-    port,
-    env: {
-      MINDBUTTER_TEST_EXIT_FILE: join(folder.path, 'daemon-exit.json'),
-      MINDBUTTER_PORT: String(port),
-      MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
-    },
-    ready: {
-      check: async () => {
-        const answer = await postToServer({
-          url: `http://127.0.0.1:${port}/rpc/decisions/list`,
-          body: { json: {} },
-        }).catch(() => ({ status: 0, text: '' }));
-
-        return answer.status === 200;
+  // Starts the daemon from the binary, on the port that `port` holds.
+  const startDaemon = () =>
+    start([binary, 'serve'], {
+      cwd: folder.path,
+      port,
+      env: {
+        MINDBUTTER_TEST_EXIT_FILE: join(folder.path, 'daemon-exit.json'),
+        MINDBUTTER_PORT: String(port),
+        MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
       },
-    },
-  });
+      ready: {
+        check: async () => {
+          const answer = await postToServer({
+            url: `http://127.0.0.1:${port}/rpc/decisions/list`,
+            body: { json: {} },
+          }).catch(() => ({ status: 0, text: '' }));
+
+          return answer.status === 200;
+        },
+      },
+    });
 
   // Runs one of the compiled binary's hooks as the agent does. Its `elapsedMs` is the time the hook
   // ran by its own clock, which its time limits count from, so the time to start the process is left
@@ -81,14 +83,15 @@ async function setupTest() {
     return { exitCode, elapsedMs: exit.ranMs, lastResortExit: exit.lastResortExit, stdout };
   };
 
-  return { daemon, port, runHook, stateHome: join(folder.path, '.local', 'state') };
+  return { startDaemon, port, runHook, stateHome: join(folder.path, '.local', 'state') };
 }
 
 test('it stops the daemon cleanly on SIGTERM, with exit code 0 and its stop logged', async () => {
   const ctx = await setupTest();
-  const exitCode = await ctx.daemon.stop('SIGTERM');
+  const daemon = await ctx.startDaemon();
+  const exitCode = await daemon.stop('SIGTERM');
 
-  expect([exitCode, ctx.daemon.output()]).toStrictEqual([
+  expect([exitCode, daemon.output()]).toStrictEqual([
     0,
     expect.stringContaining('mindbutter serve stopped'),
   ]);
@@ -96,6 +99,7 @@ test('it stops the daemon cleanly on SIGTERM, with exit code 0 and its stop logg
 
 test('it answers a call whose body is still arriving after SIGTERM makes it refuse new calls', async () => {
   const ctx = await setupTest();
+  const daemon = await ctx.startDaemon();
 
   const request = await openSplitRequest({
     port: ctx.port,
@@ -103,7 +107,7 @@ test('it answers a call whose body is still arriving after SIGTERM makes it refu
     body: { json: {} },
   });
 
-  const exited = ctx.daemon.stop('SIGTERM');
+  const exited = daemon.stop('SIGTERM');
 
   await waitFor(async () => {
     const answer = await postToServer({

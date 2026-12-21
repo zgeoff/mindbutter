@@ -1,32 +1,20 @@
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, rename, symlink } from 'node:fs/promises';
-import { join } from 'node:path';
+import { copyFile, mkdir, readdir, rename, rm, symlink } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { dirname, isAbsolute, join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { $ } from 'bun';
 import { ONNX_RUNTIME_LIBRARY } from '../adapters/encoder-onnx/src/index.ts';
 
-// Copies a built binary and its lib/ folder to `mindbutter/app` under $XDG_DATA_HOME (default
-// ~/.local/share), and points `mindbutter` in Bun's bin folder ($BUN_INSTALL/bin, default
-// ~/.bun/bin) at it: `bun scripts/install-binary.ts [--from <folder>]`.
+// Copies a built binary and its lib/ folder into a new folder under `mindbutter/app` in
+// $XDG_DATA_HOME (default ~/.local/share), points `mindbutter` in Bun's global bin folder at it,
+// and removes the older copies: `bun scripts/install-binary.ts [--from <folder>]`.
 const repoDir = join(import.meta.dir, '..');
 
 const args = parseArgs({
   options: { from: { type: 'string', default: join(repoDir, 'apps/cli/dist') } },
 });
 
-const home = process.env['HOME'];
-
-if (home === undefined) {
-  process.stderr.write('Set HOME to install mindbutter.\n');
-  process.exit(2);
-}
-
-const appDir = join(
-  process.env['XDG_DATA_HOME'] ?? join(home, '.local', 'share'),
-  'mindbutter',
-  'app',
-);
-
-const binDir = join(process.env['BUN_INSTALL'] ?? join(home, '.bun'), 'bin');
 const files = ['mindbutter', join('lib', ONNX_RUNTIME_LIBRARY)];
 const missing = files.filter((name) => !existsSync(join(args.values.from, name)));
 
@@ -38,24 +26,40 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-await mkdir(join(appDir, 'lib'), { recursive: true });
-await mkdir(binDir, { recursive: true });
+// The XDG Base Directory spec ignores an empty or relative XDG_DATA_HOME.
+const dataHome = process.env['XDG_DATA_HOME'] ?? '';
+const dataDir = isAbsolute(dataHome) ? dataHome : join(homedir(), '.local', 'share');
+const appDir = join(dataDir, 'mindbutter', 'app');
 
-// Each file and the link go in under a temporary name and are renamed into place, because a
-// running `mindbutter serve` holds the old binary open and a copy over it fails with ETXTBSY.
+const binOutput = await $`bun pm -g bin`.text();
+
+const binDir = binOutput.trim();
+const release = join(appDir, String(Date.now()));
+const staging = `${release}.tmp`;
+
+// The binary and its library go live together, through one rename of their folder and one of the
+// link, so no caller runs a new binary beside an old library. A running `mindbutter serve` keeps
+// the files it opened after their folder is removed.
 for (const name of files) {
-  const temporaryPath = join(appDir, `${name}.${String(process.pid)}.tmp`);
-
-  await copyFile(join(args.values.from, name), temporaryPath);
-  await rename(temporaryPath, join(appDir, name));
+  await mkdir(dirname(join(staging, name)), { recursive: true });
+  await copyFile(join(args.values.from, name), join(staging, name));
 }
+
+await rename(staging, release);
+await mkdir(binDir, { recursive: true });
 
 const linkPath = join(binDir, 'mindbutter');
 const temporaryLink = `${linkPath}.${String(process.pid)}.tmp`;
 
-await symlink(join(appDir, 'mindbutter'), temporaryLink);
+await symlink(join(release, 'mindbutter'), temporaryLink);
 await rename(temporaryLink, linkPath);
 
+for (const entry of await readdir(appDir)) {
+  if (join(appDir, entry) !== release) {
+    await rm(join(appDir, entry), { recursive: true, force: true });
+  }
+}
+
 process.stdout.write(
-  `Installed ${join(appDir, 'mindbutter')} and linked ${linkPath} to it. Restart mindbutter serve to run it.\n`,
+  `Installed ${join(release, 'mindbutter')} and linked ${linkPath} to it. Restart mindbutter serve to run it.\n`,
 );

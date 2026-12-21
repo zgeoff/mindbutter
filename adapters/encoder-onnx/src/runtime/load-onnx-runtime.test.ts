@@ -1,30 +1,39 @@
-import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
+import { expect, onTestFinished, test } from 'bun:test';
+import { dirname, join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { loadONNXRuntime } from './load-onnx-runtime.ts';
 import { readONNXRuntimeLibraryPath } from './read-onnx-runtime-library-path.ts';
 
-test('it loads the runtime library that onnxruntime-node installed', () => {
+function setupTest() {
+  const folder = createTempDir('mindbutter-test-runtime');
   const library = readONNXRuntimeLibraryPath('linux', 'x64');
 
   invariant(library.kind === 'found', 'onnxruntime-node installed no linux-x64 runtime library');
 
-  const loaded = loadONNXRuntime(dirname(library.path));
+  return { emptyDir: folder.path, installedDir: dirname(library.path) };
+}
+
+test('it loads the runtime library that onnxruntime-node installed', () => {
+  const ctx = setupTest();
+  const loaded = loadONNXRuntime(ctx.installedDir);
+
+  onTestFinished(() => {
+    if (loaded.kind === 'loaded') {
+      loaded.library.close();
+    }
+  });
 
   expect(loaded).toStrictEqual({ kind: 'loaded', library: expect.anything() });
 });
 
 test('it names the library path and keyword search when the folder has no runtime library', () => {
-  const folder = createTempDir('mindbutter-test-runtime');
+  const ctx = setupTest();
 
-  expect(loadONNXRuntime(folder.path)).toStrictEqual({
+  expect(loadONNXRuntime(ctx.emptyDir)).toStrictEqual({
     kind: 'failed',
-    reason: expect.stringMatching(
-      new RegExp(
-        `^${folder.path}/libonnxruntime\\.so\\.1 did not load, so search ranks by keywords only: `,
-        'u',
-      ),
+    reason: expect.toStartWith(
+      `${join(ctx.emptyDir, 'libonnxruntime.so.1')} did not load, so search ranks by keywords only: `,
     ),
   });
 });

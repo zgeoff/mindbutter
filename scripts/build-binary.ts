@@ -28,18 +28,13 @@ const outfile = join(args.values.outdir, 'mindbutter');
 
 // The binary embeds its source map, which keeps the source file names in a stack trace; the copy
 // written beside it is not needed.
-const built = await Bun.build({
+await Bun.build({
   entrypoints: [args.values.entry],
   compile: { outfile },
   bytecode: true,
   format: 'esm',
   sourcemap: 'linked',
 });
-
-if (!built.success) {
-  process.stderr.write(`${built.logs.map(String).join('\n')}\n`);
-  process.exit(1);
-}
 
 await rm(`${outfile}.map`, { force: true });
 await mkdir(join(args.values.outdir, 'lib'), { recursive: true });
