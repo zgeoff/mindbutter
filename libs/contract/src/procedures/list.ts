@@ -1,13 +1,13 @@
 import { oc } from '@orpc/contract';
-import { mcp } from '@orpc/mcp';
 import { z } from 'zod';
+import { buildMCPToolMeta } from '../build-mcp-tool-meta.ts';
 import { buildSinceSchema } from '../schemas/build-since-schema.ts';
 import { decisionSummarySchema } from '../schemas/decision-summary-schema.ts';
 import { holdsSchema } from '../schemas/holds-schema.ts';
 import { placeSchema } from '../schemas/place-schema.ts';
 import { statesSchema } from '../schemas/states-schema.ts';
 
-const meta = mcp.tool({
+const meta = buildMCPToolMeta({
   name: 'mindbutter_decisions_list',
   title: 'List recorded decisions',
   description:

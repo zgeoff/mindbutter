@@ -1,9 +1,9 @@
 import { oc } from '@orpc/contract';
-import { mcp } from '@orpc/mcp';
 import { z } from 'zod';
+import { buildMCPToolMeta } from '../build-mcp-tool-meta.ts';
 import { placeSchema } from '../schemas/place-schema.ts';
 
-const meta = mcp.tool({
+const meta = buildMCPToolMeta({
   name: 'mindbutter_decisions_index',
   title: 'Build the index of decisions here',
   description:

@@ -1,11 +1,11 @@
 import { oc } from '@orpc/contract';
-import { mcp } from '@orpc/mcp';
 import { z } from 'zod';
+import { buildMCPToolMeta } from '../build-mcp-tool-meta.ts';
 import { errors } from '../errors.ts';
 import { decisionIDSchema } from '../schemas/decision-id-schema.ts';
 import { decisionSchema } from '../schemas/decision-schema.ts';
 
-const meta = mcp.tool({
+const meta = buildMCPToolMeta({
   name: 'mindbutter_decisions_get',
   title: 'Read one decision with its history',
   description:

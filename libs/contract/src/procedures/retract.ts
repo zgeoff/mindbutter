@@ -1,13 +1,13 @@
 import { oc } from '@orpc/contract';
-import { mcp } from '@orpc/mcp';
 import { z } from 'zod';
+import { buildMCPToolMeta } from '../build-mcp-tool-meta.ts';
 import { errors } from '../errors.ts';
 import { decisionIDSchema } from '../schemas/decision-id-schema.ts';
 import { versionSchema } from '../schemas/version-schema.ts';
 import { writerSchema } from '../schemas/writer-schema.ts';
 import { writtenSchema } from '../schemas/written-schema.ts';
 
-const meta = mcp.tool({
+const meta = buildMCPToolMeta({
   name: 'mindbutter_decisions_retract',
   title: 'Retract a recorded decision',
   description:
