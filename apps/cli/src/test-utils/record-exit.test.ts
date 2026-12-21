@@ -39,6 +39,16 @@ test('it records the ms the process ran by its own clock, and no last-resort exi
   ]);
 });
 
+test('it records no last-resort exit for a process that exits from a folder named like the exit file', async () => {
+  const ctx = setupTest();
+
+  const run = await ctx.runWithRecorder(
+    String.raw`eval("process.exit(0)\n//# sourceURL=/tmp/start-hook-exit.ts:12:5/cli.ts")`,
+  );
+
+  expect([run.exitCode, run.exit.lastResortExit]).toStrictEqual([0, false]);
+});
+
 test('it records a last-resort exit when the hook exit timer ends the process', async () => {
   const ctx = setupTest();
 

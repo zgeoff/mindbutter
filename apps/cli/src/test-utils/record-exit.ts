@@ -11,9 +11,9 @@ if (exitFile === undefined) {
 
 const exitProcess = process.exit.bind(process);
 
-// A stack frame of the last-resort exit's own file, such as `.../src/start-hook-exit.ts:12:5`, so a
-// folder name that holds the file name never matches.
-const lastResortFrame = /[\\/]start-hook-exit\.ts:\d+:\d+/u;
+// A stack frame that ends in the last-resort exit's own file, such as `(.../start-hook-exit.ts:12:5)`,
+// so a folder named like that file never matches.
+const lastResortFrame = /[\\/]start-hook-exit\.ts:\d+:\d+\)?$/mu;
 let lastResortExit = false;
 
 function exitAndRecordCaller(code?: number | string | null): never {
