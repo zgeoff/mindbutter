@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { openSplitRequest } from '@mindbutter/server/test-utils/open-split-request';
 import { postToServer } from '@mindbutter/server/test-utils/post-to-server';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { claimFreePorts, start } from '@zgeoff/testing/process';
 import { z } from 'zod';
+import { readTestBinary } from './test-utils/read-test-binary.ts';
 
 interface HookRun {
   readonly port: number;
@@ -21,10 +21,13 @@ async function setupTest() {
   const folder = createTempDir('mindbutter-test-main');
   const port = claimFreePorts(1).take();
 
-  const daemon = await start(['bun', 'src/main.ts', 'serve'], {
-    cwd: fileURLToPath(new URL('..', import.meta.url)),
+  const binary = await readTestBinary();
+
+  const daemon = await start([binary, 'serve'], {
+    cwd: folder.path,
     port,
     env: {
+      MINDBUTTER_TEST_EXIT_FILE: join(folder.path, 'daemon-exit.json'),
       MINDBUTTER_PORT: String(port),
       MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
     },
@@ -40,35 +43,25 @@ async function setupTest() {
     },
   });
 
-  // Runs one of the entry point's hooks as the agent does. Its `elapsedMs` is the time the hook ran
-  // by its own clock, which its time limits count from, so the time to start the process is left out.
-  // `lastResortExit` says whether the 900 ms last-resort exit ended it.
+  // Runs one of the compiled binary's hooks as the agent does. Its `elapsedMs` is the time the hook
+  // ran by its own clock, which its time limits count from, so the time to start the process is left
+  // out. `lastResortExit` says whether the 900 ms last-resort exit ended it.
   const runHook = async (run: HookRun) => {
     const exitFile = join(folder.path, 'hook-exit.json');
 
-    const child = Bun.spawn(
-      [
-        'bun',
-        '--preload',
-        './src/test-utils/record-exit.ts',
-        'src/main.ts',
-        'hook',
-        run.hook ?? 'session-start',
-      ],
-      {
-        cwd: fileURLToPath(new URL('..', import.meta.url)),
-        env: {
-          PATH: process.env['PATH'] ?? '',
-          MINDBUTTER_TEST_EXIT_FILE: exitFile,
-          HOME: folder.path,
-          MINDBUTTER_PORT: String(run.port),
-          MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
-        },
-        stdin: 'pipe',
-        stdout: 'pipe',
-        stderr: 'pipe',
+    const child = Bun.spawn([binary, 'hook', run.hook ?? 'session-start'], {
+      cwd: folder.path,
+      env: {
+        PATH: process.env['PATH'] ?? '',
+        MINDBUTTER_TEST_EXIT_FILE: exitFile,
+        HOME: folder.path,
+        MINDBUTTER_PORT: String(run.port),
+        MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
       },
-    );
+      stdin: 'pipe',
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
 
     void child.stdin.write(JSON.stringify(run.stdin ?? { session_id: 's1', cwd: folder.path }));
 
