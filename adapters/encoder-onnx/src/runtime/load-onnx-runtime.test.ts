@@ -7,16 +7,17 @@ import { readONNXRuntimeLibraryPath } from './read-onnx-runtime-library-path.ts'
 
 function setupTest() {
   const folder = createTempDir('mindbutter-test-runtime');
-  const library = readONNXRuntimeLibraryPath('linux', 'x64');
 
-  invariant(library.kind === 'found', 'onnxruntime-node installed no linux-x64 runtime library');
-
-  return { emptyDir: folder.path, installedDir: dirname(library.path) };
+  return { emptyDir: folder.path, readInstalled: () => readONNXRuntimeLibraryPath('linux', 'x64') };
 }
 
 test('it loads the runtime library that onnxruntime-node installed', () => {
   const ctx = setupTest();
-  const loaded = loadONNXRuntime(ctx.installedDir);
+  const installed = ctx.readInstalled();
+
+  invariant(installed.kind === 'found', 'onnxruntime-node installed no linux-x64 runtime library');
+
+  const loaded = loadONNXRuntime(dirname(installed.path));
 
   onTestFinished(() => {
     if (loaded.kind === 'loaded') {
