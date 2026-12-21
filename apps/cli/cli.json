@@ -651,7 +651,7 @@
           "type": "string"
         },
         {
-          "description": "The owner's reason for the choice, as the owner gave it.",
+          "description": "The owner's reason for the choice, as the owner gave it. For a session record of an approval or a permission that came with no reason, write what the owner agreed to.",
           "field": "why",
           "flag": "why",
           "fromFile": false,

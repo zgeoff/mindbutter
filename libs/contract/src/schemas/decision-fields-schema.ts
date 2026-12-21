@@ -31,7 +31,12 @@ export const decisionFieldsSchema = z.object({
     .string()
     .min(1)
     .describe('What the owner chose, in your own words, so a later agent can act on it.'),
-  why: z.string().min(1).describe("The owner's reason for the choice, as the owner gave it."),
+  why: z
+    .string()
+    .min(1)
+    .describe(
+      "The owner's reason for the choice, as the owner gave it. For a session record of an approval or a permission that came with no reason, write what the owner agreed to.",
+    ),
   rejected: z
     .array(rejectedSchema)
     .describe(
