@@ -13,6 +13,15 @@ export function parseServerConfig(env: Readonly<Record<string, string | undefine
     return port;
   }
 
+  // The XDG spec covers only the XDG variables, and a database path that falls back quietly
+  // would put the owner's decisions in another store.
+  if (env['MINDBUTTER_DB'] === '') {
+    return {
+      kind: 'refused',
+      message: 'Set MINDBUTTER_DB to the absolute path of the database, or unset it.',
+    };
+  }
+
   const home = findSetVariable(env, 'HOME');
 
   const dataHome =
@@ -20,7 +29,7 @@ export function parseServerConfig(env: Readonly<Record<string, string | undefine
     (home === undefined ? undefined : join(home, '.local', 'share'));
 
   const dbPath =
-    findSetVariable(env, 'MINDBUTTER_DB') ??
+    env['MINDBUTTER_DB'] ??
     (dataHome === undefined ? undefined : join(dataHome, 'mindbutter', 'mindbutter.db'));
 
   if (dbPath === undefined) {
