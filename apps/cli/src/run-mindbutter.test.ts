@@ -48,7 +48,7 @@ test('it stores no triggers for a record that leaves them out', async () => {
 
   const read = await ctx.run(['decisions', 'get', written.decisionID]);
 
-  expect(read.stdoutJSON).toMatchObject({ versions: [{ triggers: [] }] });
+  expect(read.stdoutJSON).toHaveProperty(['versions', 0, 'triggers'], []);
 });
 
 test('it keeps the session that the input gives over the environment', async () => {

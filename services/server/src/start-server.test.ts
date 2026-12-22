@@ -274,14 +274,20 @@ test('it answers the MCP initialize call a client sends first', async () => {
 });
 
 test.each([['GET'], ['DELETE']])('it refuses a %s of /mcp and names POST', async (method) => {
+  const request = new AbortController();
+
+  // Registered before the daemon's own cleanup, whose stop would wait for an open stream.
+  onTestFinished(() => {
+    request.abort();
+  });
+
   const ctx = await setupTest();
 
   const answer = await fetch(`${ctx.url}/mcp`, {
     method,
     headers: { accept: 'text/event-stream' },
+    signal: request.signal,
   });
-
-  onTestFinished(() => answer.body?.cancel());
 
   expect([answer.status, answer.headers.get('allow')]).toStrictEqual([405, 'POST']);
 });
@@ -351,16 +357,25 @@ test('it stops by refusing connections', async () => {
 });
 
 test('it stops while an MCP client holds the answer to its GET of /mcp', async () => {
-  const ctx = await setupTest();
-  const answer = await fetch(`${ctx.url}/mcp`, { headers: { accept: 'text/event-stream' } });
+  const request = new AbortController();
 
-  onTestFinished(() => answer.body?.cancel());
+  // Registered before the daemon's own cleanup, whose stop would wait for an open stream.
+  onTestFinished(() => {
+    request.abort();
+  });
+
+  const ctx = await setupTest();
+
+  const answer = await fetch(`${ctx.url}/mcp`, {
+    headers: { accept: 'text/event-stream' },
+    signal: request.signal,
+  });
 
   await ctx.server.stop();
 
   const refused = await fetch(`${ctx.url}/mcp`).catch((error: unknown) => error);
 
-  expect(refused).toBeInstanceOf(Error);
+  expect([await answer.text(), refused]).toStrictEqual(['', expect.any(Error)]);
 });
 
 test('it answers a call whose body is still arriving when it is told to stop', async () => {
