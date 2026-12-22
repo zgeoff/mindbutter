@@ -281,8 +281,7 @@ test.each([['GET'], ['DELETE']])('it refuses a %s of /mcp and names POST', async
     headers: { accept: 'text/event-stream' },
   });
 
-  // An open stream would hold up the daemon's stop at the end of the test.
-  await answer.body?.cancel();
+  onTestFinished(() => answer.body?.cancel());
 
   expect([answer.status, answer.headers.get('allow')]).toStrictEqual([405, 'POST']);
 });
@@ -319,6 +318,26 @@ test('it records a decision through the MCP record tool', async () => {
   expect(result).toMatchObject({ structuredContent: { kind: 'recorded', version: 1 } });
 });
 
+test('it stores no triggers for a record through the MCP tool that leaves them out', async () => {
+  const ctx = await setupTest();
+
+  const { triggers: _, ...input } = buildMockRecordInput();
+
+  await callMcp({
+    url: ctx.url,
+    method: 'tools/call',
+    params: { name: 'mindbutter_decisions_record', arguments: input },
+  });
+
+  const listed = await ctx.client.decisions.list({});
+
+  const read = await ctx.client.decisions.get({
+    decisionID: listed.decisions[0]?.decisionID ?? '',
+  });
+
+  expect(read.versions[0]?.triggers).toStrictEqual([]);
+});
+
 test('it stops by refusing connections', async () => {
   const ctx = await setupTest();
 
@@ -329,6 +348,19 @@ test('it stops by refusing connections', async () => {
   );
 
   expect(answer).toBeInstanceOf(Error);
+});
+
+test('it stops while an MCP client holds the answer to its GET of /mcp', async () => {
+  const ctx = await setupTest();
+  const answer = await fetch(`${ctx.url}/mcp`, { headers: { accept: 'text/event-stream' } });
+
+  onTestFinished(() => answer.body?.cancel());
+
+  await ctx.server.stop();
+
+  const refused = await fetch(`${ctx.url}/mcp`).catch((error: unknown) => error);
+
+  expect(refused).toBeInstanceOf(Error);
 });
 
 test('it answers a call whose body is still arriving when it is told to stop', async () => {
