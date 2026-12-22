@@ -1,3 +1,4 @@
+import { toSettledResult } from '@zgeoff/std';
 import { LOG_LIMIT_MS, appendHookLogWithin } from './append-hook-log-within.ts';
 import type { HookDeps } from './types.ts';
 
@@ -13,10 +14,13 @@ export async function runBoundedCall(
   const limit = deps.startTimer(deadlineMs);
 
   const failure = await Promise.race([
-    call().then(
-      () => null,
-      (error: unknown) => (error instanceof Error ? error.message : String(error)),
-    ),
+    toSettledResult(call()).then((result) => {
+      if (result.status === 'fulfilled') {
+        return null;
+      }
+
+      return result.reason instanceof Error ? result.reason.message : String(result.reason);
+    }),
     limit.elapsed.then(() => 'the daemon did not answer in time.'),
   ]);
 

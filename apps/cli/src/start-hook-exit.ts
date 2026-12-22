@@ -1,8 +1,8 @@
 import type { Timer } from './types.ts';
 
 export interface HookExitDeps {
-  // A timer that elapses this many ms after the process's start.
-  readonly startTimer: (deadlineMs: number) => Timer;
+  // A timer that elapses this many ms after the process's start, and then calls `onElapsed`.
+  readonly startTimer: (deadlineMs: number, onElapsed: () => void) => Timer;
   readonly hasWrittenStdout: () => boolean;
   readonly writeStdout: (text: string) => void;
   readonly exit: (code: number) => void;
@@ -13,21 +13,21 @@ export interface HookExitDeps {
 // second to Bun's exit. A hook that printed nothing by then prints `{}`.
 const HOOK_EXIT_MS = 900;
 
-// Starts the timer that ends a hook at 900 ms, exit code 0.
+// Starts the timer that ends a hook at 900 ms, exit code 0. The timer runs the exit itself, so the
+// caller gets the timer at once and no promise is left unawaited.
 export function startHookExit(deps: HookExitDeps): Timer {
-  const timer = deps.startTimer(HOOK_EXIT_MS);
+  return deps.startTimer(HOOK_EXIT_MS, () => {
+    writeMissingAnswer(deps);
 
-  void exitWhenElapsed(deps, timer);
-
-  return timer;
+    deps.exit(0);
+  });
 }
 
-async function exitWhenElapsed(deps: HookExitDeps, timer: Timer): Promise<void> {
-  await timer.elapsed;
-
-  if (!deps.hasWrittenStdout()) {
-    deps.writeStdout('{}\n');
-  }
-
-  deps.exit(0);
+// A failed write, such as to a closed stdout, must not stop the exit that follows.
+function writeMissingAnswer(deps: HookExitDeps): void {
+  try {
+    if (!deps.hasWrittenStdout()) {
+      deps.writeStdout('{}\n');
+    }
+  } catch {}
 }

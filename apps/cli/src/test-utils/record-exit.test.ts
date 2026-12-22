@@ -57,7 +57,7 @@ test('it records a last-resort exit when the hook exit timer ends the process', 
     const { startTimer } = await import('./src/start-timer.ts');
 
     startHookExit({
-      startTimer: () => startTimer(10),
+      startTimer: (_deadlineMs, onElapsed) => startTimer(10, onElapsed),
       hasWrittenStdout: () => true,
       writeStdout: () => {},
       exit: (code) => { process.exit(code); },

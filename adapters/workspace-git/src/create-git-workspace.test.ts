@@ -117,7 +117,7 @@ test('it reads no-repo for a folder outside any repo', async () => {
 test('it throws when git itself fails, such as for a folder that is gone', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.workspace.read('/no/such/folder')).rejects.toThrow();
+  await expect(ctx.workspace.read('/no/such/folder')).rejects.toThrow();
 });
 
 test('it logs a git call that could not start', async () => {

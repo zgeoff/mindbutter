@@ -35,7 +35,8 @@ let wroteStdout = false;
 
 if (argv[0] === 'hook') {
   startHookExit({
-    startTimer: (deadlineMs) => startTimer(Math.max(0, deadlineMs - performance.now())),
+    startTimer: (deadlineMs, onElapsed) =>
+      startTimer(Math.max(0, deadlineMs - performance.now()), onElapsed),
     hasWrittenStdout: () => wroteStdout,
     writeStdout: (text) => {
       process.stdout.write(text);

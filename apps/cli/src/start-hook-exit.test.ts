@@ -1,41 +1,43 @@
 import { expect, test } from 'bun:test';
 import { startHookExit } from './start-hook-exit.ts';
 
-function setupTest(hasWritten: boolean) {
+function setupTest() {
   const calls: unknown[] = [];
-  const deadline = Promise.withResolvers<void>();
-
-  startHookExit({
-    startTimer: (deadlineMs) => {
-      calls.push(['timer', deadlineMs]);
-
-      return { elapsed: deadline.promise, cancel: () => {} };
-    },
-    hasWrittenStdout: () => hasWritten,
-    writeStdout: (text) => {
-      calls.push(['stdout', text]);
-    },
-    exit: (code) => {
-      calls.push(['exit', code]);
-    },
-  });
+  const callbacks: (() => void)[] = [];
 
   return {
     calls,
-    elapse: async () => {
-      deadline.resolve();
+    deps: {
+      startTimer: (deadlineMs: number, onElapsed: () => void) => {
+        calls.push(['timer', deadlineMs]);
+        callbacks.push(onElapsed);
 
-      await deadline.promise;
-
-      await Promise.resolve();
+        return { elapsed: Promise.resolve(), cancel: () => {} };
+      },
+      exit: (code: number) => {
+        calls.push(['exit', code]);
+      },
+    },
+    elapse: () => {
+      for (const onElapsed of callbacks) {
+        onElapsed();
+      }
     },
   };
 }
 
-test('it prints {} and exits 0 at 900 ms when the hook printed nothing', async () => {
-  const ctx = setupTest(false);
+test('it prints {} and exits 0 at 900 ms when the hook printed nothing', () => {
+  const ctx = setupTest();
 
-  await ctx.elapse();
+  startHookExit({
+    ...ctx.deps,
+    hasWrittenStdout: () => false,
+    writeStdout: (text) => {
+      ctx.calls.push(['stdout', text]);
+    },
+  });
+
+  ctx.elapse();
 
   expect(ctx.calls).toStrictEqual([
     ['timer', 900],
@@ -44,10 +46,37 @@ test('it prints {} and exits 0 at 900 ms when the hook printed nothing', async (
   ]);
 });
 
-test('it exits 0 at 900 ms and prints nothing more when the hook already printed', async () => {
-  const ctx = setupTest(true);
+test('it exits 0 at 900 ms and prints nothing more when the hook already printed', () => {
+  const ctx = setupTest();
 
-  await ctx.elapse();
+  startHookExit({
+    ...ctx.deps,
+    hasWrittenStdout: () => true,
+    writeStdout: (text) => {
+      ctx.calls.push(['stdout', text]);
+    },
+  });
+
+  ctx.elapse();
+
+  expect(ctx.calls).toStrictEqual([
+    ['timer', 900],
+    ['exit', 0],
+  ]);
+});
+
+test('it exits 0 at 900 ms when the write of {} fails', () => {
+  const ctx = setupTest();
+
+  startHookExit({
+    ...ctx.deps,
+    hasWrittenStdout: () => false,
+    writeStdout: () => {
+      throw new Error('stdout is closed');
+    },
+  });
+
+  ctx.elapse();
 
   expect(ctx.calls).toStrictEqual([
     ['timer', 900],

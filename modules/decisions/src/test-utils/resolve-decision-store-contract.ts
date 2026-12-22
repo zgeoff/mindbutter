@@ -75,9 +75,7 @@ export function resolveDecisionStoreContract(): ContractCase[] {
           tx.appendVersion(buildMockStoredVersion({ version: 3 }), 'hash-3'),
         );
 
-        await third.catch(() => null);
-
-        expect(third).rejects.toThrow();
+        await expect(third).rejects.toThrow();
       },
     ],
     [
@@ -87,9 +85,7 @@ export function resolveDecisionStoreContract(): ContractCase[] {
           tx.appendVersion(buildMockStoredVersion({ version: 2 }), 'hash-2'),
         );
 
-        await second.catch(() => null);
-
-        expect(second).rejects.toThrow();
+        await expect(second).rejects.toThrow();
       },
     ],
     [
@@ -172,9 +168,7 @@ export function resolveDecisionStoreContract(): ContractCase[] {
           tx.appendVersion(buildMockStoredVersion({ decisionID: 'dec_b' }), 'hash-1'),
         );
 
-        await second.catch(() => null);
-
-        expect(second).rejects.toThrow();
+        await expect(second).rejects.toThrow();
 
         const other = await store.readDecision('dec_b');
 
@@ -188,9 +182,7 @@ export function resolveDecisionStoreContract(): ContractCase[] {
 
         const second = store.transact((tx) => tx.appendVersion(buildMockStoredVersion(), 'hash-2'));
 
-        await second.catch(() => null);
-
-        expect(second).rejects.toThrow();
+        await expect(second).rejects.toThrow();
       },
     ],
     [
@@ -217,9 +209,7 @@ export function resolveDecisionStoreContract(): ContractCase[] {
           throw new Error('the work failed');
         });
 
-        await failed.catch(() => null);
-
-        expect(failed).rejects.toThrow('the work failed');
+        await expect(failed).rejects.toThrow('the work failed');
 
         const versions = await store.readDecision('dec_mock0001');
         const latest = await store.readLatest();

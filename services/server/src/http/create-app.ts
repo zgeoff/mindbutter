@@ -1,4 +1,5 @@
 import { McpServer, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server';
+import { ProcedureContract } from '@orpc/contract';
 import { McpRegistrar, getMcpToolMeta } from '@orpc/mcp';
 import { RPCHandler } from '@orpc/server/fetch';
 import { Elysia } from 'elysia';
@@ -24,7 +25,8 @@ export function createApp(options: AppOptions) {
 
   // Only a procedure with tool metadata becomes a tool, so attachSource never does.
   const registrar = new McpRegistrar(options.router, {
-    filter: (procedure) => getMcpToolMeta(procedure) !== undefined,
+    filter: (procedure) =>
+      procedure instanceof ProcedureContract && getMcpToolMeta(procedure) !== undefined,
   });
 
   return new Elysia()

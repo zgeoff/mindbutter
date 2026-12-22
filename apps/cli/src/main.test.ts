@@ -1,7 +1,9 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import { openSplitRequest } from '@mindbutter/server/test-utils/open-split-request';
 import { postToServer } from '@mindbutter/server/test-utils/post-to-server';
+import { createTestStoreDatabase } from '@mindbutter/store-sqlite/test-utils/create-test-store-database';
+import { startStoreLock } from '@mindbutter/store-sqlite/test-utils/start-store-lock';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { claimFreePorts, start } from '@zgeoff/testing/process';
@@ -15,6 +17,9 @@ interface HookRun {
   // The hook to run, `session-start` when left out, and the JSON it gets on stdin.
   readonly hook?: string;
   readonly stdin?: unknown;
+
+  // The database file, a missing one in the test's folder when left out.
+  readonly dbPath?: string;
 }
 
 async function setupTest() {
@@ -58,14 +63,14 @@ async function setupTest() {
         MINDBUTTER_TEST_EXIT_FILE: exitFile,
         HOME: folder.path,
         MINDBUTTER_PORT: String(run.port),
-        MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
+        MINDBUTTER_DB: run.dbPath ?? join(folder.path, 'mindbutter.db'),
       },
       stdin: 'pipe',
       stdout: 'pipe',
       stderr: 'pipe',
     });
 
-    void child.stdin.write(JSON.stringify(run.stdin ?? { session_id: 's1', cwd: folder.path }));
+    await child.stdin.write(JSON.stringify(run.stdin ?? { session_id: 's1', cwd: folder.path }));
 
     await (run.closeStdin ? child.stdin.end() : child.stdin.flush());
 
@@ -140,17 +145,51 @@ test('it exits on its own time limit, not the last-resort exit, when the daemon 
 
   const daemon = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) });
 
+  onTestFinished(() => daemon.stop(true));
+
   const hook = await ctx.runHook({
     port: daemon.port ?? 0,
     closeStdin: true,
   });
 
-  await daemon.stop(true);
+  // Git runs before the store is read, so a slow git leaves the hook to answer on its time limit.
+  const answer = expect.stringMatching(/Everywhere\n\(none\)|it did not answer within 500 ms\.$/u);
 
-  expect([hook.exitCode, hook.lastResortExit, hook.stdout]).toStrictEqual([
+  expect([hook.exitCode, hook.lastResortExit, JSON.parse(hook.stdout)]).toStrictEqual([
     0,
     false,
-    expect.stringContaining(String.raw`Everywhere\n(none)`),
+    { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: answer } },
+  ]);
+});
+
+test('it exits by itself inside a second, with one line that says why, when the daemon never answers and the file is locked', async () => {
+  const ctx = await setupTest();
+  const dbPath = await createTestStoreDatabase();
+
+  await startStoreLock(dbPath);
+
+  const daemon = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) });
+
+  onTestFinished(() => daemon.stop(true));
+
+  const hook = await ctx.runHook({ port: daemon.port ?? 0, closeStdin: true, dbPath });
+
+  // Git runs before the store is read, so a slow git leaves the hook to answer on its time limit.
+  const reason = expect.toBeOneOf([
+    'mindbutter is unavailable: the daemon is down and the index did not build: database is locked',
+    'mindbutter is unavailable: it did not answer within 500 ms.',
+  ]);
+
+  expect([
+    hook.exitCode,
+    hook.lastResortExit,
+    hook.elapsedMs < 1000,
+    JSON.parse(hook.stdout),
+  ]).toStrictEqual([
+    0,
+    false,
+    true,
+    { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: reason } },
   ]);
 });
 
@@ -160,6 +199,8 @@ test.each([['user-prompt-submit'], ['post-tool-use']])(
     const ctx = await setupTest();
 
     const daemon = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) });
+
+    onTestFinished(() => daemon.stop(true));
 
     const hook = await ctx.runHook({
       hook: name,
@@ -174,8 +215,6 @@ test.each([['user-prompt-submit'], ['post-tool-use']])(
         tool_use_id: 'toolu_1',
       },
     });
-
-    await daemon.stop(true);
 
     const log = await Bun.file(join(ctx.stateHome, 'mindbutter', 'hook.log')).text();
 
@@ -205,6 +244,8 @@ test('it exits within a second of its start when the daemon pushes and then neve
         : new Promise<Response>(() => {}),
   });
 
+  onTestFinished(() => daemon.stop(true));
+
   const hook = await ctx.runHook({
     hook: 'user-prompt-submit',
     port: daemon.port ?? 0,
@@ -216,8 +257,6 @@ test('it exits within a second of its start when the daemon pushes and then neve
       prompt: 'add a changelog entry',
     },
   });
-
-  await daemon.stop(true);
 
   expect([hook.exitCode, hook.elapsedMs < 1000, JSON.parse(hook.stdout)]).toStrictEqual([
     0,
