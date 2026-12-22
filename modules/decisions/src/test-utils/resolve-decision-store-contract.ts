@@ -77,7 +77,7 @@ export function resolveDecisionStoreContract(): ContractCase[] {
 
         await third.catch(() => null);
 
-        expect(third).rejects.toThrow();
+        await expect(third).rejects.toThrow();
       },
     ],
     [
@@ -89,7 +89,7 @@ export function resolveDecisionStoreContract(): ContractCase[] {
 
         await second.catch(() => null);
 
-        expect(second).rejects.toThrow();
+        await expect(second).rejects.toThrow();
       },
     ],
     [
@@ -174,7 +174,7 @@ export function resolveDecisionStoreContract(): ContractCase[] {
 
         await second.catch(() => null);
 
-        expect(second).rejects.toThrow();
+        await expect(second).rejects.toThrow();
 
         const other = await store.readDecision('dec_b');
 
@@ -190,7 +190,7 @@ export function resolveDecisionStoreContract(): ContractCase[] {
 
         await second.catch(() => null);
 
-        expect(second).rejects.toThrow();
+        await expect(second).rejects.toThrow();
       },
     ],
     [
@@ -219,7 +219,7 @@ export function resolveDecisionStoreContract(): ContractCase[] {
 
         await failed.catch(() => null);
 
-        expect(failed).rejects.toThrow('the work failed');
+        await expect(failed).rejects.toThrow('the work failed');
 
         const versions = await store.readDecision('dec_mock0001');
         const latest = await store.readLatest();

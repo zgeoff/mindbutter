@@ -81,7 +81,7 @@ test('it refuses a download whose checksum differs, and leaves no file behind', 
   const file = ctx.buildFile('tokenizer.json', '{}', 'a'.repeat(64));
   const written = writeModelFiles(ctx.directory, [file]);
 
-  expect(written).rejects.toMatchObject({ code: 'CHECKSUM_MISMATCH' });
+  await expect(written).rejects.toMatchObject({ code: 'CHECKSUM_MISMATCH' });
 
   await written.catch(() => null);
 
@@ -100,7 +100,7 @@ test('it refuses a download that the server answers with an error', async () => 
 
   await written.catch(() => null);
 
-  expect(written).rejects.toMatchObject({ code: 'DOWNLOAD_FAILED' });
+  await expect(written).rejects.toMatchObject({ code: 'DOWNLOAD_FAILED' });
 });
 
 test('it puts a whole file in place when two downloads of it run at once', async () => {
@@ -116,6 +116,7 @@ test('it puts a whole file in place when two downloads of it run at once', async
 
   const text = await Bun.file(join(ctx.directory, 'tokenizer.json')).text();
 
-  expect(written).resolves.toBeArrayOfSize(2);
+  await expect(written).resolves.toBeArrayOfSize(2);
+
   expect(text).toBe('{"vocab":[]}');
 });

@@ -55,5 +55,5 @@ test('it refuses a write', async () => {
     tx.appendVersion(buildMockStoredVersion(), 'hash-1'),
   );
 
-  expect(write).rejects.toThrow();
+  await expect(write).rejects.toThrow();
 });
