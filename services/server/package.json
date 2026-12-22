@@ -28,6 +28,7 @@
     "@mindbutter/transcript-file": "workspace:*",
     "@mindbutter/workspace-git": "workspace:*",
     "@modelcontextprotocol/server": "catalog:",
+    "@orpc/contract": "catalog:",
     "@orpc/mcp": "catalog:",
     "@orpc/server": "catalog:",
     "@zgeoff/std": "catalog:",
@@ -38,7 +39,6 @@
   },
   "devDependencies": {
     "@orpc/client": "catalog:",
-    "@orpc/contract": "catalog:",
     "@zgeoff/testing": "catalog:"
   }
 }
