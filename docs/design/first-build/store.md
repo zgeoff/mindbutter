@@ -128,8 +128,8 @@ version_sources
   nothing. mindbutter checks the hash before every other check.
 - `attachSource` for a version that already has a source changes nothing.
 - The decisions module takes the clock and the ID source from the composition root.
-- The database runs in WAL mode with a 5-second busy timeout. The daemon is its only writer, and
-  the hook's fallback reads it alongside.
+- The database runs in WAL mode, and the daemon opens it with a 5-second busy timeout. The daemon is
+  its only writer, and the hook's fallback reads it alongside with a shorter timeout.
 - The database lives at `$MINDBUTTER_DB`, or `mindbutter/mindbutter.db` under `$XDG_DATA_HOME`
   (default `~/.local/share`). The daemon creates it and runs its migrations when it starts. The
   hook's fallback never creates or migrates it, and prints an empty index when the file is missing.

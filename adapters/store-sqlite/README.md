@@ -5,10 +5,9 @@ is the only package that imports Kysely and `bun:sqlite`. The design is in
 
 - Every write transaction runs `BEGIN IMMEDIATE`, so it holds the write lock before it reads.
 - Every read snapshot runs a deferred `BEGIN`, so its reads see one snapshot and wait on no writer.
-- The file runs in WAL mode with a 5-second busy timeout.
+- The file runs in WAL mode, and the daemon opens it with a 5-second busy timeout.
 - `openReadOnlySQLiteStore` opens an existing file for reading only, for a process that has no
-  daemon. It never creates or migrates the file. The caller sets how long a read waits for a lock,
-  because the wait blocks the caller's thread.
+  daemon. It never creates or migrates the file.
 - Numbered migrations in `src/migrations/` run forward only, under the same lock.
 - `bun run generate` writes the row types in `src/types.ts` from the migrations, and a test fails
   when they are stale.
