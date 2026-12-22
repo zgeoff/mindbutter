@@ -703,7 +703,7 @@
           "fromFile": false,
           "positional": false,
           "repeated": true,
-          "required": true,
+          "required": false,
           "type": "string"
         },
         {
@@ -777,7 +777,7 @@
         "type": "object"
       },
       "path": "decisions.record",
-      "usage": "mindbutter decisions record --title <string> --decision <string> --why <string> --rejected <json> --holds <session|branch|repo|everywhere> --replaces <string>... --triggers <string>... --owner-words <string> --cwd <string> --session-i-d <string> --agent <string>"
+      "usage": "mindbutter decisions record --title <string> --decision <string> --why <string> --rejected <json> --holds <session|branch|repo|everywhere> --replaces <string>... [--triggers <string>]... --owner-words <string> --cwd <string> --session-i-d <string> --agent <string>"
     },
     "decisions retract": {
       "flags": [

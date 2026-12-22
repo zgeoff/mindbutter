@@ -273,6 +273,20 @@ test('it answers the MCP initialize call a client sends first', async () => {
   expect(result).toMatchObject({ serverInfo: { name: 'mindbutter' } });
 });
 
+test.each([['GET'], ['DELETE']])('it refuses a %s of /mcp and names POST', async (method) => {
+  const ctx = await setupTest();
+
+  const answer = await fetch(`${ctx.url}/mcp`, {
+    method,
+    headers: { accept: 'text/event-stream' },
+  });
+
+  // An open stream would hold up the daemon's stop at the end of the test.
+  await answer.body?.cancel();
+
+  expect([answer.status, answer.headers.get('allow')]).toStrictEqual([405, 'POST']);
+});
+
 test('it serves as MCP tools the procedures with tool metadata, and no hook procedure', async () => {
   const ctx = await setupTest();
   const result = await callMcp({ url: ctx.url, method: 'tools/list', params: {} });

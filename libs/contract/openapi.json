@@ -372,6 +372,7 @@
                     "description": "The ID of each decision this one replaces, such as dec_7Hq2. Pass an empty list when it replaces none. Use it only when the owner changed their mind; to fix a mistake in a record, correct that record."
                   },
                   "triggers": {
+                    "default": [],
                     "maxItems": 5,
                     "type": "array",
                     "items": {
@@ -412,7 +413,6 @@
                   "rejected",
                   "holds",
                   "replaces",
-                  "triggers",
                   "ownerWords",
                   "cwd",
                   "sessionID",
