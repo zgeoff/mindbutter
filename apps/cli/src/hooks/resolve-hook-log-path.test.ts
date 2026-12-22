@@ -8,6 +8,11 @@ test.each([
     '/var/ada/state/mindbutter/hook.log',
   ],
   ['HOME alone', { HOME: '/home/ada' }, '/home/ada/.local/state/mindbutter/hook.log'],
+  [
+    'HOME when XDG_STATE_HOME is empty',
+    { XDG_STATE_HOME: '', HOME: '/home/ada' },
+    '/home/ada/.local/state/mindbutter/hook.log',
+  ],
   ['a relative XDG_STATE_HOME', { XDG_STATE_HOME: 'state', HOME: '/home/ada' }, null],
   ['a relative HOME', { HOME: 'ada' }, null],
   ['neither', {}, null],

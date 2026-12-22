@@ -34,6 +34,23 @@ test('it records a decision with the folder and the session filled in', async ()
   ]);
 });
 
+test('it stores no triggers for a record that leaves them out', async () => {
+  const ctx = await setupTest();
+
+  const recorded = await ctx.run([
+    'decisions',
+    'record',
+    '--input',
+    buildRecordJSON({ triggers: undefined }),
+  ]);
+
+  const written = parseWritten(recorded.stdout);
+
+  const read = await ctx.run(['decisions', 'get', written.decisionID]);
+
+  expect(read.stdoutJSON).toHaveProperty(['versions', 0, 'triggers'], []);
+});
+
 test('it keeps the session that the input gives over the environment', async () => {
   const ctx = await setupTest();
 

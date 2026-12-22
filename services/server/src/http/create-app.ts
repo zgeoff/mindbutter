@@ -60,6 +60,11 @@ export function createApp(options: AppOptions) {
     .all(
       '/mcp',
       async (ctx) => {
+        // The SDK answers a GET with an event stream that never ends, which would hold up a stop.
+        if (ctx.request.method !== 'POST') {
+          return new Response(null, { status: 405, headers: { allow: 'POST' } });
+        }
+
         const endCall = options.trackCall();
 
         try {

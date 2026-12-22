@@ -12,6 +12,30 @@ test('it accepts a whole record input', async () => {
   expect(result).toStrictEqual({ value: input });
 });
 
+test('it gives a record that leaves out its triggers an empty list', async () => {
+  const { triggers: _, ...input } = buildMockRecordInput();
+
+  const result = await validateInput(contract.decisions.record, input);
+
+  expect(result).toStrictEqual({ value: { ...input, triggers: [] } });
+});
+
+test('it adds no triggers to a correction that leaves them out', async () => {
+  const input = {
+    cwd: '/home/ada/src/kite',
+    sessionID: 's1',
+    agent: 'claude-code',
+    decisionID: 'dec_a',
+    latestVersion: 1,
+    changes: { title: 'Release notes list each user-visible change' },
+    reason: 'The owner reworded the title.',
+  };
+
+  const result = await validateInput(contract.decisions.correct, input);
+
+  expect(result).toStrictEqual({ value: input });
+});
+
 test.each([
   ['an empty title', { title: '' }],
   ['a title of 101 characters', { title: 'x'.repeat(101) }],

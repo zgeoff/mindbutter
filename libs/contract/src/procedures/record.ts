@@ -13,7 +13,11 @@ const meta = mcp.tool({
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
 });
 
-const input = decisionFieldsSchema.extend(writerSchema.shape);
+// The default stays off the shared fields, because a correction would then clear the triggers it leaves out.
+const input = decisionFieldsSchema.extend({
+  ...writerSchema.shape,
+  triggers: decisionFieldsSchema.shape.triggers.default([]),
+});
 
 export const record = oc
   .meta(meta)
