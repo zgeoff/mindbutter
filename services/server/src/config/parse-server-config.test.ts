@@ -20,6 +20,19 @@ test('it puts the database under XDG_DATA_HOME when it is set', () => {
   expect(result).toMatchObject({ config: { dbPath: '/data/mindbutter/mindbutter.db' } });
 });
 
+test('it treats an empty XDG_DATA_HOME as unset, as the XDG spec says', () => {
+  const result = parseServerConfig({ HOME: '/home/ada', XDG_DATA_HOME: '' });
+
+  expect(result).toStrictEqual({
+    kind: 'config',
+    config: {
+      port: 4917,
+      dbPath: '/home/ada/.local/share/mindbutter/mindbutter.db',
+      modelDir: '/home/ada/.local/share/mindbutter/models/mdbr-leaf-ir',
+    },
+  });
+});
+
 test('it takes the port and the database path from MINDBUTTER_PORT and MINDBUTTER_DB', () => {
   const result = parseServerConfig({ MINDBUTTER_PORT: '5001', MINDBUTTER_DB: '/tmp/m.db' });
 
@@ -38,8 +51,20 @@ test.each([['soon'], ['0'], ['70000']])('it refuses the port %s', (port) => {
   });
 });
 
-test('it refuses a config with no place for the database', () => {
-  const result = parseServerConfig({});
+test.each([[{}], [{ HOME: '', XDG_DATA_HOME: '' }]])(
+  'it refuses %p, which leaves no place for the database',
+  (env) => {
+    const result = parseServerConfig(env);
+
+    expect(result).toMatchObject({
+      kind: 'refused',
+      message: expect.stringContaining('MINDBUTTER_DB'),
+    });
+  },
+);
+
+test('it refuses an empty MINDBUTTER_DB, rather than fall back to another database', () => {
+  const result = parseServerConfig({ HOME: '/home/ada', MINDBUTTER_DB: '' });
 
   expect(result).toMatchObject({
     kind: 'refused',
@@ -50,6 +75,7 @@ test('it refuses a config with no place for the database', () => {
 test.each([
   [{ MINDBUTTER_DB: 'decisions.db' }],
   [{ XDG_DATA_HOME: 'data' }],
+  [{ HOME: '/home/ada', XDG_DATA_HOME: 'data' }],
   [{ HOME: 'home/ada' }],
 ])(
   'it refuses the relative path in %p, which the daemon and a hook would read differently',
