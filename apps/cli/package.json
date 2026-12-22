@@ -46,6 +46,6 @@
     "@zgeoff/testing": "catalog:"
   },
   "engines": {
-    "bun": ">=1.4.5"
+    "bun": ">=1.5.0"
   }
 }
