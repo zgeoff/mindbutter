@@ -24,6 +24,10 @@ const emptyStore: DecisionStore = {
   writeVectors: refuseWrite,
 };
 
+// SQLite waits for a lock on the hook's own thread, so no timer can end the wait. The hook may start
+// this 300 ms in and answers by 450 ms, which leaves 50 ms after the longest wait.
+const BUSY_TIMEOUT_MS = 100;
+
 // The composition root of a hook that builds the index without the daemon: it opens the database
 // file read only, builds only the store and the git workspace, and never loads the encoder. It
 // never creates or migrates the file, and a missing file gives an index with no decisions.
@@ -39,7 +43,12 @@ export async function startLocalIndex(
   }
 
   const logger = getLogger(['mindbutter', 'hook']);
-  const opening = openReadOnlySQLiteStore(config.config.dbPath, logger.getChild('store'));
+
+  const opening = openReadOnlySQLiteStore(
+    config.config.dbPath,
+    BUSY_TIMEOUT_MS,
+    logger.getChild('store'),
+  );
 
   const decisions = createDecisions({
     store: opening.kind === 'opened' ? opening.store : emptyStore,

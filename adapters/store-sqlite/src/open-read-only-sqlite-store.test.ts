@@ -12,7 +12,7 @@ import { createTestStoreDatabase } from './test-utils/create-test-store-database
 test('it reports a missing file and does not create it', () => {
   const folder = createTempDir('mindbutter-test-readonly');
   const path = join(folder.path, 'missing.db');
-  const opening = openReadOnlySQLiteStore(path, getLogger(['mindbutter', 'store']));
+  const opening = openReadOnlySQLiteStore(path, 0, getLogger(['mindbutter', 'store']));
 
   expect([opening, existsSync(path)]).toStrictEqual([{ kind: 'missing' }, false]);
 });
@@ -27,7 +27,7 @@ test('it reads the latest versions that another connection wrote', async () => {
 
   await writer.store.transact((tx) => tx.appendVersion(buildMockStoredVersion(), 'hash-1'));
 
-  const opening = openReadOnlySQLiteStore(path, getLogger(['mindbutter', 'store']));
+  const opening = openReadOnlySQLiteStore(path, 0, getLogger(['mindbutter', 'store']));
 
   invariant(opening.kind === 'opened');
 
@@ -43,7 +43,7 @@ test('it reads the latest versions that another connection wrote', async () => {
 test('it refuses a write', async () => {
   const path = await createTestStoreDatabase();
 
-  const opening = openReadOnlySQLiteStore(path, getLogger(['mindbutter', 'store']));
+  const opening = openReadOnlySQLiteStore(path, 0, getLogger(['mindbutter', 'store']));
 
   invariant(opening.kind === 'opened');
 

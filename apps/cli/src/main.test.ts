@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { openSplitRequest } from '@mindbutter/server/test-utils/open-split-request';
 import { postToServer } from '@mindbutter/server/test-utils/post-to-server';
+import { createTestStoreDatabase } from '@mindbutter/store-sqlite/test-utils/create-test-store-database';
+import { lockStoreDatabase } from '@mindbutter/store-sqlite/test-utils/lock-store-database';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { claimFreePorts, start } from '@zgeoff/testing/process';
@@ -15,6 +17,9 @@ interface HookRun {
   // The hook to run, `session-start` when left out, and the JSON it gets on stdin.
   readonly hook?: string;
   readonly stdin?: unknown;
+
+  // The database file, a missing one in the test's folder when left out.
+  readonly dbPath?: string;
 }
 
 async function setupTest() {
@@ -58,7 +63,7 @@ async function setupTest() {
         MINDBUTTER_TEST_EXIT_FILE: exitFile,
         HOME: folder.path,
         MINDBUTTER_PORT: String(run.port),
-        MINDBUTTER_DB: join(folder.path, 'mindbutter.db'),
+        MINDBUTTER_DB: run.dbPath ?? join(folder.path, 'mindbutter.db'),
       },
       stdin: 'pipe',
       stdout: 'pipe',
@@ -151,6 +156,28 @@ test('it exits on its own time limit, not the last-resort exit, when the daemon 
     0,
     false,
     expect.stringContaining(String.raw`Everywhere\n(none)`),
+  ]);
+});
+
+test('it says the database is locked, inside a second, when the daemon never answers and the file is locked', async () => {
+  const ctx = await setupTest();
+  const dbPath = await createTestStoreDatabase();
+
+  lockStoreDatabase(dbPath);
+
+  const daemon = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) });
+
+  const hook = await ctx.runHook({ port: daemon.port ?? 0, closeStdin: true, dbPath });
+
+  await daemon.stop(true);
+
+  expect([hook.exitCode, hook.lastResortExit, hook.elapsedMs < 1000, hook.stdout]).toStrictEqual([
+    0,
+    false,
+    true,
+    expect.stringContaining(
+      'mindbutter is unavailable: the daemon is down and the index did not build: database is locked',
+    ),
   ]);
 });
 
