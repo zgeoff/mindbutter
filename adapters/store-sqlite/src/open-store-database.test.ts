@@ -2,6 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { openStoreDatabase } from './open-store-database.ts';
+import { createTestStoreDatabase } from './test-utils/create-test-store-database.ts';
+import { startStoreLock } from './test-utils/start-store-lock.ts';
 
 test('it opens the file in WAL mode with a 5-second busy timeout', async () => {
   const folder = createTempDir('open-store');
@@ -16,6 +18,21 @@ test('it opens the file in WAL mode with a 5-second busy timeout', async () => {
   const timeout = sqlite.query('PRAGMA busy_timeout').get();
 
   expect([mode, timeout]).toStrictEqual([{ journal_mode: 'wal' }, { timeout: 5000 }]);
+});
+
+test('it waits for a lock that another process lets go of while the file opens', async () => {
+  const path = await createTestStoreDatabase();
+  const lock = await startStoreLock(path);
+
+  await lock.releaseAfter(200);
+
+  const sqlite = await openStoreDatabase(path);
+
+  onTestFinished(() => {
+    sqlite.close();
+  });
+
+  expect(sqlite.query('PRAGMA journal_mode').get()).toStrictEqual({ journal_mode: 'wal' });
 });
 
 test('it creates the tables and the migration record on first use', async () => {
