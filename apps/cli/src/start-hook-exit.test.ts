@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { startHookExit } from './start-hook-exit.ts';
 
-function setupTest(hasWritten: boolean) {
+function setupTest(hasWritten: boolean, writeStdout: (text: string) => void = () => {}) {
   const calls: unknown[] = [];
   const deadline = Promise.withResolvers<void>();
 
@@ -14,6 +14,8 @@ function setupTest(hasWritten: boolean) {
     hasWrittenStdout: () => hasWritten,
     writeStdout: (text) => {
       calls.push(['stdout', text]);
+
+      writeStdout(text);
     },
     exit: (code) => {
       calls.push(['exit', code]);
@@ -51,6 +53,20 @@ test('it exits 0 at 900 ms and prints nothing more when the hook already printed
 
   expect(ctx.calls).toStrictEqual([
     ['timer', 900],
+    ['exit', 0],
+  ]);
+});
+
+test('it exits 0 at 900 ms when the write of {} fails', async () => {
+  const ctx = setupTest(false, () => {
+    throw new Error('stdout is closed');
+  });
+
+  await ctx.elapse();
+
+  expect(ctx.calls).toStrictEqual([
+    ['timer', 900],
+    ['stdout', '{}\n'],
     ['exit', 0],
   ]);
 });

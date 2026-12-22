@@ -24,6 +24,8 @@ export function createApp(options: AppOptions) {
 
   // Only a procedure with tool metadata becomes a tool, so attachSource never does.
   const registrar = new McpRegistrar(options.router, {
+    // oRPC matches a procedure to its contract class by shape, so none comes from the constructor.
+    // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
     filter: (procedure) => getMcpToolMeta(procedure) !== undefined,
   });
 

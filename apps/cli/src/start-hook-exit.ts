@@ -17,7 +17,11 @@ const HOOK_EXIT_MS = 900;
 export function startHookExit(deps: HookExitDeps): Timer {
   const timer = deps.startTimer(HOOK_EXIT_MS);
 
-  void exitWhenElapsed(deps, timer);
+  // The caller needs the timer at once, so this function can't await the exit.
+  // oxlint-disable-next-line promise/prefer-await-to-then
+  exitWhenElapsed(deps, timer).catch(() => {
+    deps.exit(0);
+  });
 
   return timer;
 }
