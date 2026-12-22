@@ -3,31 +3,30 @@ import { startHookExit } from './start-hook-exit.ts';
 
 function setupTest() {
   const calls: unknown[] = [];
-  const deadline = Promise.withResolvers<void>();
+  const callbacks: (() => void)[] = [];
 
   return {
     calls,
     deps: {
-      startTimer: (deadlineMs: number) => {
+      startTimer: (deadlineMs: number, onElapsed: () => void) => {
         calls.push(['timer', deadlineMs]);
+        callbacks.push(onElapsed);
 
-        return { elapsed: deadline.promise, cancel: () => {} };
+        return { elapsed: Promise.resolve(), cancel: () => {} };
       },
       exit: (code: number) => {
         calls.push(['exit', code]);
       },
     },
-    elapse: async () => {
-      deadline.resolve();
-
-      await deadline.promise;
-
-      await Promise.resolve();
+    elapse: () => {
+      for (const onElapsed of callbacks) {
+        onElapsed();
+      }
     },
   };
 }
 
-test('it prints {} and exits 0 at 900 ms when the hook printed nothing', async () => {
+test('it prints {} and exits 0 at 900 ms when the hook printed nothing', () => {
   const ctx = setupTest();
 
   startHookExit({
@@ -38,7 +37,7 @@ test('it prints {} and exits 0 at 900 ms when the hook printed nothing', async (
     },
   });
 
-  await ctx.elapse();
+  ctx.elapse();
 
   expect(ctx.calls).toStrictEqual([
     ['timer', 900],
@@ -47,7 +46,7 @@ test('it prints {} and exits 0 at 900 ms when the hook printed nothing', async (
   ]);
 });
 
-test('it exits 0 at 900 ms and prints nothing more when the hook already printed', async () => {
+test('it exits 0 at 900 ms and prints nothing more when the hook already printed', () => {
   const ctx = setupTest();
 
   startHookExit({
@@ -58,7 +57,7 @@ test('it exits 0 at 900 ms and prints nothing more when the hook already printed
     },
   });
 
-  await ctx.elapse();
+  ctx.elapse();
 
   expect(ctx.calls).toStrictEqual([
     ['timer', 900],
@@ -66,7 +65,7 @@ test('it exits 0 at 900 ms and prints nothing more when the hook already printed
   ]);
 });
 
-test('it exits 0 at 900 ms when the write of {} fails', async () => {
+test('it exits 0 at 900 ms when the write of {} fails', () => {
   const ctx = setupTest();
 
   startHookExit({
@@ -77,7 +76,7 @@ test('it exits 0 at 900 ms when the write of {} fails', async () => {
     },
   });
 
-  await ctx.elapse();
+  ctx.elapse();
 
   expect(ctx.calls).toStrictEqual([
     ['timer', 900],
