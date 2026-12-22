@@ -3,6 +3,7 @@ import { appendFileSync, writeFileSync } from 'node:fs';
 import { appendFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { resolveTranscriptContract } from '@mindbutter/push/test-utils/resolve-transcript-contract';
+import { toSettledResult } from '@zgeoff/std';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createFileTranscript } from './create-file-transcript.ts';
 import { buildAssistantLine } from './test-utils/build-assistant-line.ts';
@@ -18,10 +19,9 @@ test.each(resolveTranscriptContract())('#createFileTranscript %s', async (_title
   const ctx = setupTest();
 
   const append = async (line: string) => {
-    const from = await stat(ctx.path).then(
-      (info) => info.size,
-      () => 0,
-    );
+    const before = await toSettledResult(stat(ctx.path));
+
+    const from = before.status === 'fulfilled' ? before.value.size : 0;
 
     await appendFile(ctx.path, line);
 
