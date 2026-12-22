@@ -185,7 +185,7 @@
     "@stylistic/eslint-plugin": "5.10.0",
     "@tsconfig/strictest": "2.0.9",
     "@types/bun": "1.5.0",
-    "@zgeoff/agent-hooks": "0.3.24",
+    "@zgeoff/agent-hooks": "0.3.26",
     "@zgeoff/bun-test-extended": "0.2.4",
     "@zgeoff/chex": "0.10.12",
     "@zgeoff/commitlint-config": "0.1.2",
@@ -624,7 +624,7 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
 
-    "@zgeoff/agent-hooks": ["@zgeoff/agent-hooks@0.3.24", "", { "bin": { "agent-hooks": "dist/cli.js" } }, "sha512-M7dB1v/T7RM/aOukwJHE0MQhStl4k0rAps6yhPN3KEfh/RKKUpAj0PVjzQRYmhH2kBaEa5JnVhJkdzrCqjbUkg=="],
+    "@zgeoff/agent-hooks": ["@zgeoff/agent-hooks@0.3.26", "", { "bin": { "agent-hooks": "dist/cli.js" } }, "sha512-ugRS/I8Ml2bTU0k/+vgzGS/5N/bwVYoyvYyBb9W5oJEp1OGmR+53Xh31XvKof2Ml5aSV8QnbZ9D39kebZjOhGw=="],
 
     "@zgeoff/bun-test-extended": ["@zgeoff/bun-test-extended@0.2.4", "", { "dependencies": { "jest-extended": "7.0.0", "jest-matcher-utils": "30.5.2" } }, "sha512-pjHhfUFSQVOG97CPobmUJ3v1xbigRe5DOD+7VDoe5IIYvAOMkctmkHznj4EKKnZSpQp0b3/jqvYuzIFrpeaZMw=="],
 
