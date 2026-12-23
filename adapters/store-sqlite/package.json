@@ -15,8 +15,7 @@
     "./test-utils/*": "./src/test-utils/*.ts"
   },
   "scripts": {
-    "generate": "bun src/migrations/write-table-types.ts",
-    "typecheck": "tsrs --fast"
+    "generate": "bun src/migrations/write-table-types.ts"
   },
   "dependencies": {
     "@logtape/logtape": "catalog:",
