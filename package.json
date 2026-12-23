@@ -61,7 +61,7 @@
     "format:check": "oxfmt --check . && format-codemod --check --quiet .",
     "lint": "oxlint",
     "lint:full": "TSRS_FAST=1 oxlint --type-aware --type-check --report-unused-disable-directives-severity error",
-    "typecheck": "bun run --filter '*' typecheck && tsrs --fast -p .",
+    "typecheck": "tsrs --fast -p tsconfig.json --noEmit",
     "models": "bun scripts/fetch-model.ts",
     "render": "bun scripts/render-contract.ts && bun scripts/render-cli.ts",
     "build": "bun scripts/build-binary.ts",

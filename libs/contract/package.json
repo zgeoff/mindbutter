@@ -13,9 +13,6 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast"
-  },
   "dependencies": {
     "@orpc/contract": "catalog:",
     "@orpc/mcp": "catalog:",

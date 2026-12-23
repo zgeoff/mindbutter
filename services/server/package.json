@@ -15,9 +15,6 @@
     "./config": "./src/config/parse-server-config.ts",
     "./test-utils/*": "./src/test-utils/*.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast"
-  },
   "dependencies": {
     "@logtape/logtape": "catalog:",
     "@mindbutter/contract": "workspace:*",

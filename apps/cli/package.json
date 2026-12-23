@@ -22,9 +22,6 @@
   "publishConfig": {
     "access": "public"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast"
-  },
   "dependencies": {
     "@logtape/logtape": "catalog:",
     "@mindbutter/contract": "workspace:*",
