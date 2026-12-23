@@ -32,7 +32,7 @@
       "@zgeoff/orpc-cli": "0.5.0",
       "@zgeoff/oxfmt-config": "0.1.2",
       "@zgeoff/oxlint-config": "0.16.15",
-      "@zgeoff/rig": "0.3.21",
+      "@zgeoff/rig": "0.3.27",
       "@zgeoff/std": "0.8.3",
       "@zgeoff/testing": "0.5.9",
       "elysia": "1.4.32",
