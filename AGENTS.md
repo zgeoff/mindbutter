@@ -7,7 +7,7 @@ This repo is mindbutter, a Claude Code mod that keeps what its owner said throug
 Aim every design, build and review decision at these goals:
 
 - An agent never asks the owner again about something the owner settled earlier in the same session, and never acts against it.
-- The owner's own words come back whole, never reworded from an earlier copy. To fit the size limits, a very long message loses its middle, and a very long list drops its oldest messages.
+- The owner's own words come back whole, never reworded from an earlier copy. To fit the size limits, a very long message loses its middle, and a very long list drops the messages least likely to matter.
 - Memory ends with its session. A rule that should last belongs in a skill or an AGENTS.md.
 - The owner can look up what each compaction handed back, what it left out and what it cost.
 
