@@ -48,6 +48,7 @@ export function collectCarryCosts(
       ...carried,
       cacheReadTokens: (known?.cacheReadTokens ?? 0) + tokens,
       usd: usd === null || known?.usd === null ? null : (known?.usd ?? 0) + usd,
+      unpricedCalls: (known?.unpricedCalls ?? 0) + (usd === null ? 1 : 0),
     });
   }
 

@@ -372,6 +372,22 @@ test('it sends the end of an agent message with a long run of whitespace in it',
   expect(body).toMatchObject({ state: { agent_message_before: 'Keep the shed until spring.' } });
 });
 
+test('it adds up the costs it was given, and counts the answers that gave none', async () => {
+  const ctx = setupTest();
+
+  ctx.typeMessages(41);
+
+  const answers = [{ status: 200, ok: true, headers: {}, text: 'not json' }];
+
+  ctx.answers.score = () => answers.shift() ?? buildScoreResponse(0.5);
+
+  await ctx.compact('auto', 'print-the-key');
+
+  expect(ctx.readResult()).toMatchObject({
+    modelCalls: [{}, { job: 'relevance', requests: 42, usd: 10.25, unpricedRequests: 1 }],
+  });
+});
+
 test('it sends nothing when gitleaks is missing', async () => {
   const ctx = setupTest();
 

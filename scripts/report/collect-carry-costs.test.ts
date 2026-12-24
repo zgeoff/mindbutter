@@ -36,6 +36,7 @@ test('it charges each request after a compaction with its list, until the next o
       cacheReadTokens: 2000,
       cacheWriteTokens: 0,
       usd: 0.0002,
+      unpricedCalls: 0,
     },
   ]);
 });

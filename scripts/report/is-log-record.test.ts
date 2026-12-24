@@ -30,7 +30,8 @@ test('it takes a cut list with its counts and a call for scores', () => {
         model: 'typesafe/jev-1.16',
         requests: 1,
         failedRequests: 0,
-        usd: null,
+        usd: 0.25,
+        unpricedRequests: 1,
         durationMs: 1,
         isAnswered: true,
         reason: null,
@@ -67,6 +68,14 @@ test.each([
   [
     'scores with no count of requests',
     { modelCalls: [{ ...buildModelCall(), job: 'relevance', usd: 0 }] },
+  ],
+  [
+    'scores with no count of the costs it lacks',
+    {
+      modelCalls: [
+        { ...buildModelCall(), job: 'relevance', requests: 1, failedRequests: 0, usd: 0 },
+      ],
+    },
   ],
   ['no run ID', { runID: undefined }],
   ['another type', { type: 'other' }],

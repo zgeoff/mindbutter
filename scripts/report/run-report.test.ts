@@ -58,6 +58,36 @@ test('it reports the cost of carrying a list on a line of its own, from the tran
   });
 });
 
+test('it counts a row whose cost is known only in part', async () => {
+  const ctx = await setupTest();
+
+  const result = buildResultRecord({
+    modelCalls: [
+      {
+        job: 'relevance',
+        model: 'typesafe/jev-1.16',
+        requests: 3,
+        failedRequests: 1,
+        usd: 0.25,
+        unpricedRequests: 1,
+        durationMs: 1,
+        isAnswered: true,
+        reason: null,
+      },
+    ],
+  });
+
+  await writeFile(join(ctx.log, 'run-1-result.json'), JSON.stringify(result));
+
+  const output = await runReport([], ctx.directory);
+
+  expect(JSON.parse(output.text)).toMatchObject({
+    costs: [{ job: 'relevance', usd: 0.25, unpricedCalls: 1 }],
+    totalUsd: 0.25,
+    unpricedRows: 1,
+  });
+});
+
 test('it shows a start with no result as unfinished, with a transcript it cannot read', async () => {
   const ctx = await setupTest();
 

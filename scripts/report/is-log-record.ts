@@ -77,7 +77,8 @@ function isRelevanceBill(call: Readonly<Record<string, unknown>>): boolean {
   return (
     typeof call['requests'] === 'number' &&
     typeof call['failedRequests'] === 'number' &&
-    (call['usd'] === null || typeof call['usd'] === 'number')
+    typeof call['usd'] === 'number' &&
+    typeof call['unpricedRequests'] === 'number'
   );
 }
 

@@ -34,7 +34,8 @@ export async function readScores(
   let failedMessages = 0;
   let requestCount = 0;
   let failedRequests = 0;
-  let usd: number | null = 0;
+  let usd = 0;
+  let unpricedRequests = 0;
   const hasGivenUp = (): boolean => failedMessages >= MAX_FAILED_SCORES;
 
   await runInLanes(requests, SCORE_LANES, async (request) => {
@@ -54,8 +55,10 @@ export async function readScores(
 
       const answer = await readScore($, request, key);
 
-      if (answer.usd !== undefined) {
-        usd = usd === null || answer.usd === null ? null : usd + answer.usd;
+      if (answer.usd === null) {
+        unpricedRequests += 1;
+      } else {
+        usd += answer.usd ?? 0;
       }
 
       if (answer.score !== null) {
@@ -90,6 +93,7 @@ export async function readScores(
       requests: requestCount,
       failedRequests,
       usd,
+      unpricedRequests,
       durationMs: Date.now() - startedAtMs,
       isAnswered: failures.length === 0,
       reason: failures[0]?.reason ?? null,

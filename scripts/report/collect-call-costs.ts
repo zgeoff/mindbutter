@@ -21,6 +21,7 @@ export function collectCallCosts(sessionID: string, runs: readonly Run[]): CostR
       cacheReadTokens: (known?.cacheReadTokens ?? 0) + cost.cacheReadTokens,
       cacheWriteTokens: (known?.cacheWriteTokens ?? 0) + cost.cacheWriteTokens,
       usd: cost.usd === null || known?.usd === null ? null : (known?.usd ?? 0) + cost.usd,
+      unpricedCalls: (known?.unpricedCalls ?? 0) + cost.unpricedCalls,
     });
   }
 
@@ -37,10 +38,12 @@ function buildCallCost(call: ModelCall): Omit<CostRow, 'job' | 'model' | 'sessio
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
       usd: call.usd,
+      unpricedCalls: call.unpricedRequests,
     };
   }
 
   const promptTokens = call.inputTokens + call.cacheReadTokens + call.cacheWriteTokens;
+  const usd = priceUsage(call.model, call, promptTokens);
 
   return {
     calls: 1,
@@ -48,6 +51,7 @@ function buildCallCost(call: ModelCall): Omit<CostRow, 'job' | 'model' | 'sessio
     outputTokens: call.outputTokens,
     cacheReadTokens: call.cacheReadTokens,
     cacheWriteTokens: call.cacheWriteTokens,
-    usd: priceUsage(call.model, call, promptTokens),
+    usd,
+    unpricedCalls: usd === null ? 1 : 0,
   };
 }

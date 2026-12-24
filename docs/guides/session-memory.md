@@ -88,7 +88,7 @@ From your clone, run one of these. Add `--human` for a table in place of JSON.
 - `bun run report` shows the cost by session, model and job, and the compactions that never
   finished. The `carried-list` job is the estimated cost of reading the list from the cache on each
   later request. The `changes-of-mind` job is Claude Opus, and the `relevance` job is Jev, at the
-  cost OpenRouter gave.
+  cost OpenRouter gave. When a row's `unpricedCalls` isn't 0, its `usd` leaves out those calls.
 - `bun run report --session <session_id>` shows everything the log holds on each compaction of a
   session.
 - `bun run report --message <message_id>` shows each compaction since a message, and whether the

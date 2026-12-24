@@ -55,6 +55,9 @@ export interface CostRow extends Tokens {
   readonly job: ModelCall['job'] | 'carried-list';
   readonly calls: number;
 
-  // null when the price table has no price for the model, or an answer came without its cost
+  // what the calls with a known cost add up to; null when the price table has no price for the model
   readonly usd: number | null;
+
+  // the calls whose cost isn't known
+  readonly unpricedCalls: number;
 }

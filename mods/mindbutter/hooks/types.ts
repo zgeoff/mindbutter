@@ -276,8 +276,11 @@ export interface RelevanceCall {
   readonly requests: number;
   readonly failedRequests: number;
 
-  // null when an answer came without its cost
-  readonly usd: number | null;
+  // what the answers that gave a cost add up to
+  readonly usd: number;
+
+  // the answers that came without a cost
+  readonly unpricedRequests: number;
   readonly durationMs: number;
   readonly isAnswered: boolean;
   readonly reason: string | null;
