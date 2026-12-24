@@ -1,7 +1,8 @@
 # Install the session memory mod
 
 Load the mod to have Claude Code hand back what you typed after each compaction. You need Claude
-Code 2.1.357 or later, and a clone of this repo. The mod needs no build, server or API key.
+Code 2.1.357 or later, and a clone of this repo. The mod needs no build, server or API key. To see
+how the mod builds what it hands back, read [Session memory](../architecture/session-memory.md).
 
 ## Load the mod
 

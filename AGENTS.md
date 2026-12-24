@@ -7,7 +7,7 @@ This repo is mindbutter, a Claude Code mod that keeps what its owner said throug
 Aim every design, build and review decision at these goals:
 
 - An agent never asks the owner again about something the owner settled earlier in the same session, and never acts against it.
-- The owner's own words come back whole, never reworded from an earlier copy.
+- The owner's own words come back whole, never reworded from an earlier copy. To fit the size limits, a very long message loses its middle, and a very long list drops its oldest messages.
 - Memory ends with its session. A rule that should last belongs in a skill or an AGENTS.md.
 - The owner can look up what each compaction handed back, what it left out and what it cost.
 
@@ -34,7 +34,7 @@ When you write or edit a skill of this repo's own, such as a project skill:
 
 ## Repo structure
 
-mindbutter is one Bun workspace. The folders follow the five-folder layout of the architecture skill, and the allowed imports between packages are in `turbo.json`; run `bun run boundaries` to check them. When the check fails, move the import, and add an edge to `turbo.json` only when the architecture skill allows it. Only the CLI imports a service from an app, for `mindbutter serve`, which starts the daemon.
+mindbutter is one Bun workspace. The folders follow the five-folder layout of the architecture skill, and the allowed imports between packages are in `turbo.json`; run `bun run boundaries` to check them. When the check fails, move the import, and add an edge to `turbo.json` only when the architecture skill allows it. Only the CLI imports a service from an app, for `mindbutter serve`, which starts the daemon. In a mod, import only the mod's own files, by relative path, and `claude-code` modules, because Claude Code refuses to load a mod that imports anything else.
 
 ```text
 apps/            the clients that a person or an agent runs
@@ -48,7 +48,7 @@ adapters/        one outside system each
   workspace-git/ the repo and branch of a folder, read with git
 libs/            code that belongs to no domain
   contract/      the oRPC contract of the decisions
-mods/            the Claude Code mods, each importing only its own files
+mods/            the Claude Code mods
   mindbutter/    hands back what the user typed after a compaction
 docs/            the documentation
   decisions/     the numbered decision records

@@ -38,9 +38,10 @@ answer saved stands. A reply the model's answer misses is left unsaved and asked
 
 ## Failure
 
-Every failure leaves the compaction with its summary. A step that fails costs what it would have
-added: the list without its lines, or no list. The log records each compaction's start before the
-summary is made and its result afterwards, so a crash shows as a start with no result.
+Every failure leaves the compaction with its summary. A failed step loses only what it would have
+added, so the compaction gets the list without its lines, or no list. The log records each
+compaction's start before the summary is made and its result afterwards, so a crash shows as a start
+with no result.
 
 Neither the log nor an error record holds message text, saved lines or file contents, because the
 log exists to be read and passed around. An error is recorded as a code or name from a fixed list,
