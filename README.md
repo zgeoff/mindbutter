@@ -42,7 +42,7 @@ and what it cost.
 mindbutter also holds a store of decisions that carries them between sessions, with a command line,
 a server and hooks. The store is on its way out, and the mod replaces it.
 
-## Installation
+### Installation
 
 You'll need [Bun](https://bun.sh/) on Linux x64. From the repo root, run these commands. Skip
 `bun run models` if you only need keyword search.
@@ -61,7 +61,7 @@ change it, run `(cd apps/cli && bun link)` instead of `bun run install:bin`.
 
 Leave the server running. Then [connect Claude Code or Codex](./docs/guides/install.md), or both.
 
-## Features
+### Features
 
 - **[Selective memory](./docs/decisions/0006-where-a-decision-holds-is-a-fixed-ladder.md).** Some
   decisions are for this session. Some are for this branch, this repo or everything you ever work

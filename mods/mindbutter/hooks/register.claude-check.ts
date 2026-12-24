@@ -8,9 +8,6 @@ import {
 } from './test-utils/build-stub-host.ts';
 import { buildTypedRow } from './test-utils/build-typed-row.ts';
 
-const OPENING = { role: 'user', text: 'hello', toolUses: [] } as const;
-const SUMMARY = { role: 'user', text: 'The summary.', toolUses: [] } as const;
-
 test('it hands back the typed messages after the summary, with the line on a short reply', async ($, on) => {
   const host = buildStubHost(on);
 
@@ -33,11 +30,14 @@ test('it hands back the typed messages after the summary, with the line on a sho
     },
   });
 
-  const result = await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  const result = await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   expect(result).toStrictEqual({
     messages: [
-      SUMMARY,
+      { role: 'user', text: 'The summary.', toolUses: [] },
       {
         role: 'user',
         text: `<system-reminder>\n${WHOLE_HEADING}\n\n- yes do [Agreed to paint the shed green.]\n</system-reminder>`,
@@ -52,7 +52,10 @@ test('it leaves one list after two compactions in a row', async ($, on) => {
 
   host.files.set(STUB_TRANSCRIPT_PATH, buildTypedRow({ uuid: 'u1', text: 'paint the shed green' }));
 
-  const first = await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  const first = await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   // the next summary keeps the earlier list among the messages
   host.compaction = { messages: first.messages ?? [] };
@@ -61,7 +64,7 @@ test('it leaves one list after two compactions in a row', async ($, on) => {
 
   expect({ second, summarised: host.summarised[1] }).toStrictEqual({
     second: first,
-    summarised: [SUMMARY],
+    summarised: [{ role: 'user', text: 'The summary.', toolUses: [] }],
   });
 });
 
@@ -70,7 +73,10 @@ test('it leaves one list with the newest message after a precompute that is then
 
   host.files.set(STUB_TRANSCRIPT_PATH, buildTypedRow({ uuid: 'u1', text: 'paint the shed green' }));
 
-  const prepared = await $.session.compact({ trigger: 'precompute', messages: [OPENING] });
+  const prepared = await $.session.compact({
+    trigger: 'precompute',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   host.files.set(
     STUB_TRANSCRIPT_PATH,
@@ -82,13 +88,16 @@ test('it leaves one list with the newest message after a precompute that is then
 
   host.compaction = { messages: prepared.messages ?? [] };
 
-  const used = await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  const used = await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   expect({ prepared, used }).toStrictEqual({
-    prepared: { messages: [SUMMARY] },
+    prepared: { messages: [{ role: 'user', text: 'The summary.', toolUses: [] }] },
     used: {
       messages: [
-        SUMMARY,
+        { role: 'user', text: 'The summary.', toolUses: [] },
         {
           role: 'user',
           text: `<system-reminder>\n${WHOLE_HEADING}\n\n- paint the shed green\n- and the gate blue\n</system-reminder>`,
@@ -107,11 +116,11 @@ test("it leaves a subagent's compaction alone", async ($, on) => {
   const result = await $.session.compact({
     trigger: 'auto',
     agentId: 'agent-1',
-    messages: [OPENING],
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
   });
 
   expect({ result, files: [...host.files.keys()] }).toStrictEqual({
-    result: { messages: [SUMMARY] },
+    result: { messages: [{ role: 'user', text: 'The summary.', toolUses: [] }] },
     files: [STUB_TRANSCRIPT_PATH],
   });
 });
@@ -123,7 +132,10 @@ test('it returns a skip as it is', async ($, on) => {
 
   host.compaction = { skip: 'blocked by a hook' };
 
-  const result = await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  const result = await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   expect(result).toStrictEqual({ skip: 'blocked by a hook' });
 });
@@ -133,9 +145,14 @@ test('it adds nothing when the user typed nothing', async ($, on) => {
 
   host.files.set(STUB_TRANSCRIPT_PATH, buildAgentRow('Working on it.'));
 
-  const result = await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  const result = await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
-  expect(result).toStrictEqual({ messages: [SUMMARY] });
+  expect(result).toStrictEqual({
+    messages: [{ role: 'user', text: 'The summary.', toolUses: [] }],
+  });
 });
 
 test('it never asks again for a saved line, a null one included', async ($, on) => {
@@ -160,8 +177,15 @@ test('it never asks again for a saved line, a null one included', async ($, on) 
     },
   });
 
-  await $.session.compact({ trigger: 'auto', messages: [OPENING] });
-  await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
+
+  await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   expect(host.prompts).toHaveLength(1);
 });
@@ -188,8 +212,15 @@ test('it asks next time for an ID the answer missed', async ($, on) => {
     },
   });
 
-  await $.session.compact({ trigger: 'auto', messages: [OPENING] });
-  await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
+
+  await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   expect([
     host.prompts[1]?.includes('id="u1"'),
@@ -213,7 +244,10 @@ test('it finishes the compaction and logs a model call that timed out', async ($
     },
   });
 
-  const result = await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  const result = await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   const log = host.files.get(`${STUB_SESSION_DIR}/log.jsonl`) ?? '';
 
@@ -232,7 +266,10 @@ test('it finishes the compaction and logs a model call that throws', async ($, o
     throw new Error('model refused');
   };
 
-  const result = await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  const result = await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   const log = host.files.get(`${STUB_SESSION_DIR}/log.jsonl`) ?? '';
 
@@ -242,12 +279,15 @@ test('it finishes the compaction and logs a model call that throws', async ($, o
 test('it finishes the compaction and logs a transcript it cannot read', async ($, on) => {
   const host = buildStubHost(on);
 
-  const result = await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  const result = await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   const log = host.files.get(`${STUB_SESSION_DIR}/log.jsonl`) ?? '';
 
   expect([result, log.includes('"step":"transcript"')]).toStrictEqual([
-    { messages: [SUMMARY] },
+    { messages: [{ role: 'user', text: 'The summary.', toolUses: [] }] },
     true,
   ]);
 });
@@ -259,7 +299,10 @@ test('it finishes the compaction when the log cannot be written', async ($, on) 
 
   host.fail.writes = 'log.jsonl';
 
-  const result = await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  const result = await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   expect(result.messages).toHaveLength(2);
 });
@@ -272,7 +315,10 @@ test('it leaves a log it cannot read as it is', async ($, on) => {
 
   host.fail.reads = 'log.jsonl';
 
-  await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   expect(host.files.get(`${STUB_SESSION_DIR}/log.jsonl`)).toBe('earlier records\n');
 });
@@ -295,7 +341,10 @@ test('it logs a failed save of the lines and still hands them back', async ($, o
     },
   });
 
-  const result = await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  const result = await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   const log = host.files.get(`${STUB_SESSION_DIR}/log.jsonl`) ?? '';
 
@@ -327,7 +376,10 @@ test('it writes a start and a result for each compaction, with no message text o
     },
   });
 
-  await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   const log = host.files.get(`${STUB_SESSION_DIR}/log.jsonl`) ?? '';
 
@@ -343,7 +395,10 @@ test('it draws the list as one line that counts the messages', async ($, on) => 
 
   host.files.set(STUB_TRANSCRIPT_PATH, buildTypedRow({ uuid: 'u1', text: 'paint the shed green' }));
 
-  const result = await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  const result = await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   const ui = await $.ui.mount({
     plugin: 'mindbutter',
@@ -373,7 +428,10 @@ test('it says when the notes on short replies are missing', async ($, on) => {
     },
   });
 
-  const result = await $.session.compact({ trigger: 'auto', messages: [OPENING] });
+  const result = await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
 
   const ui = await $.ui.mount({
     plugin: 'mindbutter',

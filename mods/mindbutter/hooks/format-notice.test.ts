@@ -10,7 +10,8 @@ test.each([
 
 test.each([
   ['lines-model', 0, 'without the notes on short replies'],
-  ['lines-write', 3, 'without some of the notes on short replies'],
+  ['lines-read', 3, 'without some of the notes on short replies'],
+  ['lines-write', 3, 'with the notes on short replies not saved'],
   ['log-write', 0, 'with this compaction missing from the log'],
 ] as const)('it says what failed for a %s failure', (step, noted, problem) => {
   const notice = formatNotice({
