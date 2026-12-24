@@ -366,6 +366,34 @@ test('it counts a message that one scan flagged when another scan fails', async 
   });
 });
 
+test('it scans the middle that a long message loses before it is sent', async () => {
+  const ctx = setupTest();
+
+  ctx.typeMessages(60);
+
+  const text = `${'a'.repeat(1000)} the padlock opens on 4417 ${'b'.repeat(1000)}`;
+  const typed = ctx.files.get('/transcript.jsonl');
+  const transcript = `${buildTypedRow({ uuid: 'long', promptId: 'long', text })}\n${new TextDecoder().decode(typed)}`;
+  const scanned: string[] = [];
+
+  ctx.files.set('/transcript.jsonl', new TextEncoder().encode(transcript));
+
+  ctx.answers.scan = (input) => {
+    scanned.push(input);
+
+    return buildProcessResult(0, '[]');
+  };
+
+  await ctx.compact('auto', 'print-the-key');
+
+  const sent = ctx.fetches.map(([, init]) => init?.body ?? '');
+
+  expect({
+    isScanned: scanned.some((input) => input.includes('opens on 4417')),
+    isSent: sent.some((body) => String(body).includes('opens on 4417')),
+  }).toStrictEqual({ isScanned: true, isSent: false });
+});
+
 test('it sends the end of an agent message with a long run of whitespace in it', async () => {
   const ctx = setupTest();
 

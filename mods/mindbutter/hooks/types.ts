@@ -200,6 +200,9 @@ export interface DecisionState {
 export interface ScoreRequest {
   readonly id: string;
   readonly state: DecisionState;
+
+  // the texts the state was shortened from; the secret scan reads them, and they are never sent
+  readonly sources: readonly string[];
 }
 
 // What the models that guide a cut list are given.

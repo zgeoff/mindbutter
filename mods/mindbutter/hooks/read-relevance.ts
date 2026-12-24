@@ -53,14 +53,15 @@ export async function readRelevance(
 
   const unscored = context.messages
     .filter((message) => !Object.hasOwn(saved.scores, message.id))
-    .map((message) => ({
-      id: message.id,
-      state: buildDecisionState(
-        getAgentText(context.agentRows, message.agentRowsBefore),
-        message.text,
-        context.lines[message.id] ?? null,
-      ),
-    }));
+    .map((message) => {
+      const agentText = getAgentText(context.agentRows, message.agentRowsBefore);
+
+      return {
+        id: message.id,
+        state: buildDecisionState(agentText, message.text, context.lines[message.id] ?? null),
+        sources: [agentText, message.text],
+      };
+    });
 
   const scan = await readFlaggedIDs($, unscored);
 

@@ -56,10 +56,11 @@ read, so it goes stale once enough new ones are typed, and Opus reads the list a
 Jev runs at another company, so these rules hold for every request to it:
 
 - The request accepts only a provider that keeps nothing and collects nothing.
-- gitleaks first scans the text as it would be sent, and a message it flags is never sent. The scan
-  ignores any gitleaks config or ignore file of the repo the session is in, and any comment in a
-  message that would silence it. When the scan fails, or its report can't be matched to the
-  messages, nothing is sent.
+- gitleaks first scans the text as it would be sent, and the longer text it was shortened from,
+  because a cut can go through a secret. A message it flags is never sent. The scan ignores any
+  gitleaks config or ignore file of the repo the session is in, and any comment in a message that
+  would silence it. When the scan fails, or its report can't be matched to the messages, nothing is
+  sent.
 - The key comes from a command the user sets, and lives in memory for one compaction. The mod never
   writes the key, the command or the command's output to a log, an error record, a notice or a file
   of its own. With no command set, Jev is off.

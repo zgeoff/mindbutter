@@ -17,7 +17,8 @@ export interface ScanBatch {
 // two blank lines, so that a finding widened by a line never reaches the next message
 const SEPARATOR = '\n\n\n';
 
-// The text that would be sent for each message, joined into inputs for the secret scan.
+// The text that would be sent for each message, and the longer text it was cut from, joined into
+// inputs for the secret scan. A cut can go through a secret and leave a part the scan can't know.
 export function collectScanBatches(requests: readonly ScoreRequest[]): ScanBatch[] {
   const batches: ScanBatch[] = [];
 
@@ -44,6 +45,7 @@ export function collectScanBatches(requests: readonly ScoreRequest[]): ScanBatch
       request.state.agent_message_before,
       request.state.user_message,
       request.state.what_the_reply_settled,
+      ...request.sources,
     ].join('\n');
 
     const size = encoder.encode(text).length + SEPARATOR.length;
