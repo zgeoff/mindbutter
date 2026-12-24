@@ -2,19 +2,32 @@ import { expect, test } from 'bun:test';
 import { buildFileAPI } from './test-utils/build-file-api.ts';
 import { writeLogRecord } from './write-log-record.ts';
 
-test('it appends a record as a line of its own after a line a crash cut off', async () => {
-  const files = new Map([['/log.jsonl', new TextEncoder().encode('{"cut":')]]);
+test('it keeps both records when two processes of one session write at once', async () => {
+  const files = new Map<string, Uint8Array>();
 
-  await writeLogRecord(buildFileAPI(files), '/log.jsonl', {
+  const start = {
     schemaVersion: 1,
     type: 'start',
-    runID: 'run-1',
     at: '2026-01-02T03:04:05.000Z',
     trigger: 'auto',
     transcriptPath: null,
-  });
+  } as const;
 
-  expect(new TextDecoder().decode(files.get('/log.jsonl'))).toBe(
-    '{"cut":\n{"schemaVersion":1,"type":"start","runID":"run-1","at":"2026-01-02T03:04:05.000Z","trigger":"auto","transcriptPath":null}\n',
-  );
+  await Promise.all([
+    writeLogRecord(buildFileAPI(files), '/session', { ...start, runID: 'run-1' }),
+    writeLogRecord(buildFileAPI(files), '/session', { ...start, runID: 'run-2' }),
+  ]);
+
+  const written = [...files].map(([path, bytes]) => [path, new TextDecoder().decode(bytes)]);
+
+  expect(written).toStrictEqual([
+    [
+      '/session/log/run-1-start.json',
+      '{"schemaVersion":1,"type":"start","at":"2026-01-02T03:04:05.000Z","trigger":"auto","transcriptPath":null,"runID":"run-1"}\n',
+    ],
+    [
+      '/session/log/run-2-start.json',
+      '{"schemaVersion":1,"type":"start","at":"2026-01-02T03:04:05.000Z","trigger":"auto","transcriptPath":null,"runID":"run-2"}\n',
+    ],
+  ]);
 });

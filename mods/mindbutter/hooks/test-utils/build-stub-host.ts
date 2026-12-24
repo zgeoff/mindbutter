@@ -11,7 +11,7 @@ export interface StubHost {
   readonly summarised: (readonly SessionMessage[])[];
 
   // what the test makes fail, or the model answer
-  readonly fail: { reads: string | null; writes: string | null };
+  readonly fail: { writes: string | null };
   model: (prompt: string) => CompleteResult;
   compaction: CompactResult | null;
 }
@@ -26,7 +26,7 @@ export function buildStubHost(on: ModOn): StubHost {
     files: new Map(),
     prompts: [],
     summarised: [],
-    fail: { reads: null, writes: null },
+    fail: { writes: null },
 
     // by default every reply that was asked about settles nothing
     model: (prompt) => ({
@@ -59,10 +59,7 @@ export function buildStubHost(on: ModOn): StubHost {
   on('fs.read', (_api, event) => {
     const content = host.files.get(event.path);
 
-    if (
-      content === undefined ||
-      (host.fail.reads !== null && event.path.endsWith(host.fail.reads))
-    ) {
+    if (content === undefined) {
       throw new Error('read refused');
     }
 
@@ -74,7 +71,7 @@ export function buildStubHost(on: ModOn): StubHost {
   });
 
   on('fs.write', (_api, event) => {
-    if (host.fail.writes !== null && event.path.endsWith(host.fail.writes)) {
+    if (host.fail.writes !== null && event.path.includes(host.fail.writes)) {
       throw new Error('write refused');
     }
 

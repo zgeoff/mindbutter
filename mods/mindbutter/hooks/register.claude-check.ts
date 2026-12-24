@@ -7,6 +7,7 @@ import {
   buildStubHost,
 } from './test-utils/build-stub-host.ts';
 import { buildTypedRow } from './test-utils/build-typed-row.ts';
+import { collectLog } from './test-utils/collect-log.ts';
 
 test('it hands back the typed messages after the summary, with the line on a short reply', async ($, on) => {
   const host = buildStubHost(on);
@@ -249,7 +250,7 @@ test('it finishes the compaction and logs a model call that timed out', async ($
     messages: [{ role: 'user', text: 'hello', toolUses: [] }],
   });
 
-  const log = host.files.get(`${STUB_SESSION_DIR}/log.jsonl`) ?? '';
+  const log = collectLog(host.files);
 
   expect([
     result.messages?.length,
@@ -271,7 +272,7 @@ test('it finishes the compaction and logs a model call that throws', async ($, o
     messages: [{ role: 'user', text: 'hello', toolUses: [] }],
   });
 
-  const log = host.files.get(`${STUB_SESSION_DIR}/log.jsonl`) ?? '';
+  const log = collectLog(host.files);
 
   expect([result.messages?.length, log.includes('"step":"lines-model"')]).toStrictEqual([2, true]);
 });
@@ -284,7 +285,7 @@ test('it finishes the compaction and logs a transcript it cannot read', async ($
     messages: [{ role: 'user', text: 'hello', toolUses: [] }],
   });
 
-  const log = host.files.get(`${STUB_SESSION_DIR}/log.jsonl`) ?? '';
+  const log = collectLog(host.files);
 
   expect([result, log.includes('"step":"transcript"')]).toStrictEqual([
     { messages: [{ role: 'user', text: 'The summary.', toolUses: [] }] },
@@ -297,7 +298,7 @@ test('it finishes the compaction when the log cannot be written', async ($, on) 
 
   host.files.set(STUB_TRANSCRIPT_PATH, buildTypedRow({ uuid: 'u1', text: 'paint the shed green' }));
 
-  host.fail.writes = 'log.jsonl';
+  host.fail.writes = '/log/';
 
   const result = await $.session.compact({
     trigger: 'auto',
@@ -307,20 +308,18 @@ test('it finishes the compaction when the log cannot be written', async ($, on) 
   expect(result.messages).toHaveLength(2);
 });
 
-test('it leaves a log it cannot read as it is', async ($, on) => {
+test('it leaves the records of an earlier compaction as they are', async ($, on) => {
   const host = buildStubHost(on);
 
   host.files.set(STUB_TRANSCRIPT_PATH, buildTypedRow({ uuid: 'u1', text: 'paint the shed green' }));
-  host.files.set(`${STUB_SESSION_DIR}/log.jsonl`, 'earlier records\n');
-
-  host.fail.reads = 'log.jsonl';
+  host.files.set(`${STUB_SESSION_DIR}/log/earlier-result.json`, 'earlier record\n');
 
   await $.session.compact({
     trigger: 'auto',
     messages: [{ role: 'user', text: 'hello', toolUses: [] }],
   });
 
-  expect(host.files.get(`${STUB_SESSION_DIR}/log.jsonl`)).toBe('earlier records\n');
+  expect(host.files.get(`${STUB_SESSION_DIR}/log/earlier-result.json`)).toBe('earlier record\n');
 });
 
 test('it logs a failed save of the lines and still hands them back', async ($, on) => {
@@ -346,7 +345,7 @@ test('it logs a failed save of the lines and still hands them back', async ($, o
     messages: [{ role: 'user', text: 'hello', toolUses: [] }],
   });
 
-  const log = host.files.get(`${STUB_SESSION_DIR}/log.jsonl`) ?? '';
+  const log = collectLog(host.files);
 
   expect([
     result.messages?.[1]?.text.includes('- yes [Agreed.]'),
@@ -381,7 +380,7 @@ test('it writes a start and a result for each compaction, with no message text o
     messages: [{ role: 'user', text: 'hello', toolUses: [] }],
   });
 
-  const log = host.files.get(`${STUB_SESSION_DIR}/log.jsonl`) ?? '';
+  const log = collectLog(host.files);
 
   expect([
     log.match(/"type":"(?:start|result)"/gu),
@@ -490,7 +489,7 @@ test('it says and logs when an answer misses a reply that was asked about', asyn
 
   const line = await ui.find({ type: 'Text' });
 
-  const log = host.files.get(`${STUB_SESSION_DIR}/log.jsonl`) ?? '';
+  const log = collectLog(host.files);
 
   expect([
     line?.text,
@@ -519,7 +518,7 @@ test('it logs no text of a failed model call whose reason it does not know', asy
     messages: [{ role: 'user', text: 'hello', toolUses: [] }],
   });
 
-  const log = host.files.get(`${STUB_SESSION_DIR}/log.jsonl`) ?? '';
+  const log = collectLog(host.files);
 
   expect([log.includes('blue gate'), log.includes('"reason":"unknown"')]).toStrictEqual([
     false,

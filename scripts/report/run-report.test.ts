@@ -10,12 +10,14 @@ async function setupTest() {
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  await mkdir(join(directory, 'session-1'));
+  const session = join(directory, 'session-1');
+
+  await mkdir(join(session, 'log'), { recursive: true });
 
   return {
     directory,
-    log: join(directory, 'session-1', 'log.jsonl'),
-    transcript: join(directory, 'session-1', 't.jsonl'),
+    log: join(session, 'log'),
+    transcript: join(session, 't.jsonl'),
   };
 }
 
@@ -33,7 +35,9 @@ test('it reports the cost of carrying a list on a line of its own, from the tran
 
   const result = buildResultRecord({ listCharacters: 4000 });
 
-  await writeFile(ctx.log, `${JSON.stringify(start)}\n${JSON.stringify(result)}\nnot json\n`);
+  await writeFile(join(ctx.log, 'run-1-start.json'), JSON.stringify(start));
+  await writeFile(join(ctx.log, 'run-1-result.json'), JSON.stringify(result));
+  await writeFile(join(ctx.log, 'run-2-start.json'), 'not json');
 
   await writeFile(
     ctx.transcript,
@@ -58,7 +62,7 @@ test('it shows a start with no result as unfinished, with a transcript it cannot
   const ctx = await setupTest();
 
   await writeFile(
-    ctx.log,
+    join(ctx.log, 'run-1-start.json'),
     `${JSON.stringify({
       schemaVersion: 1,
       type: 'start',
@@ -82,7 +86,7 @@ test('it prints everything the log holds of a session', async () => {
 
   const result = buildResultRecord({ typed: 3 });
 
-  await writeFile(ctx.log, `${JSON.stringify(result)}\n`);
+  await writeFile(join(ctx.log, 'run-1-result.json'), JSON.stringify(result));
 
   const output = await runReport(['--session', 'session-1'], ctx.directory);
 
@@ -92,7 +96,9 @@ test('it prints everything the log holds of a session', async () => {
 test('it prints whether the agent had a message as a table', async () => {
   const ctx = await setupTest();
 
-  await writeFile(ctx.log, `${JSON.stringify(buildResultRecord({ returnedIDs: ['u1'] }))}\n`);
+  const result = buildResultRecord({ returnedIDs: ['u1'] });
+
+  await writeFile(join(ctx.log, 'run-1-result.json'), JSON.stringify(result));
 
   const output = await runReport(['--message', 'u1', '--human'], ctx.directory);
 

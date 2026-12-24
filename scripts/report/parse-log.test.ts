@@ -2,16 +2,23 @@ import { expect, test } from 'bun:test';
 import { parseLog } from './parse-log.ts';
 import { buildResultRecord } from './test-utils/build-result-record.ts';
 
-test('it counts each line it cannot read, with its line number', () => {
+test('it names each file it cannot read a record from', () => {
   const record = buildResultRecord();
-  const text = `{"cut":\n${JSON.stringify(record)}\n{"schemaVersion":2}\n`;
 
-  expect(parseLog('session-1', text)).toStrictEqual({
+  const files = [
+    { name: 'cut.json', text: '{"cut":' },
+    { name: 'whole.json', text: `${JSON.stringify(record)}\n` },
+    { name: 'other.json', text: '{"schemaVersion":2}' },
+    { name: 'locked.json', text: null },
+  ];
+
+  expect(parseLog('session-1', files)).toStrictEqual({
     sessionID: 'session-1',
     records: [record],
     unreadable: [
-      { sessionID: 'session-1', line: 1 },
-      { sessionID: 'session-1', line: 3 },
+      { sessionID: 'session-1', file: 'cut.json' },
+      { sessionID: 'session-1', file: 'other.json' },
+      { sessionID: 'session-1', file: 'locked.json' },
     ],
   });
 });

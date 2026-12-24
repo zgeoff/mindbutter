@@ -3,8 +3,8 @@ import type { LogRecord, ResultRecord } from '../../mods/mindbutter/hooks/types.
 export interface UnreadableRecord {
   readonly sessionID: string;
 
-  // the line of the log, counted from 1; null when the whole file couldn't be read
-  readonly line: number | null;
+  // the file of the record; null when the session's log folder couldn't be read
+  readonly file: string | null;
 }
 
 export interface SessionLog {

@@ -12,7 +12,7 @@ export function collectRuns(log: SessionLog): Run[] {
     runs.set(record.runID, {
       sessionID: log.sessionID,
       runID: record.runID,
-      startedAt: known?.startedAt ?? record.at,
+      startedAt: record.type === 'start' ? record.at : (known?.startedAt ?? record.at),
       trigger: record.trigger,
       transcriptPath:
         record.type === 'start' ? record.transcriptPath : (known?.transcriptPath ?? null),

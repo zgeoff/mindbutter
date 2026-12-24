@@ -22,15 +22,16 @@ test('it reads no logs when there is no state folder', async () => {
 test('it reports a log it cannot read and takes a folder with no log as empty', async () => {
   const ctx = await setupTest();
 
-  // a folder where the log should be is a file that can't be read
-  await mkdir(join(ctx.directory, 'broken', 'log.jsonl'), { recursive: true });
+  // a file where the log folder should be can't be listed
+  await mkdir(join(ctx.directory, 'broken'));
+  await writeFile(join(ctx.directory, 'broken', 'log'), '');
   await mkdir(join(ctx.directory, 'lines-only'));
   await writeFile(join(ctx.directory, 'lines-only', 'lines.json'), '{}');
 
   const logs = await readSessionLogs(ctx.directory);
 
   expect(logs).toStrictEqual([
-    { sessionID: 'broken', records: [], unreadable: [{ sessionID: 'broken', line: null }] },
+    { sessionID: 'broken', records: [], unreadable: [{ sessionID: 'broken', file: null }] },
     { sessionID: 'lines-only', records: [], unreadable: [] },
   ]);
 });

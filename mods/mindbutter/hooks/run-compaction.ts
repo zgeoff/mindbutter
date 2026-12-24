@@ -38,15 +38,14 @@ export async function runCompaction(
 
   const place = await readPlace($);
 
-  const logPath = place.sessionDir === null ? null : `${place.sessionDir}/log.jsonl`;
   const logFailures: Failure[] = [];
 
   const writeRecord = async (record: LogRecord): Promise<void> => {
     try {
-      if (logPath === null) {
+      if (place.sessionDir === null) {
         logFailures.push({ step: 'log-write', reason: 'no-state-dir' });
       } else {
-        await memory.serialize(() => writeLogRecord($, logPath, record));
+        await writeLogRecord($, place.sessionDir, record);
       }
     } catch (error) {
       const failure = buildFailure('log-write', error);
