@@ -39,3 +39,23 @@ test('it charges each request after a compaction with its list, until the next o
     },
   ]);
 });
+
+test('it charges no list on a request made while the next compaction runs', () => {
+  const runs = [
+    buildRun({
+      startedAt: '2026-03-01T09:59:00.000Z',
+      result: buildResultRecord({ at: '2026-03-01T10:00:00.000Z', listCharacters: 4000 }),
+    }),
+    buildRun({
+      runID: 'run-2',
+      startedAt: '2026-03-01T11:00:00.000Z',
+      result: buildResultRecord({ at: '2026-03-01T11:02:00.000Z' }),
+    }),
+  ];
+
+  const requests = [
+    { model: 'claude-sonnet-5-6', atMs: Date.parse('2026-03-01T11:01:00.000Z'), promptTokens: 0 },
+  ];
+
+  expect(collectCarryCosts('session-1', runs, requests)).toStrictEqual([]);
+});

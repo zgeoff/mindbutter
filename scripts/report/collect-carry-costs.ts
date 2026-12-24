@@ -2,7 +2,7 @@ import { priceUsage } from './price-usage.ts';
 import type { CostRow, ModelRequest, Run } from './types.ts';
 
 // The cost of carrying each list handed back: its tokens, read from cache on each model request
-// after its compaction and before the next, one row per model.
+// after its compaction ends and before the next one starts, one row per model.
 export function collectCarryCosts(
   sessionID: string,
   runs: readonly Run[],
@@ -13,15 +13,18 @@ export function collectCarryCosts(
   const boundaries = runs
     .filter((run) => run.trigger !== 'precompute' && run.result?.outcome !== 'skipped')
     .map((run) => ({
-      atMs: Date.parse(run.result?.at ?? run.startedAt),
+      startedAtMs: Date.parse(run.startedAt),
+      listedAtMs: Date.parse(run.result?.at ?? run.startedAt),
       tokens: Math.round((run.result?.listCharacters ?? 0) / 4),
     }))
-    .toSorted((left, right) => left.atMs - right.atMs);
+    .toSorted((left, right) => left.startedAtMs - right.startedAtMs);
 
   const rows = new Map<string, CostRow>();
 
   for (const request of requests) {
-    const tokens = boundaries.findLast((boundary) => boundary.atMs < request.atMs)?.tokens ?? 0;
+    // a compaction that has started has dropped the earlier list, and adds its own when it ends
+    const latest = boundaries.findLast((boundary) => boundary.startedAtMs < request.atMs);
+    const tokens = latest !== undefined && latest.listedAtMs < request.atMs ? latest.tokens : 0;
 
     if (tokens === 0) {
       continue;
