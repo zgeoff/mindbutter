@@ -65,7 +65,7 @@ export async function readRelevance(
   const scan = await readFlaggedIDs($, unscored);
 
   if (scan.failure !== null) {
-    return { ...known, failures: [...failures, scan.failure] };
+    return { ...known, heldBackIDs: scan.flaggedIDs, failures: [...failures, scan.failure] };
   }
 
   const clean = unscored.filter((request) => !scan.flaggedIDs.has(request.id));

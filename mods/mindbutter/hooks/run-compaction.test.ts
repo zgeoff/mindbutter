@@ -331,6 +331,29 @@ test.each([
   });
 });
 
+test('it counts a message that one scan flagged when another scan fails', async () => {
+  const ctx = setupTest();
+
+  ctx.typeMessages(60);
+
+  // the first message is the first text of the first input
+  ctx.answers.scan = (input) =>
+    input.startsWith('\n1 x')
+      ? buildProcessResult(1, '[{"StartLine":2,"EndLine":2}]')
+      : buildProcessResult(2, '');
+
+  await ctx.compact('auto', 'print-the-key');
+
+  expect({ sent: ctx.fetches.length, result: ctx.readResult() }).toStrictEqual({
+    sent: 0,
+    result: expect.objectContaining({
+      cut: expect.objectContaining({ heldBackBySecretScan: 1 }),
+      leftOut: expect.arrayContaining([{ id: 'u1', step: 'secret-scan' }]),
+      failures: [{ step: 'scores-scan', reason: 'unreadable-report' }],
+    }),
+  });
+});
+
 test('it sends the end of an agent message with a long run of whitespace in it', async () => {
   const ctx = setupTest();
 

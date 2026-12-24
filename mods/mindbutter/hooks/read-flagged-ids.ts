@@ -10,7 +10,7 @@ import type { Failure, ModAPI, ScoreRequest } from './types.ts';
 interface Scan {
   readonly flaggedIDs: ReadonlySet<string>;
 
-  // when set, nothing says that any message is clean
+  // when set, nothing says that a message left unflagged is clean
   readonly failure: Failure | null;
 }
 
