@@ -44,10 +44,29 @@ test('it keeps the first saved answer when two compactions ask about one reply a
   ]);
 
   expect({
-    entries: handBacks.map((handBack) => handBack.list?.text.split('\n\n')[1]),
+    entries: handBacks.map((handBack) => handBack.list?.text?.split('\n\n')[1]),
     saved: new TextDecoder().decode(files.get('/session/lines.json')),
   }).toStrictEqual({
     entries: ['- yes [Answer 1]', '- yes [Answer 1]'],
     saved: '{"u1":"Answer 1"}',
   });
+});
+
+test('it builds no list for a precompute over the limit', async () => {
+  const stub = buildStubAPI();
+
+  const rows = Array.from({ length: 41 }, (_, index) =>
+    buildTypedRow({ uuid: `u${index + 1}`, text: 'x'.repeat(2000) }),
+  );
+
+  stub.files.set('/transcript.jsonl', new TextEncoder().encode(rows.join('\n')));
+
+  const handBack = await readHandBack(
+    stub.$,
+    { transcriptPath: '/transcript.jsonl', sessionDir: '/session' },
+    { isPrecompute: true, keyCommand: '' },
+    createQueue(),
+  );
+
+  expect(handBack.list?.text).toBeNull();
 });

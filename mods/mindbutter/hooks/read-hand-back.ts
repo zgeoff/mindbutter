@@ -21,6 +21,7 @@ import type {
   ModAPI,
   ModelCall,
   ShortReplyLines,
+  TypedMessage,
 } from './types.ts';
 
 interface Place {
@@ -38,7 +39,8 @@ interface Settings {
 }
 
 interface HandBackList {
-  readonly text: string;
+  // null for a precompute, whose list no one would read
+  readonly text: string | null;
   readonly returnedIDs: readonly string[];
   readonly leftOut: readonly LeftOutMessage[];
 
@@ -107,12 +109,14 @@ export async function readHandBack(
           serialize,
         )
       : {
-          list: {
-            text: whole,
-            returnedIDs: messages.map((message) => message.id),
-            leftOut: [],
-            cut: null,
-          },
+          list: settings.isPrecompute
+            ? buildUnbuiltList(messages, null)
+            : {
+                text: whole,
+                returnedIDs: messages.map((message) => message.id),
+                leftOut: [],
+                cut: null,
+              },
           modelCalls: [],
           failures: [],
         };
@@ -209,6 +213,24 @@ async function readCutList(
     readRelevance($, context, serialize),
   ]);
 
+  const asked = {
+    modelCalls: [...changes.modelCalls, ...relevance.modelCalls],
+    failures: [...changes.failures, ...relevance.failures],
+  };
+
+  if (context.isPrecompute) {
+    const list = buildUnbuiltList(context.messages, {
+      changesOfMind: 0,
+      newest: 0,
+      scored: 0,
+      heldBackBySecretScan: relevance.heldBackIDs.size,
+      isSavedChangesUsed: changes.isSaved,
+      returnedBy: [],
+    });
+
+    return { list, ...asked };
+  }
+
   const changedIDs = changes.changes.flatMap((change) => [
     ...change.earlierIDs,
     ...change.laterIDs,
@@ -237,7 +259,17 @@ async function readCutList(
         returnedBy: list.returnedBy,
       },
     },
-    modelCalls: [...changes.modelCalls, ...relevance.modelCalls],
-    failures: [...changes.failures, ...relevance.failures],
+    ...asked,
+  };
+}
+
+// What a precompute has in place of a list: every message is left out until the compaction that
+// uses its summary.
+function buildUnbuiltList(messages: readonly TypedMessage[], cut: CutDetails | null): HandBackList {
+  return {
+    text: null,
+    returnedIDs: [],
+    leftOut: messages.map((message) => ({ id: message.id, step: 'precompute' })),
+    cut,
   };
 }

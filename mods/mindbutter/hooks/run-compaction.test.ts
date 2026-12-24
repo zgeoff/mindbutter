@@ -183,6 +183,10 @@ test('it uses at the compaction what the precompute saved', async () => {
         isSavedChangesUsed: false,
         returnedBy: [],
       },
+      leftOut: Array.from({ length: 60 }, (_, index) => ({
+        id: `u${index + 1}`,
+        step: 'precompute',
+      })),
     }),
     used: expect.objectContaining({
       modelCalls: [],

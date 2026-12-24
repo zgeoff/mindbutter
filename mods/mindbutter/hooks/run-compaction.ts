@@ -7,9 +7,7 @@ import { resolveStateDir } from './resolve-state-dir.ts';
 import type {
   CompactInput,
   CompactResult,
-  CutDetails,
   Failure,
-  LeftOutMessage,
   LogRecord,
   ModAPI,
   ResultRecord,
@@ -106,28 +104,26 @@ export async function runCompaction(
   const messages = dropLists(result.messages);
 
   try {
-    const isPrecompute = event.trigger === 'precompute';
-
     const handBack = await readHandBack(
       $,
       place,
-      { isPrecompute, keyCommand: memory.keyCommand },
+      { isPrecompute: event.trigger === 'precompute', keyCommand: memory.keyCommand },
       memory.serialize,
     );
 
     const list = handBack.list;
-    const isInstalled = list !== null && !isPrecompute;
-    const returnedIDs = isInstalled ? list.returnedIDs : [];
+    const text = list?.text ?? null;
+    const returnedIDs = list?.returnedIDs ?? [];
 
     const finished: ResultRecord = {
       ...finishRecord(handBack.failures),
       list: list === null || list.cut === null ? 'whole' : 'cut',
-      cut: buildCutDetails(list?.cut ?? null, isInstalled),
+      cut: list?.cut ?? null,
       typed: handBack.typed,
       returned: returnedIDs.length,
       returnedIDs,
-      leftOut: collectLeftOut(list, isPrecompute),
-      listCharacters: isInstalled ? list.text.length : 0,
+      leftOut: list?.leftOut ?? [],
+      listCharacters: text?.length ?? 0,
       modelCalls: handBack.modelCalls,
     };
 
@@ -137,12 +133,12 @@ export async function runCompaction(
       $.ui.log(`mindbutter: ${failure.step} failed; ${failure.reason}`, { to: 'debug' });
     }
 
-    if (!isInstalled) {
+    if (text === null) {
       return { ...result, messages };
     }
 
     memory.notices.set(
-      list.text,
+      text,
       formatNotice({
         returned: returnedIDs.length,
         typed: handBack.typed,
@@ -155,7 +151,7 @@ export async function runCompaction(
 
     const listMessage: SessionMessage = {
       role: 'user',
-      text: `<system-reminder>\n${list.text}\n</system-reminder>`,
+      text: `<system-reminder>\n${text}\n</system-reminder>`,
       toolUses: [],
     };
 
@@ -208,33 +204,4 @@ async function readPlace($: ModAPI): Promise<Place> {
 
 function dropLists(messages: readonly SessionMessage[]): SessionMessage[] {
   return messages.filter((message) => !isEarlierList(message));
-}
-
-// What a compaction that hands nothing back logs of a cut list: no message came back by any step.
-function buildCutDetails(cut: CutDetails | null, isInstalled: boolean): CutDetails | null {
-  return cut === null || isInstalled
-    ? cut
-    : { ...cut, changesOfMind: 0, newest: 0, scored: 0, returnedBy: [] };
-}
-
-interface ListedMessages {
-  readonly returnedIDs: readonly string[];
-  readonly leftOut: readonly LeftOutMessage[];
-}
-
-function collectLeftOut(
-  list: ListedMessages | null,
-  isPrecompute: boolean,
-): readonly LeftOutMessage[] {
-  if (list === null) {
-    return [];
-  }
-
-  if (isPrecompute) {
-    const ids = [...list.leftOut.map((left) => left.id), ...list.returnedIDs];
-
-    return ids.map((id) => ({ id, step: 'precompute' }));
-  }
-
-  return list.leftOut;
 }
