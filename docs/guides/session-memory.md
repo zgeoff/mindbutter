@@ -31,9 +31,9 @@ To turn the mod off, remove the flag or the variable.
 ## What leaves your machine
 
 A reply of 80 characters or fewer, such as "yep", goes to Claude Sonnet with the last 2,000
-characters of the agent message before it. The request uses your session's own login. Each reply is
-asked about once per session. The list of your messages goes into the conversation, so later
-requests carry it.
+characters of the agent message before it. The request uses your session's own login. A reply with a
+saved answer is not asked about again in that session. The list of your messages goes into the
+conversation, so later requests carry it.
 
 ## Look up what it did
 

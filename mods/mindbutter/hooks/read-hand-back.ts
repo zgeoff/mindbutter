@@ -29,7 +29,7 @@ interface HandBack {
 // Reads what the user typed, asks for the missing lines on short replies, saves them, and builds
 // the list. It never throws: a step that fails is a failure in the answer.
 export async function readHandBack(
-  $: ModAPI,
+  $: Pick<ModAPI, 'fs' | 'model'>,
   place: Place,
   serialize: Serialize,
 ): Promise<HandBack> {
@@ -75,7 +75,7 @@ interface Answered {
 }
 
 async function readLinesForReplies(
-  $: ModAPI,
+  $: Pick<ModAPI, 'fs' | 'model'>,
   sessionDir: string | null,
   transcript: ReturnType<typeof collectTypedMessages>,
   serialize: Serialize,
@@ -109,18 +109,23 @@ async function readLinesForReplies(
 
   failures.push(...asked.failures);
 
+  let lines: ShortReplyLines = { ...saved.lines, ...asked.lines };
+
   if (Object.keys(asked.lines).length > 0) {
     try {
       // read again inside the queue: another compaction may have saved lines meanwhile
       await serialize(async () => {
         const latest = await readSavedLines($, path);
 
-        await $.fs.write(path, JSON.stringify({ ...latest.lines, ...asked.lines }));
+        // the first answer saved for a reply stands, and this list uses it too
+        lines = { ...lines, ...latest.lines };
+
+        await $.fs.write(path, JSON.stringify({ ...asked.lines, ...latest.lines }));
       });
     } catch (error) {
       failures.push(buildFailure('lines-write', error));
     }
   }
 
-  return { lines: { ...saved.lines, ...asked.lines }, modelCalls: asked.modelCalls, failures };
+  return { lines, modelCalls: asked.modelCalls, failures };
 }

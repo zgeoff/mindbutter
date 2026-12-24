@@ -19,7 +19,7 @@ interface ShortReplyAnswers {
 }
 
 export async function readShortReplyLines(
-  $: ModAPI,
+  $: Pick<ModAPI, 'model'>,
   batches: readonly (readonly TypedMessage[])[],
   agentRows: readonly string[],
 ): Promise<ShortReplyAnswers> {
@@ -39,7 +39,7 @@ interface BatchAnswer {
 }
 
 async function readBatch(
-  $: ModAPI,
+  $: Pick<ModAPI, 'model'>,
   batch: readonly TypedMessage[],
   agentRows: readonly string[],
 ): Promise<BatchAnswer> {
