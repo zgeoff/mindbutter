@@ -96,3 +96,24 @@ test.each([
 test('it skips a line that is not JSON', () => {
   expect(collectTypedMessages(['{"promptSource":"typed", cut off']).messages).toStrictEqual([]);
 });
+
+test('it keeps one entry for a row ID written with two texts and no prompt ID', () => {
+  const rows = ['rake the leaves', 'rake the lawn'].map((content) =>
+    JSON.stringify({ type: 'user', uuid: 'u1', promptSource: 'typed', message: { content } }),
+  );
+
+  expect(collectTypedMessages(rows).messages).toStrictEqual([
+    { id: 'u1', text: 'rake the leaves', agentRowsBefore: 0 },
+  ]);
+});
+
+test('it keeps one entry for a row ID written under two prompt IDs', () => {
+  const collected = collectTypedMessages([
+    buildTypedRow({ uuid: 'u1', promptId: 'p1', text: 'rake the leaves' }),
+    buildTypedRow({ uuid: 'u1', promptId: 'p2', text: 'rake the lawn' }),
+  ]);
+
+  expect(collected.messages).toStrictEqual([
+    { id: 'u1', text: 'rake the leaves', agentRowsBefore: 0 },
+  ]);
+});

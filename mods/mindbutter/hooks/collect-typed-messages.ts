@@ -35,11 +35,12 @@ export function collectTypedMessages(lines: readonly string[]): CollectedTranscr
 
     const message = parseTypedRow(row);
 
-    if (message === null || seen.has(message.key)) {
+    // an entry's ID names one entry, in the list, its saved line and the log
+    if (message === null || seen.has(message.key) || seen.has(message.id)) {
       continue;
     }
 
-    seen.add(message.key);
+    seen.add(message.key).add(message.id);
     messages.push({ id: message.id, text: message.text, agentRowsBefore: agentRows.length });
   }
 
@@ -88,7 +89,7 @@ function parseTypedRow(row: Readonly<Record<string, unknown>>): TypedRow | null 
   }
 
   // Claude Code can write one message twice under a new uuid, and two messages can share a promptId
-  const key = JSON.stringify([typeof promptId === 'string' ? promptId : uuid, text]);
+  const key = typeof promptId === 'string' ? JSON.stringify([promptId, text]) : uuid;
 
   return { id: uuid, key, text };
 }
