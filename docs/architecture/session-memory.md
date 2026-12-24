@@ -24,8 +24,9 @@ what it returns. That keeps one list in a conversation, and keeps the summary fr
 A preparatory compaction, which Claude Code may run ahead of time, gets no list. The compaction that
 uses its summary runs the mod again and builds the list then, with the messages typed in between.
 
-A long list drops its oldest messages, and its opening sentence then says that it holds only some of
-them. A subagent's compaction is left alone, because the messages in it are not the user's.
+A very long message keeps only its start and end. A long list drops its oldest messages, and its
+opening sentence then says that it holds only some of them. A subagent's compaction is left alone,
+because the messages in it are not the user's.
 
 ## Lines for short replies
 
