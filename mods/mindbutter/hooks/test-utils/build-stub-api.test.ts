@@ -16,8 +16,8 @@ test('it answers each model by name and records what it was asked', async () => 
   });
 });
 
-test('it refuses a program it does not stand for', () => {
+test('it refuses a program it does not stand for', async () => {
   const stub = buildStubAPI();
 
-  expect(stub.$.process.run(['curl'])).rejects.toThrow('no such program');
+  await expect(stub.$.process.run(['curl'])).rejects.toThrow('no such program');
 });

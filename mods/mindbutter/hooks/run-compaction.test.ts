@@ -263,7 +263,7 @@ test('it never sends a message the secret scan flags, and counts it', async () =
 
   expect({
     sent: ctx.fetches.length,
-    isFirstSent: ctx.fetches.some((call) => call[1]?.body?.includes('"user_message":"1 ')),
+    isFirstSent: ctx.fetches.some((call) => call[1]?.body?.includes('"user_message":"1 ') === true),
     notice: ctx.getNotice(),
     result: ctx.readResult(),
   }).toStrictEqual({
@@ -288,7 +288,19 @@ test('it scans the text it sends, out of reach of a repo config or a comment in 
   const scanned = scans.map((run) => run[1]?.stdin).join('\n');
 
   const sent = ctx.fetches.map((call) => {
-    const body: { state: { user_message: string } } = JSON.parse(call[1]?.body ?? '');
+    const body: unknown = JSON.parse(call[1]?.body ?? '');
+
+    if (
+      typeof body !== 'object' ||
+      body === null ||
+      !('state' in body) ||
+      typeof body.state !== 'object' ||
+      body.state === null ||
+      !('user_message' in body.state) ||
+      typeof body.state.user_message !== 'string'
+    ) {
+      throw new Error('a request without a user message');
+    }
 
     return body.state.user_message;
   });
