@@ -1,4 +1,16 @@
-import type { LogRecord, ResultRecord } from '../../mods/mindbutter/hooks/types.ts';
+import type { ModelCall, ResultRecord, StartRecord } from '../../mods/mindbutter/hooks/types.ts';
+
+// The log of a session can start with records of schema version 1, which say nothing of how a list
+// was cut.
+type FirstResultRecord = Omit<ResultRecord, 'cut' | 'schemaVersion'> & {
+  readonly schemaVersion: 1;
+};
+
+type LoggedStart = Omit<StartRecord, 'schemaVersion'> & { readonly schemaVersion: 1 | 2 };
+
+export type LoggedResult = FirstResultRecord | ResultRecord;
+
+export type LoggedRecord = LoggedResult | LoggedStart;
 
 export interface UnreadableRecord {
   readonly sessionID: string;
@@ -9,7 +21,7 @@ export interface UnreadableRecord {
 
 export interface SessionLog {
   readonly sessionID: string;
-  readonly records: readonly LogRecord[];
+  readonly records: readonly LoggedRecord[];
   readonly unreadable: readonly UnreadableRecord[];
 }
 
@@ -18,9 +30,9 @@ export interface Run {
   readonly sessionID: string;
   readonly runID: string;
   readonly startedAt: string;
-  readonly trigger: LogRecord['trigger'];
+  readonly trigger: LoggedRecord['trigger'];
   readonly transcriptPath: string | null;
-  readonly result: ResultRecord | null;
+  readonly result: LoggedResult | null;
 }
 
 // One model request of a session, as its transcript holds it.
@@ -40,9 +52,9 @@ export interface Tokens {
 export interface CostRow extends Tokens {
   readonly sessionID: string;
   readonly model: string;
-  readonly job: 'carried-list' | 'short-reply-lines';
+  readonly job: ModelCall['job'] | 'carried-list';
   readonly calls: number;
 
-  // null when the price table has no price for the model
+  // null when the price table has no price for the model, or an answer came without its cost
   readonly usd: number | null;
 }

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createQueue } from './create-queue.ts';
 import { readHandBack } from './read-hand-back.ts';
 import { buildFileAPI } from './test-utils/build-file-api.ts';
+import { buildStubAPI } from './test-utils/build-stub-api.ts';
 import { buildTypedRow } from './test-utils/build-typed-row.ts';
 import type { ModAPI } from './types.ts';
 
@@ -12,7 +13,8 @@ test('it keeps the first saved answer when two compactions ask about one reply a
 
   let asked = 0;
 
-  const $: Pick<ModAPI, 'fs' | 'model'> = {
+  const $: Pick<ModAPI, 'fs' | 'http' | 'model' | 'process'> = {
+    ...buildStubAPI().$,
     ...buildFileAPI(files),
     model: {
       complete: () => {
@@ -33,11 +35,12 @@ test('it keeps the first saved answer when two compactions ask about one reply a
   };
 
   const place = { transcriptPath: '/transcript.jsonl', sessionDir: '/session' };
+  const settings = { isPrecompute: false, keyCommand: '' };
   const serialize = createQueue();
 
   const handBacks = await Promise.all([
-    readHandBack($, place, serialize),
-    readHandBack($, place, serialize),
+    readHandBack($, place, settings, serialize),
+    readHandBack($, place, settings, serialize),
   ]);
 
   expect({

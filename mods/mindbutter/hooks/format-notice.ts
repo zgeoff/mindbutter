@@ -1,4 +1,5 @@
 import { formatCount } from './format-count.ts';
+import { formatNumber } from './format-number.ts';
 import { formatWholeNotice } from './format-whole-notice.ts';
 import type { Failure } from './types.ts';
 
@@ -13,7 +14,7 @@ export function formatNotice(handed: Handed): string {
   const count =
     handed.returned === handed.typed
       ? formatWholeNotice(handed.typed)
-      : `Handed back ${handed.returned} of ${formatCount(handed.typed)}`;
+      : `Handed back ${formatNumber(handed.returned)} of ${formatCount(handed.typed)}`;
 
   const problems = [];
 
@@ -29,6 +30,20 @@ export function formatNotice(handed: Handed): string {
   // the notes are in this list, and the next compaction asks for them again
   if (hasFailed('lines-write')) {
     problems.push('with the notes on short replies not saved');
+  }
+
+  // an unreadable file is asked for afresh, so by itself it leaves nothing out
+  const isMissing = (steps: readonly Failure['step'][]): boolean =>
+    handed.failures.some(
+      (failure) => steps.includes(failure.step) && failure.reason !== 'unreadable-file',
+    );
+
+  if (isMissing(['changes-model', 'changes-read'])) {
+    problems.push('without checking for changes of mind');
+  }
+
+  if (isMissing(['scores-key', 'scores-model', 'scores-read', 'scores-scan'])) {
+    problems.push('without the scores');
   }
 
   if (hasFailed('log-write')) {

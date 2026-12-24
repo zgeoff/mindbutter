@@ -13,10 +13,44 @@ test('it takes a result record with a model call, a left out message and a failu
   expect(isLogRecord(record)).toBeTrue();
 });
 
-test('it takes a start record', () => {
+test('it takes a cut list with its counts and a call for scores', () => {
+  const record = buildResultRecord({
+    list: 'cut',
+    cut: {
+      changesOfMind: 0,
+      newest: 1,
+      scored: 0,
+      heldBackBySecretScan: 0,
+      isSavedChangesUsed: true,
+      returnedBy: [{ id: 'u1', step: 'newest' }],
+    },
+    modelCalls: [
+      {
+        job: 'relevance',
+        model: 'typesafe/jev-1.16',
+        requests: 1,
+        failedRequests: 0,
+        usd: null,
+        durationMs: 1,
+        isAnswered: true,
+        reason: null,
+      },
+    ],
+  });
+
+  expect(isLogRecord(record)).toBeTrue();
+});
+
+test('it takes a result record of version 1, which has no word on the cut', () => {
+  const { cut: _cut, ...first } = buildResultRecord({ leftOut: [{ id: 'u1', step: 'limit' }] });
+
+  expect(isLogRecord({ ...first, schemaVersion: 1 })).toBeTrue();
+});
+
+test.each([1, 2])('it takes a start record of version %i', (schemaVersion) => {
   expect(
     isLogRecord({
-      schemaVersion: 1,
+      schemaVersion,
       type: 'start',
       runID: 'run-1',
       at: '2026-03-01T10:00:00.000Z',
@@ -27,7 +61,13 @@ test('it takes a start record', () => {
 });
 
 test.each([
-  ['another schema version', { schemaVersion: 2 }],
+  ['another schema version', { schemaVersion: 3 }],
+  ['no word on the cut', { cut: undefined }],
+  ['a cut with no counts', { cut: { returnedBy: [], isSavedChangesUsed: true } }],
+  [
+    'scores with no count of requests',
+    { modelCalls: [{ ...buildModelCall(), job: 'relevance', usd: 0 }] },
+  ],
   ['no run ID', { runID: undefined }],
   ['another type', { type: 'other' }],
   ['no list', { list: undefined }],

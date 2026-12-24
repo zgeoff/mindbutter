@@ -7,6 +7,7 @@ import { resolveStateDir } from './resolve-state-dir.ts';
 import type {
   CompactInput,
   CompactResult,
+  CutDetails,
   Failure,
   LeftOutMessage,
   LogRecord,
@@ -20,6 +21,9 @@ interface Memory {
   // the notice for each list handed back, by the list's text
   readonly notices: Map<string, string>;
   readonly serialize: Serialize;
+
+  // the user's setting: a command that prints a key, never to be logged
+  readonly keyCommand: string;
 }
 
 export async function runCompaction(
@@ -56,7 +60,7 @@ export async function runCompaction(
   };
 
   await writeRecord({
-    schemaVersion: 1,
+    schemaVersion: 2,
     type: 'start',
     runID,
     at: new Date(startedAtMs).toISOString(),
@@ -67,12 +71,13 @@ export async function runCompaction(
   const result = await next({ ...event, messages: dropLists(event.messages) });
 
   const record: Omit<ResultRecord, 'at' | 'durationMs' | 'failures'> = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     type: 'result',
     runID,
     trigger: event.trigger,
     outcome: 'compacted',
     list: 'whole',
+    cut: null,
     typed: 0,
     returned: 0,
     returnedIDs: [],
@@ -101,19 +106,27 @@ export async function runCompaction(
   const messages = dropLists(result.messages);
 
   try {
-    const handBack = await readHandBack($, place, memory.serialize);
+    const isPrecompute = event.trigger === 'precompute';
+
+    const handBack = await readHandBack(
+      $,
+      place,
+      { isPrecompute, keyCommand: memory.keyCommand },
+      memory.serialize,
+    );
 
     const list = handBack.list;
-    const isInstalled = list !== null && event.trigger !== 'precompute';
+    const isInstalled = list !== null && !isPrecompute;
     const returnedIDs = isInstalled ? list.returnedIDs : [];
 
     const finished: ResultRecord = {
       ...finishRecord(handBack.failures),
-      list: list?.list ?? 'whole',
+      list: list === null || list.cut === null ? 'whole' : 'cut',
+      cut: buildCutDetails(list?.cut ?? null, isInstalled),
       typed: handBack.typed,
       returned: returnedIDs.length,
       returnedIDs,
-      leftOut: collectLeftOut(list, event.trigger === 'precompute'),
+      leftOut: collectLeftOut(list, isPrecompute),
       listCharacters: isInstalled ? list.text.length : 0,
       modelCalls: handBack.modelCalls,
     };
@@ -197,19 +210,31 @@ function dropLists(messages: readonly SessionMessage[]): SessionMessage[] {
   return messages.filter((message) => !isEarlierList(message));
 }
 
-interface ListedIDs {
-  readonly returnedIDs: readonly string[];
-  readonly leftOutIDs: readonly string[];
+// What a compaction that hands nothing back logs of a cut list: no message came back by any step.
+function buildCutDetails(cut: CutDetails | null, isInstalled: boolean): CutDetails | null {
+  return cut === null || isInstalled
+    ? cut
+    : { ...cut, changesOfMind: 0, newest: 0, scored: 0, returnedBy: [] };
 }
 
-function collectLeftOut(list: ListedIDs | null, isPrecompute: boolean): LeftOutMessage[] {
+interface ListedMessages {
+  readonly returnedIDs: readonly string[];
+  readonly leftOut: readonly LeftOutMessage[];
+}
+
+function collectLeftOut(
+  list: ListedMessages | null,
+  isPrecompute: boolean,
+): readonly LeftOutMessage[] {
   if (list === null) {
     return [];
   }
 
   if (isPrecompute) {
-    return [...list.leftOutIDs, ...list.returnedIDs].map((id) => ({ id, step: 'precompute' }));
+    const ids = [...list.leftOut.map((left) => left.id), ...list.returnedIDs];
+
+    return ids.map((id) => ({ id, step: 'precompute' }));
   }
 
-  return list.leftOutIDs.map((id) => ({ id, step: 'limit' }));
+  return list.leftOut;
 }

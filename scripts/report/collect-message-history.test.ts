@@ -43,6 +43,34 @@ test('it starts at the first compaction that names the message when its time is 
   ]);
 });
 
+test('it says which step let the message into a cut list, and nothing for a version 1 log', () => {
+  const cut = {
+    changesOfMind: 0,
+    newest: 0,
+    scored: 1,
+    heldBackBySecretScan: 0,
+    isSavedChangesUsed: false,
+    returnedBy: [{ id: 'u1', step: 'scored' }],
+  } as const;
+
+  const { cut: _cut, ...first } = buildResultRecord({ list: 'cut', returnedIDs: ['u1'] });
+
+  const runs = [
+    buildRun({ runID: 'first', result: { ...first, schemaVersion: 1 } }),
+    buildRun({
+      runID: 'second',
+      result: buildResultRecord({ list: 'cut', returnedIDs: ['u1'], cut }),
+    }),
+  ];
+
+  const history = collectMessageHistory('u1', runs, null);
+
+  expect(history.map((entry) => [entry.runID, entry.had, entry.letInBy])).toStrictEqual([
+    ['first', true, null],
+    ['second', true, 'scored'],
+  ]);
+});
+
 test('it lists nothing for a message no compaction names', () => {
   expect(collectMessageHistory('u1', [buildRun()], null)).toStrictEqual([]);
 });

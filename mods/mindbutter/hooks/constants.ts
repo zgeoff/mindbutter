@@ -11,6 +11,24 @@ export const SHORT_REPLY_BATCH_SIZE = 15;
 export const SHORT_REPLY_MODEL = 'sonnet';
 export const SHORT_REPLY_TIMEOUT_MS = 60_000;
 export const SHORT_REPLY_MAX_TOKENS = 4096;
+export const CHANGES_MODEL = 'opus';
+export const CHANGES_TIMEOUT_MS = 240_000;
+export const CHANGES_MAX_TOKENS = 32_000;
+
+// a compaction asks again once more messages than this were typed since the saved answer
+export const MAX_UNREAD_MESSAGES = 20;
+export const SCORE_MODEL = 'typesafe/jev-1.16';
+export const SCORE_URL = 'https://openrouter.ai/api/v1/decisions';
+export const SCORE_LANES = 12;
+export const SCORE_TIMEOUT_MS = 30_000;
+export const SCORE_RETRY_WAITS_S = [1, 2, 4];
+export const MAX_FAILED_SCORES = 20;
+export const MAX_SCORED_CHARACTERS = 1500;
+export const MAX_SCORED_AGENT_CHARACTERS = 500;
+export const KEY_TIMEOUT_MS = 10_000;
+
+// gitleaks reads a longer input in pieces, and can miss a secret that crosses two of them
+export const MAX_SCAN_BYTES = 50_000;
 
 // the most one `$.fs.read` returns
 export const READ_CHUNK_BYTES = 4 * 1024 * 1024;

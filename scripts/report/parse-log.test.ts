@@ -8,7 +8,7 @@ test('it names each file it cannot read a record from', () => {
   const files = [
     { name: 'cut.json', text: '{"cut":' },
     { name: 'whole.json', text: `${JSON.stringify(record)}\n` },
-    { name: 'other.json', text: '{"schemaVersion":2}' },
+    { name: 'other.json', text: '{"schemaVersion":3}' },
     { name: 'locked.json', text: null },
   ];
 

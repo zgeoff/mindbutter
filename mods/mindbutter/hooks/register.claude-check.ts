@@ -456,7 +456,7 @@ test('it counts the entries of a list it did not build in this process', async (
 
   const line = await ui.find({ type: 'Text' });
 
-  expect(line?.text).toBe('Handed back the newest 2 messages');
+  expect(line?.text).toBe('Handed back 2 of your messages');
 });
 
 test('it says and logs when an answer misses a reply that was asked about', async ($, on) => {
@@ -525,3 +525,110 @@ test('it logs no text of a failed model call whose reason it does not know', asy
     true,
   ]);
 });
+
+test(
+  'it cuts a long list by changes of mind and scores, with the key from its setting',
+  { options: { jevKeyCommand: 'print-the-key' } },
+  async ($, on) => {
+    const host = buildStubHost(on);
+
+    const rows = Array.from({ length: 60 }, (_, index) =>
+      buildTypedRow({ uuid: `u${index + 1}`, text: `${index + 1} `.padEnd(1998, 'x') }),
+    );
+
+    host.files.set(STUB_TRANSCRIPT_PATH, rows.join('\n'));
+
+    host.changes = () => ({
+      isAnswered: true,
+      text: '[{"earlier":[1],"later":[60],"what":"the shed is blue"}]',
+      usage: {
+        input_tokens: 1,
+        output_tokens: 1,
+        cache_read_input_tokens: 0,
+        cache_creation_input_tokens: 0,
+      },
+    });
+
+    const result = await $.session.compact({
+      trigger: 'auto',
+      messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+    });
+
+    const list = result.messages?.[1]?.text ?? '';
+
+    const ui = await $.ui.mount({
+      plugin: 'mindbutter',
+      surface: 'terminal',
+      component: 'UserMessage',
+      props: { text: list, isExpanded: false },
+    });
+
+    const line = await ui.find({ type: 'Text' });
+
+    const written = [...host.files.values(), ...host.logged].join('\n');
+
+    expect({
+      notice: line?.text,
+      isOldestKept: list.includes('\n- 1 xx'),
+      isSecondKept: list.includes('\n- 2 xx'),
+      asked: [host.changesPrompts.length, host.requests.length],
+      authorization: host.requests[0]?.authorization,
+      isLeaked: written.includes('key-for-tests') || written.includes('print-the-key'),
+    }).toStrictEqual({
+      notice: 'Handed back 39 of 60 messages',
+      isOldestKept: true,
+      isSecondKept: false,
+      asked: [1, 60],
+      authorization: 'Bearer key-for-tests',
+      isLeaked: false,
+    });
+  },
+);
+
+test('it sends nothing for scores when the key command is not set', async ($, on) => {
+  const host = buildStubHost(on);
+
+  const rows = Array.from({ length: 60 }, (_, index) =>
+    buildTypedRow({ uuid: `u${index + 1}`, text: `${index + 1} `.padEnd(1998, 'x') }),
+  );
+
+  host.files.set(STUB_TRANSCRIPT_PATH, rows.join('\n'));
+
+  await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
+
+  expect([host.changesPrompts.length, host.requests.length, host.runs.length]).toStrictEqual([
+    1, 0, 0,
+  ]);
+});
+
+test(
+  'it finishes the compaction when gitleaks cannot start',
+  { options: { jevKeyCommand: 'print-the-key' } },
+  async ($, on) => {
+    const host = buildStubHost(on);
+
+    const rows = Array.from({ length: 60 }, (_, index) =>
+      buildTypedRow({ uuid: `u${index + 1}`, text: `${index + 1} `.padEnd(1998, 'x') }),
+    );
+
+    host.files.set(STUB_TRANSCRIPT_PATH, rows.join('\n'));
+
+    host.run = () => {
+      throw new Error('no such program');
+    };
+
+    const result = await $.session.compact({
+      trigger: 'auto',
+      messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+    });
+
+    expect([
+      result.messages?.length,
+      host.requests.length,
+      collectLog(host.files).includes('"step":"scores-scan"'),
+    ]).toStrictEqual([2, 0, true]);
+  },
+);

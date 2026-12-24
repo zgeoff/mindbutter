@@ -1,13 +1,27 @@
+import { buildCutList } from './build-cut-list.ts';
+import { buildEntries } from './build-entries.ts';
 import { buildFailure } from './build-failure.ts';
-import { buildList } from './build-list.ts';
 import { collectTypedMessages } from './collect-typed-messages.ts';
 import { collectUnanswered } from './collect-unanswered.ts';
 import type { Serialize } from './create-queue.ts';
+import { findWholeList } from './find-whole-list.ts';
 import { isCandidateLine } from './is-candidate-line.ts';
+import { readChanges } from './read-changes.ts';
 import { readLines } from './read-lines.ts';
+import { readRelevance } from './read-relevance.ts';
 import { readSavedLines } from './read-saved-lines.ts';
 import { readShortReplyLines } from './read-short-reply-lines.ts';
-import type { Failure, ModAPI, ModelCall, ShortReplyLines } from './types.ts';
+import type {
+  CutContext,
+  CutDetails,
+  Entry,
+  Failure,
+  FillStep,
+  LeftOutMessage,
+  ModAPI,
+  ModelCall,
+  ShortReplyLines,
+} from './types.ts';
 
 interface Place {
   readonly transcriptPath: string | null;
@@ -16,21 +30,39 @@ interface Place {
   readonly sessionDir: string | null;
 }
 
+interface Settings {
+  readonly isPrecompute: boolean;
+
+  // prints the key of the decision model; empty turns the scores off
+  readonly keyCommand: string;
+}
+
+interface HandBackList {
+  readonly text: string;
+  readonly returnedIDs: readonly string[];
+  readonly leftOut: readonly LeftOutMessage[];
+
+  // null for a whole list
+  readonly cut: CutDetails | null;
+}
+
 interface HandBack {
   readonly typed: number;
 
   // null when there is nothing to hand back
-  readonly list: ReturnType<typeof buildList> | null;
+  readonly list: HandBackList | null;
   readonly noted: number;
   readonly modelCalls: readonly ModelCall[];
   readonly failures: readonly Failure[];
 }
 
 // Reads what the user typed, asks for the missing lines on short replies, saves them, and builds
-// the list. It never throws: a step that fails is a failure in the answer.
+// the list. Only a list over the limit is cut, and only then are the other models asked. It never
+// throws: a step that fails is a failure in the answer.
 export async function readHandBack(
-  $: Pick<ModAPI, 'fs' | 'model'>,
+  $: Pick<ModAPI, 'fs' | 'http' | 'model' | 'process'>,
   place: Place,
+  settings: Settings,
   serialize: Serialize,
 ): Promise<HandBack> {
   const nothing = { typed: 0, list: null, noted: 0, modelCalls: [] };
@@ -56,15 +88,45 @@ export async function readHandBack(
 
   const answered = await readLinesForReplies($, place.sessionDir, transcript, serialize);
 
-  const list = buildList(messages, answered.lines);
-  const noted = list.returnedIDs.filter((id) => typeof answered.lines[id] === 'string').length;
+  const entries = buildEntries(messages, answered.lines);
+  const whole = findWholeList(entries);
+
+  const built =
+    whole === null
+      ? await readCutList(
+          $,
+          {
+            sessionDir: place.sessionDir,
+            messages,
+            agentRows: transcript.agentRows,
+            lines: answered.lines,
+            isPrecompute: settings.isPrecompute,
+            keyCommand: settings.keyCommand,
+          },
+          entries,
+          serialize,
+        )
+      : {
+          list: {
+            text: whole,
+            returnedIDs: messages.map((message) => message.id),
+            leftOut: [],
+            cut: null,
+          },
+          modelCalls: [],
+          failures: [],
+        };
+
+  const noted = built.list.returnedIDs.filter(
+    (id) => typeof answered.lines[id] === 'string',
+  ).length;
 
   return {
     typed: messages.length,
-    list,
+    list: built.list,
     noted,
-    modelCalls: answered.modelCalls,
-    failures: answered.failures,
+    modelCalls: [...answered.modelCalls, ...built.modelCalls],
+    failures: [...answered.failures, ...built.failures],
   };
 }
 
@@ -128,4 +190,54 @@ async function readLinesForReplies(
   }
 
   return { lines, modelCalls: asked.modelCalls, failures };
+}
+
+interface BuiltCut {
+  readonly list: HandBackList;
+  readonly modelCalls: readonly ModelCall[];
+  readonly failures: readonly Failure[];
+}
+
+async function readCutList(
+  $: Pick<ModAPI, 'fs' | 'http' | 'model' | 'process'>,
+  context: CutContext,
+  entries: readonly Entry[],
+  serialize: Serialize,
+): Promise<BuiltCut> {
+  const [changes, relevance] = await Promise.all([
+    readChanges($, context, serialize),
+    readRelevance($, context, serialize),
+  ]);
+
+  const changedIDs = changes.changes.flatMap((change) => [
+    ...change.earlierIDs,
+    ...change.laterIDs,
+  ]);
+
+  const list = buildCutList(entries, {
+    changedIDs: new Set(changedIDs),
+    scores: relevance.scores,
+    heldBackIDs: relevance.heldBackIDs,
+  });
+
+  const countStep = (step: FillStep): number =>
+    list.returnedBy.filter((returned) => returned.step === step).length;
+
+  return {
+    list: {
+      text: list.text,
+      returnedIDs: list.returnedBy.map((returned) => returned.id),
+      leftOut: list.leftOut,
+      cut: {
+        changesOfMind: countStep('change-of-mind'),
+        newest: countStep('newest'),
+        scored: countStep('scored'),
+        heldBackBySecretScan: relevance.heldBackIDs.size,
+        isSavedChangesUsed: changes.isSaved,
+        returnedBy: list.returnedBy,
+      },
+    },
+    modelCalls: [...changes.modelCalls, ...relevance.modelCalls],
+    failures: [...changes.failures, ...relevance.failures],
+  };
 }
