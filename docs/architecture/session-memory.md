@@ -41,10 +41,10 @@ which of the user's messages go in. A list that fits asks neither.
   has to see everything at once.
 - Jev, a small decision model, scores each message by itself for how likely it is to matter later.
 
-The space fills in three steps. The messages in a change of mind go in first, the old one beside the
-new. The newest messages then take half of what is left, because the work in hand depends on them.
-The rest go in by score. A message that doesn't fit is passed over, so a shorter one can use the
-space. The chosen messages go back into the order they were typed in.
+The messages in a change of mind go in first, the old one beside the new. The newest messages then
+take half of what is left, because the work in hand depends on them. The rest go in by score. A
+message that doesn't fit is passed over, so a shorter one can use the space. The chosen messages go
+back into the order they were typed in.
 
 Both answers are saved by message ID, and what Opus says about a change is never saved. A
 preparatory compaction asks for them ahead of time, so the compaction that needs them is quick. A
@@ -60,8 +60,9 @@ Jev runs at another company, so these rules hold for every request to it:
   ignores any gitleaks config or ignore file of the repo the session is in, and any comment in a
   message that would silence it. When the scan fails, or its report can't be matched to the
   messages, nothing is sent.
-- The key comes from a command the user sets, and lives in memory for one compaction. Neither the
-  key, the command nor its output is written anywhere. With no command set, Jev is off.
+- The key comes from a command the user sets, and lives in memory for one compaction. The mod never
+  writes the key, the command or the command's output to a log, an error record, a notice or a file
+  of its own. With no command set, Jev is off.
 
 ## Lines for short replies
 

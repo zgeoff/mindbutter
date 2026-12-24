@@ -1,9 +1,9 @@
 # Install the session memory mod
 
 Load the mod to have Claude Code hand back what you typed after each compaction. You need Claude
-Code 2.1.357 or later, and a clone of this repo. The mod needs no build or server, and an API key
-only for [scoring a long list](#score-a-long-list). To see how the mod builds what it hands back,
-read [Session memory](../architecture/session-memory.md).
+Code 2.1.357 or later, and a clone of this repo. The mod needs no build or server. It needs an API
+key only for [scoring a long list](#score-a-long-list). To see how the mod builds what it hands
+back, read [Session memory](../architecture/session-memory.md).
 
 ## Load the mod
 
@@ -32,15 +32,15 @@ To turn the mod off, remove the flag or the variable.
 
 ## Score a long list
 
-Your messages can pass 80,000 characters in a very long session, and then only some of them come
+In a very long session your messages can pass 80,000 characters, and then only some of them come
 back. The mod asks Claude Opus where you changed your mind, and hands those messages back first. To
-have it also keep the older messages most likely to matter, let it score them with Jev, a small
-decision model on [OpenRouter](https://openrouter.ai/). Scoring costs about one US cent per thousand
-messages. Without it, the newest messages fill the rest of the space.
+also keep the older messages most likely to matter, let the mod score your messages with Jev, a
+small decision model on [OpenRouter](https://openrouter.ai/). Scoring costs about one US cent per
+thousand messages. Without it, the newest messages fill the rest of the space.
 
 1. Install [gitleaks](https://github.com/gitleaks/gitleaks) 8.30 or later, and put it on your
-   `PATH`. The mod uses it to hold back any message with a secret in it, and scores nothing without
-   it.
+   `PATH`. The mod uses it to keep any message with a secret in it from Jev, and scores nothing
+   without it.
 2. Store an OpenRouter API key where a command can print it, such as a password manager.
 3. Add that command to `~/.claude/settings.json`. Write the command that prints the key, never the
    key itself.
@@ -55,8 +55,9 @@ messages. Without it, the newest messages fill the rest of the space.
    }
    ```
 
-The mod gives the command 10 seconds. When something fails, the line under the summary says so, such
-as `Handed back 627 of 1,540 messages, without the scores`. To turn scoring off, empty the option.
+The mod gives the command 10 seconds. When something fails, you see it in the line under the
+summary, such as `Handed back 627 of 1,540 messages, without the scores`. To turn scoring off, empty
+the option.
 
 ## What leaves your machine
 
@@ -70,8 +71,8 @@ When your messages don't all fit in 80,000 characters, more is sent:
 - All of them go to Claude Opus in one request, through your session's own login.
 - When you set `jevKeyCommand`, each one goes to Jev through OpenRouter, in a request of its own,
   with the last 500 characters of the agent message before it and the line on what it settled. Each
-  request asks for zero data retention. The mod runs gitleaks over the text first, and never sends a
-  message that gitleaks flags.
+  request asks for zero data retention. The mod runs gitleaks over the text first, and never sends
+  Jev a message that gitleaks flags.
 
 A message over 2,000 characters goes to Opus without its middle, and one over 1,500 goes to Jev
 without its middle.
