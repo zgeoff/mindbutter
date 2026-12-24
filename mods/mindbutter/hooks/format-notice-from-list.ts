@@ -10,7 +10,8 @@ export function formatNoticeFromList(list: string): string | null {
     return null;
   }
 
-  const count = list.match(/^- /gmu)?.length ?? 0;
+  // not a regex with the m flag, which also starts a line at a Unicode line separator
+  const count = list.split('\n').filter((line) => line.startsWith('- ')).length;
 
   return isWhole ? `Handed back all ${count} messages` : `Handed back the newest ${count} messages`;
 }
