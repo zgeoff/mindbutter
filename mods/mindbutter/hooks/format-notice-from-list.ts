@@ -1,0 +1,16 @@
+import { CUT_HEADING, WHOLE_HEADING } from './constants.ts';
+
+// After a reload or a resume the counts of the compaction are gone, so the notice counts the
+// entries of the list itself: only an entry starts a line with "- ". Returns null for text that
+// is no list of this mod's.
+export function formatNoticeFromList(list: string): string | null {
+  const isWhole = list.startsWith(WHOLE_HEADING);
+
+  if (!isWhole && !list.startsWith(CUT_HEADING)) {
+    return null;
+  }
+
+  const count = list.match(/^- /gmu)?.length ?? 0;
+
+  return isWhole ? `Handed back all ${count} messages` : `Handed back the newest ${count} messages`;
+}

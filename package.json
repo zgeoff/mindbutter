@@ -62,6 +62,8 @@
     "lint": "oxlint",
     "lint:full": "TSRS_FAST=1 oxlint --type-aware --type-check --report-unused-disable-directives-severity error",
     "typecheck": "tsrs --fast -p tsconfig.json --noEmit",
+    "check:claude-mod": "bun scripts/check-claude-mod.ts",
+    "report": "bun scripts/report.ts",
     "models": "bun scripts/fetch-model.ts",
     "render": "bun scripts/render-contract.ts && bun scripts/render-cli.ts",
     "build": "bun scripts/build-binary.ts",

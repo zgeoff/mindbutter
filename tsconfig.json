@@ -1,5 +1,10 @@
 {
   "extends": "./tsconfig.base.json",
+  // a Claude Code mod's JSX calls the host's global `h`
+  "compilerOptions": {
+    "jsx": "react",
+    "jsxFactory": "h"
+  },
   // a wildcard skips a dot-named folder
   "include": ["**/*", ".claude/hooks/**/*.ts"],
   // git ignores build output
