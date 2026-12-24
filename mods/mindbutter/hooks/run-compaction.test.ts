@@ -390,7 +390,7 @@ test('it scans the middle that a long message loses before it is sent', async ()
 
   expect({
     isScanned: scanned.some((input) => input.includes('opens on 4417')),
-    isSent: sent.some((body) => String(body).includes('opens on 4417')),
+    isSent: sent.some((body) => body.includes('opens on 4417')),
   }).toStrictEqual({ isScanned: true, isSent: false });
 });
 
