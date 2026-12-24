@@ -29,9 +29,9 @@ Claude   I'll add the new parser beside the old one.
 ## How it works
 
 mindbutter is a Claude Code mod. After a compaction, the agent gets Claude Code's summary, then what
-you typed earlier in the session. A message over 2,000 characters keeps its first and last 1,000,
-and a list over 80,000 drops its oldest messages. A short reply that settles something gets a line
-on what you agreed to. For a rule to outlast the session, put it in a skill or an AGENTS.md.
+you typed earlier in the session. A message over 2,000 characters loses its middle, and a list over
+80,000 drops its oldest messages. A short reply that settles something gets a line on what you
+agreed to. For a rule to outlast the session, put it in a skill or an AGENTS.md.
 
 To write those lines, the mod sends each short reply, with the end of the agent message before it,
 to Claude through your session's own login. `bun run report` shows what each compaction handed back

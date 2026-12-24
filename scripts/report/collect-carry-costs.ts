@@ -23,7 +23,7 @@ export function collectCarryCosts(
 
   for (const request of requests) {
     // a compaction that has started has dropped the earlier list, and adds its own when it ends
-    const latest = boundaries.findLast((boundary) => boundary.startedAtMs < request.atMs);
+    const latest = boundaries.findLast((boundary) => boundary.startedAtMs <= request.atMs);
     const tokens = latest !== undefined && latest.listedAtMs < request.atMs ? latest.tokens : 0;
 
     if (tokens === 0) {
