@@ -46,3 +46,18 @@ test('it starts at the first compaction that names the message when its time is 
 test('it lists nothing for a message no compaction names', () => {
   expect(collectMessageHistory('u1', [buildRun()], null)).toStrictEqual([]);
 });
+
+test('it lists a compaction that returned a message stamped after it started', () => {
+  const runs = [
+    buildRun({ runID: 'earlier', startedAt: '2026-03-01T08:00:00.000Z' }),
+    buildRun({
+      runID: 'named',
+      startedAt: '2026-03-01T09:00:00.000Z',
+      result: buildResultRecord({ returnedIDs: ['u1'] }),
+    }),
+  ];
+
+  const history = collectMessageHistory('u1', runs, Date.parse('2026-03-01T09:00:01.000Z'));
+
+  expect(history.map((entry) => [entry.runID, entry.had])).toStrictEqual([['named', true]]);
+});
