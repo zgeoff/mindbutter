@@ -25,7 +25,7 @@ how the mod builds what it hands back, read [Session memory](../architecture/ses
    ```
 
 3. In a session with the mod, type a message, then run `/compact`. Expect one dim line under the
-   summary, such as `Handed back all 1 messages`.
+   summary, such as `Handed back your 1 message`.
 
 To turn the mod off, remove the flag or the variable.
 

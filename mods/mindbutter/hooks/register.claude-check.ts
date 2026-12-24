@@ -408,7 +408,7 @@ test('it draws the list as one line that counts the messages', async ($, on) => 
 
   const line = await ui.find({ type: 'Text' });
 
-  expect(line?.text).toBe('Handed back all 1 messages');
+  expect(line?.text).toBe('Handed back your 1 message');
 });
 
 test('it says when the notes on short replies are missing', async ($, on) => {
@@ -441,7 +441,7 @@ test('it says when the notes on short replies are missing', async ($, on) => {
 
   const line = await ui.find({ type: 'Text' });
 
-  expect(line?.text).toBe('Handed back all 1 messages, without the notes on short replies');
+  expect(line?.text).toBe('Handed back your 1 message, without the notes on short replies');
 });
 
 test('it counts the entries of a list it did not build in this process', async ($, on) => {
@@ -494,7 +494,7 @@ test('it says and logs when an answer misses a reply that was asked about', asyn
   expect([
     line?.text,
     log.includes('"failures":[{"step":"lines-model","reason":"missing-answer"}]'),
-  ]).toStrictEqual(['Handed back all 1 messages, without the notes on short replies', true]);
+  ]).toStrictEqual(['Handed back your 1 message, without the notes on short replies', true]);
 });
 
 test('it logs no text of a failed model call whose reason it does not know', async ($, on) => {

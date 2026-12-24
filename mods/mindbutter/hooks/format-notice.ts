@@ -1,3 +1,5 @@
+import { formatCount } from './format-count.ts';
+import { formatWholeNotice } from './format-whole-notice.ts';
 import type { Failure } from './types.ts';
 
 interface Handed {
@@ -10,8 +12,8 @@ interface Handed {
 export function formatNotice(handed: Handed): string {
   const count =
     handed.returned === handed.typed
-      ? `Handed back all ${handed.typed} messages`
-      : `Handed back ${handed.returned} of ${handed.typed} messages`;
+      ? formatWholeNotice(handed.typed)
+      : `Handed back ${handed.returned} of ${formatCount(handed.typed)}`;
 
   const problems = [];
 

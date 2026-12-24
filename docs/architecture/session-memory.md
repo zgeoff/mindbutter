@@ -33,8 +33,9 @@ because the messages in it are not the user's.
 A short reply such as "yes" means nothing without the agent's question, which the summary may not
 keep. A model writes one line on what such a reply settled. Each answer is saved under the message's
 ID, "nothing" included, so a line is never rewritten from an earlier line, and a saved answer is
-never asked for again. Two compactions that run at once can both ask about one reply, and the first
-answer saved stands. A reply the model's answer misses is left unsaved and asked again.
+never asked for again. Two compactions that run at once can both ask about one reply, and within one
+process the first answer saved stands. A reply the model's answer misses is left unsaved and asked
+again.
 
 ## Failure
 
