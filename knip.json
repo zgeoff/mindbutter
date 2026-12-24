@@ -3,7 +3,23 @@
   "ignore": [".claude/**"],
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
   "workspaces": {
-    ".": { "entry": ["rig.config.ts", "scripts/**/*.test.ts"] },
+    ".": {
+      "entry": [
+        "rig.config.ts",
+        "scripts/*.ts",
+        "scripts/**/*.test.ts",
+        "mods/mindbutter/hooks/register.tsx",
+        "mods/mindbutter/hooks/**/*.claude-check.ts",
+        "mods/mindbutter/hooks/**/*.test.ts"
+      ],
+      "project": ["scripts/**/*.ts", "mods/mindbutter/hooks/**"],
+      "ignoreDependencies": [
+        "@stylistic/eslint-plugin",
+        "@zgeoff/agent-hooks",
+        "@zgeoff/diet",
+        "claude-code"
+      ]
+    },
     "apps/cli": {
       "entry": ["src/**/*.test.ts", "src/compiled-main.ts", "src/test-utils/record-exit-main.ts"]
     },

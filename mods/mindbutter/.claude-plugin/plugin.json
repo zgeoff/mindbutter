@@ -1,0 +1,6 @@
+{
+  "name": "mindbutter",
+  "version": "0.1.0",
+  "description": "After a compaction, hand back the messages the user typed earlier in the session",
+  "author": { "name": "zgeoff" }
+}

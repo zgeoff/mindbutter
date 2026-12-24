@@ -9,8 +9,15 @@
   </p>
 </div>
 
+## Architecture
+
+- [Session memory](./architecture/session-memory.md): how the mod hands the user's messages back
+  after a compaction.
+
 ## Guides
 
+- [Install the session memory mod](./guides/session-memory.md): loading it, what leaves the machine
+  and the report.
 - [Install the hooks and the MCP server](./guides/install.md): the settings lines for Claude Code
   and Codex.
 

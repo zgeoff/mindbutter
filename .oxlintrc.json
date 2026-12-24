@@ -17,7 +17,9 @@
           "store-sqlite": ["adapters/store-sqlite/**"],
           "workspace-git": ["adapters/workspace-git/**"],
           "encoder-onnx": ["adapters/encoder-onnx/**"],
-          "test-utils": ["**/src/test-utils/**"],
+          "test-utils": ["**/src/test-utils/**", "mods/mindbutter/hooks/test-utils/**"],
+          // a Claude Code mod ships as raw TypeScript and loads only its own files
+          "mod": ["mods/mindbutter/**"],
           "daemon-callers": [
             "services/server/**/*.test.ts",
             "services/server/src/test-utils/**",
@@ -27,6 +29,13 @@
           ]
         },
         "edges": [
+          {
+            "name": "mod",
+            "from": ["mod"],
+            "allow": ["mod"],
+            "ignore": ["**/*.test.ts", "**/*.claude-check.ts", "**/hooks/test-utils/**"],
+            "reason": "a mod imports only its own files and claude-code modules"
+          },
           {
             "name": "test-utils",
             "from": ["packages"],
