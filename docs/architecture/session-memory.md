@@ -42,5 +42,5 @@ added: the list without its lines, or no list. The log records each compaction's
 summary is made and its result afterwards, so a crash shows as a start with no result.
 
 Neither the log nor an error record holds message text, saved lines or file contents, because the
-log exists to be read and passed around. An error is recorded by its name or code, since its message
-can quote a file.
+log exists to be read and passed around. An error is recorded as a code or name from a fixed list,
+or as unknown, since any other string from it can quote a file.

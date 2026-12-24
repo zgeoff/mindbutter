@@ -497,3 +497,32 @@ test('it says and logs when an answer misses a reply that was asked about', asyn
     log.includes('"failures":[{"step":"lines-model","reason":"missing-answer"}]'),
   ]).toStrictEqual(['Handed back all 1 messages, without the notes on short replies', true]);
 });
+
+test('it logs no text of a failed model call whose reason it does not know', async ($, on) => {
+  const host = buildStubHost(on);
+
+  host.files.set(STUB_TRANSCRIPT_PATH, buildTypedRow({ uuid: 'u1', text: 'yes' }));
+
+  host.model = () => ({
+    isAnswered: false,
+    reason: 'Keep the blue gate.',
+    usage: {
+      input_tokens: 0,
+      output_tokens: 0,
+      cache_read_input_tokens: 0,
+      cache_creation_input_tokens: 0,
+    },
+  });
+
+  await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
+
+  const log = host.files.get(`${STUB_SESSION_DIR}/log.jsonl`) ?? '';
+
+  expect([log.includes('blue gate'), log.includes('"reason":"unknown"')]).toStrictEqual([
+    false,
+    true,
+  ]);
+});

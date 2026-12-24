@@ -147,7 +147,7 @@ export type FailureStep =
 export interface Failure {
   readonly step: FailureStep;
 
-  // an error's code or name, never its message, which can quote a file
+  // a known code or name, or 'unknown': never a string that could quote a message or a file
   readonly reason: string;
 }
 

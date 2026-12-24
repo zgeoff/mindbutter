@@ -71,7 +71,10 @@ async function readBatch(
     };
   }
 
-  const reason = result.isAnswered ? null : (result.reason ?? 'unknown');
+  const reason = result.isAnswered
+    ? null
+    : buildFailure('lines-model', { code: result.reason }).reason;
+
   const modelCall = buildModelCall(result, Date.now() - startedAtMs, reason);
 
   if (reason !== null) {
