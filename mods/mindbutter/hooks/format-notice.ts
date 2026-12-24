@@ -27,7 +27,7 @@ export function formatNotice(handed: Handed): string {
     problems.push(`without ${which} on short replies`);
   }
 
-  // the notes are in this list, and the next compaction asks for them again
+  // what wasn't saved still shaped this list, and the next compaction asks for it again
   if (hasFailed('lines-write')) {
     problems.push('with the notes on short replies not saved');
   }
@@ -42,8 +42,16 @@ export function formatNotice(handed: Handed): string {
     problems.push('without checking for changes of mind');
   }
 
+  if (hasFailed('changes-write')) {
+    problems.push('with the changes of mind not saved');
+  }
+
   if (isMissing(['scores-key', 'scores-model', 'scores-read', 'scores-scan'])) {
     problems.push('without the scores');
+  }
+
+  if (hasFailed('scores-write')) {
+    problems.push('with the scores not saved');
   }
 
   if (hasFailed('log-write')) {
