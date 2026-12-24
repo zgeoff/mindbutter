@@ -1,9 +1,15 @@
 import { buildCompletionCall } from './build-completion-call.ts';
 import { buildFailure } from './build-failure.ts';
 import { buildLinesPrompt } from './build-lines-prompt.ts';
-import { SHORT_REPLY_MAX_TOKENS, SHORT_REPLY_MODEL, SHORT_REPLY_TIMEOUT_MS } from './constants.ts';
+import {
+  MAX_AGENT_TEXT_CHARACTERS,
+  SHORT_REPLY_MAX_TOKENS,
+  SHORT_REPLY_MODEL,
+  SHORT_REPLY_TIMEOUT_MS,
+} from './constants.ts';
 import { getAgentText } from './get-agent-text.ts';
 import { parseLinesAnswer } from './parse-lines-answer.ts';
+import { sliceTail } from './slice-tail.ts';
 import type {
   CompleteResult,
   Failure,
@@ -47,7 +53,10 @@ async function readBatch(
   const prompt = buildLinesPrompt(
     batch.map((message) => ({
       id: message.id,
-      agentText: getAgentText(agentRows, message.agentRowsBefore),
+      agentText: sliceTail(
+        getAgentText(agentRows, message.agentRowsBefore),
+        MAX_AGENT_TEXT_CHARACTERS,
+      ),
       reply: message.text,
     })),
   );

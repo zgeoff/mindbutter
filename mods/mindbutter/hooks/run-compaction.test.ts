@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createQueue } from './create-queue.ts';
 import { runCompaction } from './run-compaction.ts';
+import { buildAgentRow } from './test-utils/build-agent-row.ts';
 import { buildCompletion } from './test-utils/build-completion.ts';
 import { buildProcessResult } from './test-utils/build-process-result.ts';
 import { buildScoreResponse } from './test-utils/build-score-response.ts';
@@ -328,6 +329,24 @@ test.each([
       failures: [{ step: 'scores-scan', reason: 'unreadable-report' }],
     }),
   });
+});
+
+test('it sends the end of an agent message with a long run of whitespace in it', async () => {
+  const ctx = setupTest();
+
+  ctx.typeMessages(60);
+
+  const text = `Keep the shed${' '.repeat(2200)}until spring.`;
+  const typed = ctx.files.get('/transcript.jsonl');
+  const transcript = `${buildAgentRow(text)}\n${new TextDecoder().decode(typed)}`;
+
+  ctx.files.set('/transcript.jsonl', new TextEncoder().encode(transcript));
+
+  await ctx.compact('auto', 'print-the-key');
+
+  const body: unknown = JSON.parse(ctx.fetches[0]?.[1]?.body ?? '');
+
+  expect(body).toMatchObject({ state: { agent_message_before: 'Keep the shed until spring.' } });
 });
 
 test('it sends nothing when gitleaks is missing', async () => {
