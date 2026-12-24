@@ -6,7 +6,7 @@ test('it keeps both records when two processes of one session write at once', as
   const files = new Map<string, Uint8Array>();
 
   const start = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     type: 'start',
     at: '2026-01-02T03:04:05.000Z',
     trigger: 'auto',
@@ -23,11 +23,11 @@ test('it keeps both records when two processes of one session write at once', as
   expect(written).toStrictEqual([
     [
       '/session/log/run-1-start.json',
-      '{"schemaVersion":1,"type":"start","at":"2026-01-02T03:04:05.000Z","trigger":"auto","transcriptPath":null,"runID":"run-1"}\n',
+      '{"schemaVersion":2,"type":"start","at":"2026-01-02T03:04:05.000Z","trigger":"auto","transcriptPath":null,"runID":"run-1"}\n',
     ],
     [
       '/session/log/run-2-start.json',
-      '{"schemaVersion":1,"type":"start","at":"2026-01-02T03:04:05.000Z","trigger":"auto","transcriptPath":null,"runID":"run-2"}\n',
+      '{"schemaVersion":2,"type":"start","at":"2026-01-02T03:04:05.000Z","trigger":"auto","transcriptPath":null,"runID":"run-2"}\n',
     ],
   ]);
 });

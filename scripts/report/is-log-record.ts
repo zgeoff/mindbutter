@@ -1,9 +1,9 @@
 import { isRecord } from '../../mods/mindbutter/hooks/is-record.ts';
-import type { LogRecord } from '../../mods/mindbutter/hooks/types.ts';
+import type { LoggedRecord } from './types.ts';
 
 // Checks every field the report reads.
-export function isLogRecord(value: unknown): value is LogRecord {
-  if (!isRecord(value) || value['schemaVersion'] !== 1) {
+export function isLogRecord(value: unknown): value is LoggedRecord {
+  if (!isRecord(value) || (value['schemaVersion'] !== 1 && value['schemaVersion'] !== 2)) {
     return false;
   }
 
@@ -17,7 +17,11 @@ export function isLogRecord(value: unknown): value is LogRecord {
     return value['transcriptPath'] === null || typeof value['transcriptPath'] === 'string';
   }
 
-  return value['type'] === 'result' && isResultBody(value);
+  return (
+    value['type'] === 'result' &&
+    isResultBody(value) &&
+    (value['schemaVersion'] === 1 || value['cut'] === null || isCutDetails(value['cut']))
+  );
 }
 
 const RESULT_NUMBERS = ['typed', 'returned', 'listCharacters', 'durationMs'];
@@ -63,6 +67,28 @@ function isModelCall(call: unknown): boolean {
     typeof call['isAnswered'] === 'boolean' &&
     (call['reason'] === null || typeof call['reason'] === 'string') &&
     typeof call['durationMs'] === 'number' &&
-    TOKEN_FIELDS.every((field) => typeof call[field] === 'number')
+    (call['job'] === 'relevance'
+      ? isRelevanceBill(call)
+      : TOKEN_FIELDS.every((field) => typeof call[field] === 'number'))
+  );
+}
+
+function isRelevanceBill(call: Readonly<Record<string, unknown>>): boolean {
+  return (
+    typeof call['requests'] === 'number' &&
+    typeof call['failedRequests'] === 'number' &&
+    typeof call['usd'] === 'number' &&
+    typeof call['unpricedRequests'] === 'number'
+  );
+}
+
+const CUT_NUMBERS = ['changesOfMind', 'newest', 'scored', 'heldBackBySecretScan'];
+
+function isCutDetails(cut: unknown): boolean {
+  return (
+    isRecord(cut) &&
+    CUT_NUMBERS.every((field) => typeof cut[field] === 'number') &&
+    typeof cut['isSavedChangesUsed'] === 'boolean' &&
+    isListOfStrings(cut['returnedBy'], ['id', 'step'])
   );
 }

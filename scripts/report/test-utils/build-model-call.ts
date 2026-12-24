@@ -1,7 +1,7 @@
-import type { ModelCall } from '../../../mods/mindbutter/hooks/types.ts';
+import type { CompletionCall } from '../../../mods/mindbutter/hooks/types.ts';
 
 // An answered call for the lines on short replies.
-export function buildModelCall(overrides: Partial<ModelCall> = {}): ModelCall {
+export function buildModelCall(overrides: Partial<CompletionCall> = {}): CompletionCall {
   return {
     job: 'short-reply-lines',
     model: 'sonnet',

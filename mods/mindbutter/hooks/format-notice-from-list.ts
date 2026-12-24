@@ -1,5 +1,5 @@
 import { CUT_HEADING, WHOLE_HEADING } from './constants.ts';
-import { formatCount } from './format-count.ts';
+import { formatNumber } from './format-number.ts';
 import { formatWholeNotice } from './format-whole-notice.ts';
 
 // After a reload or a resume the counts of the compaction are gone, so the notice counts the
@@ -15,5 +15,5 @@ export function formatNoticeFromList(list: string): string | null {
   // not a regex with the m flag, which also starts a line at a Unicode line separator
   const count = list.split('\n').filter((line) => line.startsWith('- ')).length;
 
-  return isWhole ? formatWholeNotice(count) : `Handed back the newest ${formatCount(count)}`;
+  return isWhole ? formatWholeNotice(count) : `Handed back ${formatNumber(count)} of your messages`;
 }

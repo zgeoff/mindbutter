@@ -2,5 +2,13 @@
   "name": "mindbutter",
   "version": "0.1.0",
   "description": "After a compaction, hand back the messages the user typed earlier in the session",
-  "author": { "name": "zgeoff" }
+  "author": { "name": "zgeoff" },
+  "userConfig": {
+    "jevKeyCommand": {
+      "type": "string",
+      "title": "OpenRouter key command",
+      "description": "A shell command that prints an OpenRouter API key. With it, Jev scores your messages when they don't all fit. Leave it empty to turn that off.",
+      "default": ""
+    }
+  }
 }

@@ -1,10 +1,16 @@
 import { createQueue } from './create-queue.ts';
 import { formatNoticeFromList } from './format-notice-from-list.ts';
 import { runCompaction } from './run-compaction.ts';
-import type { ModOn } from './types.ts';
+import type { ModOn, ModOptions } from './types.ts';
 
-export function register(on: ModOn): void {
-  const memory = { notices: new Map<string, string>(), serialize: createQueue() };
+export function register(on: ModOn, options: ModOptions): void {
+  const keyCommand = options['jevKeyCommand'];
+
+  const memory = {
+    notices: new Map<string, string>(),
+    serialize: createQueue(),
+    keyCommand: typeof keyCommand === 'string' ? keyCommand : '',
+  };
 
   on('session.compact', ($, event, next) => runCompaction($, event, next, memory));
 

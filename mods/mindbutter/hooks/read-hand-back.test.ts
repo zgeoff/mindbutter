@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createQueue } from './create-queue.ts';
 import { readHandBack } from './read-hand-back.ts';
 import { buildFileAPI } from './test-utils/build-file-api.ts';
+import { buildStubAPI } from './test-utils/build-stub-api.ts';
 import { buildTypedRow } from './test-utils/build-typed-row.ts';
 import type { ModAPI } from './types.ts';
 
@@ -12,7 +13,8 @@ test('it keeps the first saved answer when two compactions ask about one reply a
 
   let asked = 0;
 
-  const $: Pick<ModAPI, 'fs' | 'model'> = {
+  const $: Pick<ModAPI, 'fs' | 'http' | 'model' | 'process'> = {
+    ...buildStubAPI().$,
     ...buildFileAPI(files),
     model: {
       complete: () => {
@@ -33,18 +35,38 @@ test('it keeps the first saved answer when two compactions ask about one reply a
   };
 
   const place = { transcriptPath: '/transcript.jsonl', sessionDir: '/session' };
+  const settings = { isPrecompute: false, keyCommand: '' };
   const serialize = createQueue();
 
   const handBacks = await Promise.all([
-    readHandBack($, place, serialize),
-    readHandBack($, place, serialize),
+    readHandBack($, place, settings, serialize),
+    readHandBack($, place, settings, serialize),
   ]);
 
   expect({
-    entries: handBacks.map((handBack) => handBack.list?.text.split('\n\n')[1]),
+    entries: handBacks.map((handBack) => handBack.list?.text?.split('\n\n')[1]),
     saved: new TextDecoder().decode(files.get('/session/lines.json')),
   }).toStrictEqual({
     entries: ['- yes [Answer 1]', '- yes [Answer 1]'],
     saved: '{"u1":"Answer 1"}',
   });
+});
+
+test('it builds no list for a precompute over the limit', async () => {
+  const stub = buildStubAPI();
+
+  const rows = Array.from({ length: 41 }, (_, index) =>
+    buildTypedRow({ uuid: `u${index + 1}`, text: 'x'.repeat(2000) }),
+  );
+
+  stub.files.set('/transcript.jsonl', new TextEncoder().encode(rows.join('\n')));
+
+  const handBack = await readHandBack(
+    stub.$,
+    { transcriptPath: '/transcript.jsonl', sessionDir: '/session' },
+    { isPrecompute: true, keyCommand: '' },
+    createQueue(),
+  );
+
+  expect(handBack.list?.text).toBeNull();
 });

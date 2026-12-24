@@ -1,6 +1,4 @@
-import { isRecord } from './is-record.ts';
-import { parseJSON } from './parse-json.ts';
-import { readLines } from './read-lines.ts';
+import { readSavedJSON } from './read-saved-json.ts';
 import type { ModAPI, ShortReplyLines } from './types.ts';
 
 interface SavedLines {
@@ -11,25 +9,15 @@ interface SavedLines {
 }
 
 export async function readSavedLines($: Pick<ModAPI, 'fs'>, path: string): Promise<SavedLines> {
-  if (!(await $.fs.exists(path))) {
-    return { lines: {}, isReadable: true };
-  }
-
-  const fileLines = await readLines($, path, () => true);
-
-  const saved = parseJSON(fileLines.join('\n'));
-
-  if (!isRecord(saved)) {
-    return { lines: {}, isReadable: false };
-  }
+  const saved = await readSavedJSON($, path);
 
   const lines: Record<string, string | null> = {};
 
-  for (const [id, line] of Object.entries(saved)) {
+  for (const [id, line] of Object.entries(saved.fields)) {
     if (line === null || typeof line === 'string') {
       lines[id] = line;
     }
   }
 
-  return { lines, isReadable: true };
+  return { lines, isReadable: saved.isReadable };
 }

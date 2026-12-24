@@ -95,9 +95,9 @@ async function readView(view: View, logs: readonly SessionLog[]) {
   return {
     costs,
 
-    // a row with no price adds nothing here, and is counted beside it
+    // a row adds only its known costs here, and one that lacks any is counted beside it
     totalUsd: costs.reduce((total, row) => total + (row.usd ?? 0), 0),
-    unpricedRows: costs.filter((row) => row.usd === null).length,
+    unpricedRows: costs.filter((row) => row.unpricedCalls > 0).length,
     unfinished,
     unreadableCount: unreadable.length,
     unreadable,

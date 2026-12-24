@@ -8,7 +8,6 @@ import type {
   CompactInput,
   CompactResult,
   Failure,
-  LeftOutMessage,
   LogRecord,
   ModAPI,
   ResultRecord,
@@ -20,6 +19,9 @@ interface Memory {
   // the notice for each list handed back, by the list's text
   readonly notices: Map<string, string>;
   readonly serialize: Serialize;
+
+  // the user's setting: a command that prints a key, never to be logged
+  readonly keyCommand: string;
 }
 
 export async function runCompaction(
@@ -56,7 +58,7 @@ export async function runCompaction(
   };
 
   await writeRecord({
-    schemaVersion: 1,
+    schemaVersion: 2,
     type: 'start',
     runID,
     at: new Date(startedAtMs).toISOString(),
@@ -67,12 +69,13 @@ export async function runCompaction(
   const result = await next({ ...event, messages: dropLists(event.messages) });
 
   const record: Omit<ResultRecord, 'at' | 'durationMs' | 'failures'> = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     type: 'result',
     runID,
     trigger: event.trigger,
     outcome: 'compacted',
     list: 'whole',
+    cut: null,
     typed: 0,
     returned: 0,
     returnedIDs: [],
@@ -101,20 +104,26 @@ export async function runCompaction(
   const messages = dropLists(result.messages);
 
   try {
-    const handBack = await readHandBack($, place, memory.serialize);
+    const handBack = await readHandBack(
+      $,
+      place,
+      { isPrecompute: event.trigger === 'precompute', keyCommand: memory.keyCommand },
+      memory.serialize,
+    );
 
     const list = handBack.list;
-    const isInstalled = list !== null && event.trigger !== 'precompute';
-    const returnedIDs = isInstalled ? list.returnedIDs : [];
+    const text = list?.text ?? null;
+    const returnedIDs = list?.returnedIDs ?? [];
 
     const finished: ResultRecord = {
       ...finishRecord(handBack.failures),
-      list: list?.list ?? 'whole',
+      list: list === null || list.cut === null ? 'whole' : 'cut',
+      cut: list?.cut ?? null,
       typed: handBack.typed,
       returned: returnedIDs.length,
       returnedIDs,
-      leftOut: collectLeftOut(list, event.trigger === 'precompute'),
-      listCharacters: isInstalled ? list.text.length : 0,
+      leftOut: list?.leftOut ?? [],
+      listCharacters: text?.length ?? 0,
       modelCalls: handBack.modelCalls,
     };
 
@@ -124,12 +133,12 @@ export async function runCompaction(
       $.ui.log(`mindbutter: ${failure.step} failed; ${failure.reason}`, { to: 'debug' });
     }
 
-    if (!isInstalled) {
+    if (text === null) {
       return { ...result, messages };
     }
 
     memory.notices.set(
-      list.text,
+      text,
       formatNotice({
         returned: returnedIDs.length,
         typed: handBack.typed,
@@ -142,7 +151,7 @@ export async function runCompaction(
 
     const listMessage: SessionMessage = {
       role: 'user',
-      text: `<system-reminder>\n${list.text}\n</system-reminder>`,
+      text: `<system-reminder>\n${text}\n</system-reminder>`,
       toolUses: [],
     };
 
@@ -195,21 +204,4 @@ async function readPlace($: ModAPI): Promise<Place> {
 
 function dropLists(messages: readonly SessionMessage[]): SessionMessage[] {
   return messages.filter((message) => !isEarlierList(message));
-}
-
-interface ListedIDs {
-  readonly returnedIDs: readonly string[];
-  readonly leftOutIDs: readonly string[];
-}
-
-function collectLeftOut(list: ListedIDs | null, isPrecompute: boolean): LeftOutMessage[] {
-  if (list === null) {
-    return [];
-  }
-
-  if (isPrecompute) {
-    return [...list.leftOutIDs, ...list.returnedIDs].map((id) => ({ id, step: 'precompute' }));
-  }
-
-  return list.leftOutIDs.map((id) => ({ id, step: 'limit' }));
 }

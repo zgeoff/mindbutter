@@ -9,6 +9,9 @@ interface MessageCompaction {
   // null when the run installed nothing, or wrote no result to say
   readonly had: boolean | null;
 
+  // the step that let it into a cut list; null for a whole list, or a log that doesn't say
+  readonly letInBy: string | null;
+
   // why the agent didn't have it
   readonly reason: string | null;
 }
@@ -43,31 +46,42 @@ export function collectMessageHistory(
       at: run.result?.at ?? run.startedAt,
       trigger: run.trigger,
       had: verdict.had,
+      letInBy: verdict.letInBy,
       reason: verdict.reason,
     };
   });
 }
 
-function judgeRun(messageID: string, run: Run): Pick<MessageCompaction, 'had' | 'reason'> {
+function judgeRun(
+  messageID: string,
+  run: Run,
+): Pick<MessageCompaction, 'had' | 'letInBy' | 'reason'> {
   const result = run.result;
 
   if (result === null) {
-    return { had: null, reason: 'unfinished' };
+    return { had: null, letInBy: null, reason: 'unfinished' };
   }
 
   if (result.outcome === 'skipped') {
-    return { had: null, reason: 'skipped' };
+    return { had: null, letInBy: null, reason: 'skipped' };
   }
 
   if (run.trigger === 'precompute') {
-    return { had: null, reason: 'precompute' };
+    return { had: null, letInBy: null, reason: 'precompute' };
   }
 
   if (result.returnedIDs.includes(messageID)) {
-    return { had: true, reason: null };
+    const cut = result.schemaVersion === 1 ? null : result.cut;
+    const returned = cut?.returnedBy.find((entry) => entry.id === messageID);
+
+    return { had: true, letInBy: returned?.step ?? null, reason: null };
   }
 
   const left = result.leftOut.find((entry) => entry.id === messageID);
 
-  return { had: false, reason: left?.step ?? result.failures[0]?.step ?? 'not-collected' };
+  return {
+    had: false,
+    letInBy: null,
+    reason: left?.step ?? result.failures[0]?.step ?? 'not-collected',
+  };
 }

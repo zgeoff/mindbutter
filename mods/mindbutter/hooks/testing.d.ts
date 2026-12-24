@@ -12,6 +12,15 @@ declare module 'claude-code/testing' {
 
   export const expect: (actual: unknown) => Matchers & { readonly not: Matchers };
 
+  interface TestOptions {
+    readonly options: import('./types.ts').ModOptions;
+  }
+
+  export function test(
+    name: string,
+    options: TestOptions,
+    body: (api: import('./types.ts').Engine, on: import('./types.ts').ModOn) => Promise<void>,
+  ): void;
   export function test(
     name: string,
     body: (api: import('./types.ts').Engine, on: import('./types.ts').ModOn) => Promise<void>,

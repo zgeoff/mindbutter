@@ -1,8 +1,15 @@
+import { buildCompletionCall } from './build-completion-call.ts';
 import { buildFailure } from './build-failure.ts';
 import { buildLinesPrompt } from './build-lines-prompt.ts';
-import { SHORT_REPLY_MAX_TOKENS, SHORT_REPLY_MODEL, SHORT_REPLY_TIMEOUT_MS } from './constants.ts';
+import {
+  MAX_AGENT_TEXT_CHARACTERS,
+  SHORT_REPLY_MAX_TOKENS,
+  SHORT_REPLY_MODEL,
+  SHORT_REPLY_TIMEOUT_MS,
+} from './constants.ts';
 import { getAgentText } from './get-agent-text.ts';
 import { parseLinesAnswer } from './parse-lines-answer.ts';
+import { sliceTail } from './slice-tail.ts';
 import type {
   CompleteResult,
   Failure,
@@ -46,7 +53,10 @@ async function readBatch(
   const prompt = buildLinesPrompt(
     batch.map((message) => ({
       id: message.id,
-      agentText: getAgentText(agentRows, message.agentRowsBefore),
+      agentText: sliceTail(
+        getAgentText(agentRows, message.agentRowsBefore),
+        MAX_AGENT_TEXT_CHARACTERS,
+      ),
       reply: message.text,
     })),
   );
@@ -66,7 +76,13 @@ async function readBatch(
 
     return {
       lines: {},
-      modelCall: buildModelCall(null, Date.now() - startedAtMs, failure.reason),
+      modelCall: buildCompletionCall({
+        job: 'short-reply-lines',
+        model: SHORT_REPLY_MODEL,
+        result: null,
+        durationMs: Date.now() - startedAtMs,
+        reason: failure.reason,
+      }),
       failure,
     };
   }
@@ -75,7 +91,13 @@ async function readBatch(
     ? null
     : buildFailure('lines-model', { code: result.reason }).reason;
 
-  const modelCall = buildModelCall(result, Date.now() - startedAtMs, reason);
+  const modelCall = buildCompletionCall({
+    job: 'short-reply-lines',
+    model: SHORT_REPLY_MODEL,
+    result,
+    durationMs: Date.now() - startedAtMs,
+    reason,
+  });
 
   if (reason !== null) {
     return { lines: {}, modelCall, failure: { step: 'lines-model', reason } };
@@ -101,23 +123,5 @@ async function readBatch(
     lines,
     modelCall,
     failure: isMissed ? { step: 'lines-model', reason: 'missing-answer' } : null,
-  };
-}
-
-function buildModelCall(
-  result: CompleteResult | null,
-  durationMs: number,
-  reason: string | null,
-): ModelCall {
-  return {
-    job: 'short-reply-lines',
-    model: result?.model ?? SHORT_REPLY_MODEL,
-    inputTokens: result?.usage.input_tokens ?? 0,
-    outputTokens: result?.usage.output_tokens ?? 0,
-    cacheReadTokens: result?.usage.cache_read_input_tokens ?? 0,
-    cacheWriteTokens: result?.usage.cache_creation_input_tokens ?? 0,
-    durationMs,
-    isAnswered: reason === null,
-    reason,
   };
 }

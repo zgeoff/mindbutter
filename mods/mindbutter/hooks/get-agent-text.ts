@@ -1,10 +1,8 @@
 import { collectContentTexts } from './collect-content-texts.ts';
-import { MAX_AGENT_TEXT_CHARACTERS } from './constants.ts';
 import { isRecord } from './is-record.ts';
 import { parseJSON } from './parse-json.ts';
-import { sliceTail } from './slice-tail.ts';
 
-// The end of the text of the nearest message of the agent's before a message of the user's, or an
+// The text of the nearest message of the agent's before a message of the user's, or an
 // empty string when there is none. Claude Code writes one row per content block, so rows that share
 // a message id are read as one message.
 export function getAgentText(agentRows: readonly string[], agentRowsBefore: number): string {
@@ -26,7 +24,7 @@ export function getAgentText(agentRows: readonly string[], agentRowsBefore: numb
     texts.unshift(row.text);
   }
 
-  return sliceTail(texts.join('\n'), MAX_AGENT_TEXT_CHARACTERS);
+  return texts.join('\n');
 }
 
 interface AgentRow {

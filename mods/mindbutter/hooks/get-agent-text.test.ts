@@ -19,12 +19,6 @@ test('it looks past a row with no text', () => {
   );
 });
 
-test('it keeps the last 2000 characters', () => {
-  const long = `start${'a'.repeat(2000)}`;
-
-  expect(getAgentText([buildAgentRow(long)], 1)).toBe('a'.repeat(2000));
-});
-
 test('it returns an empty string with no agent message before the reply', () => {
   expect(getAgentText([buildAgentRow('Said later.')], 0)).toBe('');
 });

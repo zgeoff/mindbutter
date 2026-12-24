@@ -1,5 +1,4 @@
-import type { ResultRecord } from '../../mods/mindbutter/hooks/types.ts';
-import type { Run, SessionLog } from './types.ts';
+import type { LoggedResult, Run, SessionLog } from './types.ts';
 
 // The compactions of a session, oldest first. A result whose start is missing still counts.
 export function collectRuns(log: SessionLog): Run[] {
@@ -7,7 +6,7 @@ export function collectRuns(log: SessionLog): Run[] {
 
   for (const record of log.records) {
     const known = runs.get(record.runID);
-    const result: ResultRecord | null = record.type === 'result' ? record : null;
+    const result: LoggedResult | null = record.type === 'result' ? record : null;
 
     runs.set(record.runID, {
       sessionID: log.sessionID,

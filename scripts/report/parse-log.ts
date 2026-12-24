@@ -1,8 +1,7 @@
 import { isRecord } from '../../mods/mindbutter/hooks/is-record.ts';
 import { parseJSON } from '../../mods/mindbutter/hooks/parse-json.ts';
-import type { LogRecord } from '../../mods/mindbutter/hooks/types.ts';
 import { isLogRecord } from './is-log-record.ts';
-import type { SessionLog, UnreadableRecord } from './types.ts';
+import type { LoggedRecord, SessionLog, UnreadableRecord } from './types.ts';
 
 interface LogFile {
   readonly name: string;
@@ -12,7 +11,7 @@ interface LogFile {
 }
 
 export function parseLog(sessionID: string, files: readonly LogFile[]): SessionLog {
-  const records: LogRecord[] = [];
+  const records: LoggedRecord[] = [];
   const unreadable: UnreadableRecord[] = [];
 
   for (const file of files) {
