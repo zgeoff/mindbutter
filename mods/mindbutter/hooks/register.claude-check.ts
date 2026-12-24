@@ -459,3 +459,41 @@ test('it counts the entries of a list it did not build in this process', async (
 
   expect(line?.text).toBe('Handed back the newest 2 messages');
 });
+
+test('it says and logs when an answer misses a reply that was asked about', async ($, on) => {
+  const host = buildStubHost(on);
+
+  host.files.set(STUB_TRANSCRIPT_PATH, buildTypedRow({ uuid: 'u1', text: 'yes' }));
+
+  host.model = () => ({
+    isAnswered: true,
+    text: '{}',
+    usage: {
+      input_tokens: 1,
+      output_tokens: 1,
+      cache_read_input_tokens: 0,
+      cache_creation_input_tokens: 0,
+    },
+  });
+
+  const result = await $.session.compact({
+    trigger: 'auto',
+    messages: [{ role: 'user', text: 'hello', toolUses: [] }],
+  });
+
+  const ui = await $.ui.mount({
+    plugin: 'mindbutter',
+    surface: 'terminal',
+    component: 'UserMessage',
+    props: { text: result.messages?.[1]?.text ?? '', isExpanded: false },
+  });
+
+  const line = await ui.find({ type: 'Text' });
+
+  const log = host.files.get(`${STUB_SESSION_DIR}/log.jsonl`) ?? '';
+
+  expect([
+    line?.text,
+    log.includes('"failures":[{"step":"lines-model","reason":"missing-answer"}]'),
+  ]).toStrictEqual(['Handed back all 1 messages, without the notes on short replies', true]);
+});

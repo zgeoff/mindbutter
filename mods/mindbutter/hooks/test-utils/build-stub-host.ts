@@ -27,9 +27,18 @@ export function buildStubHost(on: ModOn): StubHost {
     prompts: [],
     summarised: [],
     fail: { reads: null, writes: null },
-    model: () => ({
+
+    // by default every reply that was asked about settles nothing
+    model: (prompt) => ({
       isAnswered: true,
-      text: '{}',
+      text: JSON.stringify(
+        Object.fromEntries(
+          [...prompt.matchAll(/<item id="(?<id>[^"]+)">/gu)].map((item) => [
+            item.groups?.['id'],
+            null,
+          ]),
+        ),
+      ),
       model: 'claude-sonnet-5-6',
       usage: {
         input_tokens: 100,

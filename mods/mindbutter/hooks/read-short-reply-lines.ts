@@ -91,7 +91,14 @@ async function readBatch(
     };
   }
 
-  return { lines, modelCall, failure: null };
+  // a reply with no answer is handed back without its note, and asked about next time
+  const isMissed = batch.some((message) => !Object.hasOwn(lines, message.id));
+
+  return {
+    lines,
+    modelCall,
+    failure: isMissed ? { step: 'lines-model', reason: 'missing-answer' } : null,
+  };
 }
 
 function buildModelCall(
