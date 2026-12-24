@@ -28,7 +28,8 @@ export async function readTranscript(path: string, messageID: string | null): Pr
     if (line.includes('"type":"assistant"')) {
       const request = parseRequest(parseJSON(line));
 
-      if (request !== null) {
+      // a row written again after a compaction keeps the time of its first writing
+      if (request !== null && !requests.has(request.id)) {
         const { id, ...held } = request;
 
         requests.set(id, held);

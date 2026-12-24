@@ -26,7 +26,7 @@ export async function readShortReplyLines(
   const answers = await Promise.all(batches.map((batch) => readBatch($, batch, agentRows)));
 
   return {
-    lines: Object.assign({}, ...answers.map((answer) => answer.lines)),
+    lines: Object.fromEntries(answers.flatMap((answer) => Object.entries(answer.lines))),
     modelCalls: answers.map((answer) => answer.modelCall),
     failures: answers.flatMap((answer) => (answer.failure === null ? [] : [answer.failure])),
   };

@@ -1,17 +1,15 @@
 # Agent Guidelines
 
-This repo is mindbutter, a tool that remembers the decisions its owner makes and gets them to the coding agents that need them. Read [the docs index](docs/README.md) to see what is documented. Hand back a pull request into `main` with green CI.
+This repo is mindbutter, a Claude Code mod that keeps what its owner said through each compaction of a session. It also holds an older store of the owner's decisions, which is on its way out. Read [the docs index](docs/README.md) to see what is documented. Hand back a pull request into `main` with green CI.
 
 ## Vision
 
 Aim every design, build and review decision at these goals:
 
-- An agent never asks the owner about a decision the owner has already made, and never acts against one without saying so.
-- The owner's decisions reach every agent that needs them, in any session, repo or tool, without the agent having to know to look.
-- A record keeps what the owner chose, why the owner chose it, and what the owner turned down.
-- The owner can open the store at any time and ask an agent what the store holds and why. Every record leads back to the moment the owner made its decision.
-- Records will sometimes be wrong. Fixing one is cheap and keeps its history. Auditing is routine work that runs outside mindbutter.
-- An agent can pick up work in a fresh session with nothing lost, because a handoff carries the state of the work, and mindbutter carries the owner's decisions.
+- An agent never asks the owner again about something the owner settled earlier in the same session, and never acts against it.
+- The owner's own words come back whole, never reworded from an earlier copy.
+- Memory ends with its session. A rule that should last belongs in a skill or an AGENTS.md.
+- The owner can look up what each compaction handed back, what it left out and what it cost.
 
 ## Required reading
 
@@ -50,6 +48,8 @@ adapters/        one outside system each
   workspace-git/ the repo and branch of a folder, read with git
 libs/            code that belongs to no domain
   contract/      the oRPC contract of the decisions
+mods/            the Claude Code mods, each importing only its own files
+  mindbutter/    hands back what the user typed after a compaction
 docs/            the documentation
   decisions/     the numbered decision records
 scripts/         the repo tooling
@@ -64,6 +64,7 @@ scripts/         the repo tooling
 
 - Rerun the test files you're working on by naming them. The pre-push hook runs the related tests of the files you push, so don't run `bun run test:related` by hand first. Leave folders, lanes and whole suites to CI, because on a small host they are slow and can time out tests your change didn't break.
 - `bun run format` fixes formatting.
+- `bun run check:claude-mod` runs the mod's `*.claude-check.ts` checks inside Claude Code, which must be on your PATH. CI doesn't run them, so run it after you change the mod.
 - lefthook fixes the staged files before a commit. Before a push, it runs the chex baseline, which lints the files you changed, typechecks, runs their related tests and runs the docs checks. Fix what it reports. Run the docs checks when a skill you load says to.
 - Before a push, you may run `bun run lint` and `bun run typecheck` over the whole repo.
 - After you change a procedure or a command, run `bun run render`, which rewrites the contract snapshot (`libs/contract/openapi.json`) and the CLI snapshot (`apps/cli/cli.json`). A test fails when either is stale.

@@ -6,5 +6,5 @@ declare const h: (tag: unknown, props: unknown, ...children: unknown[]) => unkno
 
 declare namespace JSX {
   type Element = unknown;
-  type IntrinsicElements = Record<never, never>;
+  type IntrinsicElements = Record<string, never>;
 }

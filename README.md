@@ -7,39 +7,40 @@
 
   <p>
     <a href="./docs/README.md">Documentation</a> •
-    <a href="#installation">Installation</a> •
-    <a href="#features">Features</a>
+    <a href="./docs/guides/session-memory.md">Install the mod</a>
   </p>
 </div>
 
-You told Claude why you're not using that dumb library for the 9th time. Now Codex has just
-suggested it again. Ugh.
+**mindbutter** hands Claude Code back what you typed, after each compaction.
 
-**mindbutter** remembers your decisions so you don't have to keep making them.
+You told Claude to keep the old parser. Forty minutes and one compaction later, it asks whether it
+should delete the old parser.
 
 ```text
-You      We're not using left-pad. I'm pretty confident
-         we can handle padding a string ourselves.
+You      Keep the old parser. Add the new one beside it.
 
-Claude   Fair enough. I've recorded that for this repo.
+                      ... the conversation compacts ...
 
-                      ... three weeks later ...
+         Handed back all 24 messages
 
-You      Hey Codex, can you pad these invoice numbers?
-
-Codex    I'll use padStart(). You've previously ruled out
-         left-pad for this repo.
+Claude   I'll add the new parser beside the old one.
 ```
 
 ## How it works
 
-Make decisions as you normally would. Your agent writes them down, along with why you made them and
-what you ruled out.
+mindbutter is a Claude Code mod. After a compaction, the agent gets Claude Code's summary and then
+every message you typed earlier in that session, in your own words. A short reply such as "yep" also
+gets one line saying what you agreed to. The memory lasts for one session. To keep a rule for
+longer, write it in a skill or an AGENTS.md.
 
-When you start a session, your agent gets an index of the decisions that apply where it's working.
-As you work, mindbutter listens for phrases that might warrant a gentle reminder.
+To write those lines, the mod sends each short reply, with the end of the agent message before it,
+to Claude through your session's own login. `bun run report` shows what each compaction handed back
+and what it cost.
 
-Your decisions live in a SQLite database on your machine.
+## The decision store
+
+mindbutter also holds a store of decisions that carries them between sessions, with a command line,
+a server and hooks. The store is on its way out, and the mod replaces it.
 
 ## Installation
 
@@ -58,8 +59,7 @@ mindbutter serve
 Run it again after you pull, then restart the server. To run mindbutter from the source while you
 change it, run `(cd apps/cli && bun link)` instead of `bun run install:bin`.
 
-Leave the server running. Then [connect Claude Code or Codex](./docs/guides/install.md). Or both.
-That's kind of the point.
+Leave the server running. Then [connect Claude Code or Codex](./docs/guides/install.md), or both.
 
 ## Features
 
