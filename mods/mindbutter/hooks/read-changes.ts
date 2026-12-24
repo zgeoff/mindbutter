@@ -25,7 +25,7 @@ import type {
 interface Changes {
   readonly changes: readonly ChangeOfMind[];
 
-  // true when no model was asked
+  // true when these are the saved ones, even if the model was asked too
   readonly isSaved: boolean;
   readonly modelCalls: readonly ModelCall[];
   readonly failures: readonly Failure[];
@@ -73,6 +73,7 @@ export async function readChanges(
   }
 
   let changes = asked.changes;
+  let isSaved = false;
   const lastReadID = context.messages.at(-1)?.id;
 
   try {
@@ -80,17 +81,23 @@ export async function readChanges(
     await serialize(async () => {
       const latest = await readSavedChanges($, path);
 
-      if (latest.lastReadID === null || latest.lastReadID === saved.lastReadID) {
+      // an ID that isn't here is of a message typed since this transcript was read
+      const hasReadLess = context.messages
+        .slice(0, -1)
+        .some((message) => message.id === latest.lastReadID);
+
+      if (latest.lastReadID === null || latest.lastReadID === saved.lastReadID || hasReadLess) {
         await $.fs.write(path, JSON.stringify({ lastReadID, changes }));
       } else {
         ({ changes } = latest);
+        isSaved = true;
       }
     });
   } catch (error) {
     failures.push(buildFailure('changes-write', error));
   }
 
-  return { changes, isSaved: false, modelCalls: [asked.modelCall], failures };
+  return { changes, isSaved, modelCalls: [asked.modelCall], failures };
 }
 
 type Answer =
