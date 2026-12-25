@@ -19,7 +19,7 @@
       "@orpc/openapi": "2.0.0-beta.55",
       "@orpc/mcp": "2.0.0-beta.55",
       "@orpc/server": "2.0.0-beta.55",
-      "@stylistic/eslint-plugin": "5.10.0",
+      "@stylistic/eslint-plugin": "6.1.0",
       "@tsconfig/strictest": "2.0.9",
       "@types/bun": "1.5.0",
       "@zgeoff/agent-hooks": "0.3.26",
