@@ -192,7 +192,7 @@
     "@zgeoff/diet": "0.3.23",
     "@zgeoff/format-codemod": "0.4.2",
     "@zgeoff/kysely-bun-sqlite": "0.5.7",
-    "@zgeoff/orpc-cli": "0.5.11",
+    "@zgeoff/orpc-cli": "0.6.0",
     "@zgeoff/oxfmt-config": "0.1.2",
     "@zgeoff/oxlint-config": "0.16.26",
     "@zgeoff/rig": "0.3.21",
@@ -636,11 +636,11 @@
 
     "@zgeoff/format-codemod": ["@zgeoff/format-codemod@0.4.2", "", { "dependencies": { "gunshi": "1.0.0-rc.13", "oxc-parser": "0.160.0" }, "bin": { "format-codemod": "dist/cli.js" } }, "sha512-CxSjQgx/wUVmSiz+04fvvKTxchc/rCDXk/exVdRn1MLyrPMcRdD1Gp4Qe+qHgtOVvWk+/MeOJXusSxydwKL1TQ=="],
 
-    "@zgeoff/gunshi-schema": ["@zgeoff/gunshi-schema@0.2.10", "", { "dependencies": { "@zgeoff/std": "0.8.5", "ts-pattern": "5.9.2" }, "peerDependencies": { "gunshi": "1.0.0-rc.13" } }, "sha512-8c+o3HbfexK9Xyjdyr6VWSr2f0v/HCq30WsHn/OTSBNA6WC3bgZcx00M1vLV+KG7UXWMq844UR3m9bAuFK7jRQ=="],
+    "@zgeoff/gunshi-schema": ["@zgeoff/gunshi-schema@0.3.0", "", { "dependencies": { "@zgeoff/std": "0.8.5", "ts-pattern": "5.9.2" }, "peerDependencies": { "gunshi": "1.0.0-rc.13" } }, "sha512-fzsNTZAY34C1iN+/72jS+94iMLvWlc7r0j1nuaeODvS36ctStok7cq7+vTwnmliQwR0txJqeM5qJgmod2ObS1w=="],
 
     "@zgeoff/kysely-bun-sqlite": ["@zgeoff/kysely-bun-sqlite@0.5.7", "", { "dependencies": { "@zgeoff/std": "0.8.5" }, "peerDependencies": { "kysely": ">=0.29.5 <0.30.0" } }, "sha512-sdr97rvhOxE/+1hwibltn25KiAQ6AaM0V/F6QsiGfsPdKzUva+2WPSW2Fb10IqHQe72ReqEU16510uuvtBp6jA=="],
 
-    "@zgeoff/orpc-cli": ["@zgeoff/orpc-cli@0.5.11", "", { "dependencies": { "@zgeoff/gunshi-schema": "0.2.10", "@zgeoff/std": "0.8.5", "ts-pattern": "5.9.2" }, "peerDependencies": { "@orpc/client": "2.0.0-beta.55", "@orpc/contract": "2.0.0-beta.55", "@orpc/mcp": "2.0.0-beta.55", "gunshi": "1.0.0-rc.13" } }, "sha512-fRqjMQXHljIxDUQYbl1mG9V72L6oqdiXsrKmpPpE/77iH2f5cTA0zW3QND/aipW0pqzgyPGZoqdoX/+fp+bkuw=="],
+    "@zgeoff/orpc-cli": ["@zgeoff/orpc-cli@0.6.0", "", { "dependencies": { "@zgeoff/gunshi-schema": "0.3.0", "@zgeoff/std": "0.8.5", "ts-pattern": "5.9.2" }, "peerDependencies": { "@orpc/client": "2.0.0-beta.55", "@orpc/contract": "2.0.0-beta.55", "@orpc/mcp": "2.0.0-beta.55", "gunshi": "1.0.0-rc.13" } }, "sha512-OCl5BJubIUkin+AU6od0ClwHJTijkkdX97RUOny3vRpUm/y+TM5alvIGtIVEG1TUbAaZx+Kw/+Fn+f0fBjILpw=="],
 
     "@zgeoff/oxfmt-config": ["@zgeoff/oxfmt-config@0.1.2", "", { "peerDependencies": { "oxfmt": ">=0.56.0" } }, "sha512-sQFTsnBrHpOAaiV5z1gG2iZidnaqMkfj8a+tcOBCwv154SodhB1g15/APrNjQpZTxdYTxkCpet0bYtaRi3WIOw=="],
 
