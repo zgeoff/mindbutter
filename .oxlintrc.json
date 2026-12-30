@@ -4,29 +4,13 @@
   "env": { "node": true, "es2024": true },
   "ignorePatterns": [".agents/**", ".claude/**", ".worktrees/**"],
   "rules": {
-    // the layout rules in AGENTS.md: only an adapter calls an outside system, each outside client
-    // lives in the one package that wraps it, and production code imports no test helper
     "zgeoff/import-zones": [
       "error",
       {
-        "workspaces": ["apps/*", "services/*", "modules/*", "adapters/*", "libs/*"],
         "zones": {
-          "packages": ["apps/**", "services/**", "modules/**", "adapters/**", "libs/**"],
-          "adapters": ["adapters/**"],
-          "domain": ["modules/**", "libs/**"],
-          "store-sqlite": ["adapters/store-sqlite/**"],
-          "workspace-git": ["adapters/workspace-git/**"],
-          "encoder-onnx": ["adapters/encoder-onnx/**"],
-          "test-utils": ["**/src/test-utils/**", "mods/mindbutter/hooks/test-utils/**"],
           // a Claude Code mod ships as raw TypeScript and loads only its own files
           "mod": ["mods/mindbutter/**"],
-          "daemon-callers": [
-            "services/server/**/*.test.ts",
-            "services/server/src/test-utils/**",
-            "apps/cli/**/*.test.ts",
-            "apps/cli/src/test-utils/**",
-            "apps/cli/src/main.ts"
-          ]
+          "test-utils": ["mods/mindbutter/hooks/test-utils/**"]
         },
         "edges": [
           {
@@ -38,82 +22,22 @@
           },
           {
             "name": "test-utils",
-            "from": ["packages"],
-            "ignore": ["**/*.test.ts", "**/src/test-utils/**", "**/e2e/**"],
+            "from": ["mod"],
+            "ignore": ["**/*.test.ts", "**/*.claude-check.ts", "**/hooks/test-utils/**"],
             "to": ["test-utils"],
             "reason": "production code imports no test helper; only a test file or another helper does"
           }
         ],
         "modules": [
           {
-            "name": "sqlite",
-            "modules": ["bun:sqlite", "kysely", "kysely/migration", "@zgeoff/kysely-bun-sqlite"],
-            "allow": ["store-sqlite"],
-            "reason": "only adapters/store-sqlite opens the database; take it through the DecisionStore port"
-          },
-          {
-            "name": "git",
-            "modules": ["node:child_process"],
-            "allow": ["workspace-git"],
-            "reason": "only adapters/workspace-git runs git; take it through the Workspace port"
-          },
-          {
-            "name": "model-runtime",
-            "modules": ["onnxruntime-node", "@huggingface/tokenizers"],
-            "allow": ["encoder-onnx"],
-            "reason": "only adapters/encoder-onnx loads the model; take it through the Encoder port"
-          },
-          {
-            "name": "domain-io",
-            "modules": [
-              "node:fs",
-              "node:fs/promises",
-              "node:net",
-              "node:http",
-              "node:https",
-              "node:http2",
-              "node:tls",
-              "node:dgram",
-              "node:worker_threads"
-            ],
-            "from": ["domain"],
+            "name": "mod-host",
+            "modules": ["node:child_process", "bun:sqlite"],
+            "from": ["mod"],
             "allow": [],
-            "reason": "a module or a lib does no I/O; take an adapter through a port"
-          }
-        ],
-        "globals": [
-          {
-            "name": "network",
-            "globals": ["fetch"],
-            "from": ["packages"],
-            "allow": ["adapters", "daemon-callers"],
-            "reason": "only an adapter calls an outside system; the CLI's entry point and the tests of the CLI and the daemon call the daemon"
-          }
-        ],
-        "unresolved": [
-          {
-            "name": "unresolved",
-            "from": ["packages"],
-            "reason": "a package imports another only through the entries its exports list"
+            "reason": "a mod imports only its own files and claude-code modules"
           }
         ]
       }
     ]
-  },
-  "overrides": [
-    // a module or a lib takes settings and runs nothing, so a test or a replay sets them
-    {
-      "files": ["modules/**", "libs/**"],
-      "rules": {
-        "no-restricted-globals": [
-          "error",
-          { "name": "process", "message": "Take settings as arguments." },
-          {
-            "name": "Bun",
-            "message": "A module or a lib does no I/O; take an adapter through a port."
-          }
-        ]
-      }
-    }
-  ]
+  }
 }

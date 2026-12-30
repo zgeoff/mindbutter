@@ -48,44 +48,6 @@ flags. `bun run report` shows what the mod cost, and
 [with a session ID](./docs/guides/session-memory.md#look-up-what-it-did), what each compaction
 handed back.
 
-## The decision store
-
-mindbutter also holds a store that carries decisions between sessions, with a command line, a server
-and hooks. The store is on its way out, and the mod replaces it.
-
-### Installation
-
-You'll need [Bun](https://bun.sh/) on Linux x64. From the repo root, run these commands. Skip
-`bun run models` if you only need keyword search.
-
-```sh
-bun install
-bun run install:bin
-bun run models
-mindbutter serve
-```
-
-`bun run install:bin` builds mindbutter as one binary and copies it to `mindbutter/app` under
-`$XDG_DATA_HOME` (default `~/.local/share`). It links `mindbutter` in Bun's bin folder to that copy.
-Run it again after you pull, then restart the server. To run mindbutter from the source while you
-change it, run `(cd apps/cli && bun link)` instead of `bun run install:bin`.
-
-Leave the server running. Then [connect Claude Code or Codex](./docs/guides/install.md), or both.
-
-### Features
-
-- **[Selective memory](./docs/decisions/0006-where-a-decision-holds-is-a-fixed-ladder.md).** Some
-  decisions are for this session. Some are for this branch, this repo or everything you ever work
-  on.
-- **[Reminders](./docs/guides/install.md#check-the-hooks).** Your agent doesn't have to remember to
-  check what you've decided.
-- **[Search](./docs/guides/install.md#search-by-meaning).** Find decisions by keyword or meaning,
-  even when you can't remember how you worded them.
-- **[Corrections](./docs/decisions/0005-corrections-and-replacements-are-separate.md).** Sometimes
-  your agent gets the wrong end of the stick.
-- **[Change your mind](./docs/decisions/0005-corrections-and-replacements-are-separate.md).**
-  Sometimes you do. Keep the history either way.
-
 ## Documentation
 
-Read the [docs](./docs/README.md) for the design and the decisions behind mindbutter.
+Read the [docs](./docs/README.md) to see how mindbutter works.
